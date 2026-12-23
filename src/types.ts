@@ -22,6 +22,7 @@ export type AppTab =
   | 'crm'
   | 'business'
   | 'onboarding'
+  | 'education'
   | 'lookup'
   | 'tasks'
   | 'admin';
@@ -283,6 +284,28 @@ export interface AgentApplication {
   updatedAt: string;
 }
 
+export interface ExamAttempt {
+  id: string;
+  date: string;
+  mode: 'practice' | 'timed' | 'weak_spots' | 'missed';
+  category: string;
+  totalQuestions: number;
+  correctCount: number;
+  scorePct: number;
+  durationSec: number;
+  missedIds: string[];
+  byCategory: Record<string, { correct: number; total: number }>;
+}
+
+export type FlashcardMastery = 'learning' | 'almost' | 'mastered';
+
+export interface StudyProgress {
+  attempts: ExamAttempt[];
+  mastery: Record<string, FlashcardMastery>;
+  questionStats: Record<string, { seen: number; correct: number }>;
+  passTargetPct: number;
+}
+
 export interface TeamMember {
   id: string;
   name: string;
@@ -303,6 +326,7 @@ export interface TeamMember {
   licensedStatus?: LicensedStatus;
   lifecycleStage?: LifecycleStage;
   writingNumbers?: Record<string, string>;
+  studyProgress?: StudyProgress;
   isDemo?: boolean;
 }
 

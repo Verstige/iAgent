@@ -5,6 +5,7 @@ import type {
   CrmTask,
   LifecycleStage,
   LicensedStatus,
+  StudyProgress,
   TeamMember,
   TeamRole,
 } from '../types';
@@ -155,6 +156,9 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ compLevel }),
     });
+  },
+  async saveStudyProgress(progress: StudyProgress): Promise<{ user: AuthUser }> {
+    return request('/api/study', { method: 'PUT', body: JSON.stringify(progress) });
   },
   // Admin Console
   async getAdminOverview(): Promise<AdminOverviewPayload> {

@@ -606,6 +606,31 @@ app.put('/api/onboarding', requireDb, requireAuth, async (req, res) => {
   }
 });
 
+// Save Education / Exam Prep progress (attempts, flashcard mastery, stats)
+app.put('/api/study', requireDb, requireAuth, async (req, res) => {
+  const payload = req.body;
+  if (!payload || typeof payload !== 'object') {
+    return res.status(400).json({ error: 'Invalid study payload' });
+  }
+  const clean = {
+    attempts: Array.isArray(payload.attempts) ? payload.attempts.slice(0, 100) : [],
+    mastery: payload.mastery && typeof payload.mastery === 'object' ? payload.mastery : {},
+    questionStats:
+      payload.questionStats && typeof payload.questionStats === 'object' ? payload.questionStats : {},
+    passTargetPct: Math.max(50, Math.min(100, Number(payload.passTargetPct) || 70)),
+  };
+  try {
+    const updated = await pool.query(
+      'UPDATE users SET study_progress = $1::jsonb WHERE id = $2 RETURNING *',
+      [JSON.stringify(clean), req.user.id]
+    );
+    return res.json({ user: rowToUser(updated.rows[0]) });
+  } catch (err) {
+    console.error('[put study]', err);
+    return res.status(500).json({ error: 'Could not save study progress.' });
+  }
+});
+
 // === ADMIN CONSOLE API ===
 app.get('/api/admin/overview', requireDb, requireAuth, requireAdmin, async (_req, res) => {
   try {

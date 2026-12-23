@@ -5,6 +5,7 @@ import {
   BookOpen,
   ClipboardCheck,
   Compass,
+  GraduationCap,
   Home,
   LogOut,
   Moon,
@@ -18,6 +19,7 @@ import { AdminView } from './components/AdminView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
 import { CrmView } from './components/CrmView';
+import { EducationView } from './components/EducationView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
@@ -62,6 +64,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'business', label: 'Business', Icon: BarChart3 },
   { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
+  { id: 'education', label: 'Education', Icon: GraduationCap },
   { id: 'lookup', label: 'Lookup', Icon: BookOpen },
   { id: 'tasks', label: 'Tasks', Icon: Bell },
 ];
@@ -641,8 +644,21 @@ export default function App() {
     );
   }
 
+  const handleSaveStudyProgress = (nextStudy: NonNullable<TeamMember['studyProgress']>) => {
+    setTeam((prev) =>
+      prev.map((m) => (m.id === activeUser.id ? { ...m, studyProgress: nextStudy } : m))
+    );
+    if (isCloud) {
+      api.saveStudyProgress(nextStudy).catch(() => {
+        pushToast('Sync Error', 'Could not save study progress.', 'danger');
+      });
+    }
+  };
+
   // Mandatory Onboarding Gate: new cloud agents must finish onboarding before accessing the full portal
+  // (They can also open Education / Exam Prep while studying for Phase 1!)
   if (isCloud && !activeUser.onboardingCompleted && !activeUser.isAdmin) {
+    const showEduInGate = tab === 'education';
     return (
       <div className="min-h-screen relative">
         <div className="ambient-canvas" aria-hidden="true">
@@ -650,14 +666,51 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10">
-          <OnboardingView
-            user={activeUser}
-            isGated={true}
-            onSaveProgress={handleSaveOnboarding}
-            onLogout={handleLogout}
-            onToast={pushToast}
-          />
+        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10 max-w-[1200px] mx-auto flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 rounded-full glass-strong">
+              <button
+                type="button"
+                onClick={() => setTab('onboarding')}
+                className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                  !showEduInGate ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" /> Onboarding Checklist
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('education')}
+                className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                  showEduInGate ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5" /> Exam Prep &amp; Flashcards
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Log Out
+            </button>
+          </div>
+          {showEduInGate ? (
+            <EducationView
+              progress={activeUser.studyProgress}
+              onSaveProgress={handleSaveStudyProgress}
+              onToast={pushToast}
+            />
+          ) : (
+            <OnboardingView
+              user={activeUser}
+              isGated={true}
+              onSaveProgress={handleSaveOnboarding}
+              onLogout={handleLogout}
+              onToast={pushToast}
+            />
+          )}
         </main>
         <ToastHost
           toasts={toasts}
@@ -952,6 +1005,14 @@ export default function App() {
               user={activeUser}
               isGated={false}
               onSaveProgress={handleSaveOnboarding}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'education' ? (
+            <EducationView
+              progress={activeUser.studyProgress}
+              onSaveProgress={handleSaveStudyProgress}
               onToast={pushToast}
             />
           ) : null}
