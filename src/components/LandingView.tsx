@@ -427,7 +427,7 @@ function AuthModal({
   // Check invite code live as user types
   useEffect(() => {
     const code = inviteCode.trim().toUpperCase();
-    if (!cloudAvailable || code.length < 6) return;
+    if (!cloudAvailable || code.length < 4) return;
     let active = true;
     const timer = setTimeout(async () => {
       try {
@@ -655,7 +655,7 @@ function AuthModal({
                   onChange={(e) => {
                     const val = e.target.value;
                     setInviteCode(val);
-                    if (val.trim().length < 6) {
+                    if (val.trim().length < 4) {
                       setInviteInfo(null);
                       setInviteError('');
                     }

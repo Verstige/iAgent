@@ -290,16 +290,46 @@ app.patch('/api/me', requireDb, requireAuth, async (req, res) => {
     req.body?.defaultMode === 'agent' || req.body?.defaultMode === 'diy'
       ? req.body.defaultMode
       : req.user.defaultMode;
+  const rawInvite =
+    req.body?.inviteCode !== undefined
+      ? String(req.body.inviteCode).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '')
+      : req.user.inviteCode;
+
+  if (req.body?.inviteCode !== undefined) {
+    if (rawInvite.length < 4 || rawInvite.length > 24) {
+      return res.status(400).json({
+        error: 'Invite code must be 4–24 characters (letters, numbers, or hyphens).',
+      });
+    }
+    const dup = await pool.query(
+      'SELECT id FROM users WHERE UPPER(invite_code) = $1 AND id <> $2 LIMIT 1',
+      [rawInvite, req.user.id]
+    );
+    if (dup.rowCount > 0) {
+      return res.status(409).json({
+        error: 'That invite code is already taken by another user. Please pick another.',
+      });
+    }
+  }
 
   try {
     const updated = await pool.query(
       `
       UPDATE users
-      SET name = $1, agency_name = $2, phone = $3, npn = $4, appearance = $5, default_mode = $6
-      WHERE id = $7
+      SET name = $1, agency_name = $2, phone = $3, npn = $4, appearance = $5, default_mode = $6, invite_code = $7
+      WHERE id = $8
       RETURNING *
       `,
-      [name || req.user.name, agencyName || 'Family First Life', phone, npn, appearance, defaultMode, req.user.id]
+      [
+        name || req.user.name,
+        agencyName || 'Family First Life',
+        phone,
+        npn,
+        appearance,
+        defaultMode,
+        rawInvite || req.user.inviteCode,
+        req.user.id,
+      ]
     );
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {

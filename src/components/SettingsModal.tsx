@@ -1,4 +1,5 @@
-import { Bell, ClipboardCopy, Download, LogOut, Moon, RotateCcw, Sun, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { Bell, Check, ClipboardCopy, Download, LogOut, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
 import type { AgentSettings } from '../types';
 import { GlassCard } from './GlassUI';
 
@@ -13,6 +14,7 @@ export function SettingsModal({
   onClearAll,
   onRequestBrowserAlerts,
   onCopyInvite,
+  onSaveInviteCode,
   onLogout,
 }: {
   settings: AgentSettings;
@@ -25,8 +27,44 @@ export function SettingsModal({
   onClearAll: () => void;
   onRequestBrowserAlerts: () => void;
   onCopyInvite?: () => void;
+  onSaveInviteCode?: (newCode: string) => Promise<{ ok: boolean; error?: string }>;
   onLogout?: () => void;
 }) {
+  const [draftCode, setDraftCode] = useState(inviteCode || '');
+  const [savingCode, setSavingCode] = useState(false);
+  const [codeMsg, setCodeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const generateCode = () => {
+    const initials = (settings.agentName || 'AG')
+      .trim()
+      .split(/\s+/)
+      .map((s) => s[0]?.toUpperCase().replace(/[^A-Z0-9]/g, '') || '')
+      .join('')
+      .slice(0, 2) || 'AG';
+    const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+    setDraftCode(`IAG-${initials}-${rand}`);
+    setCodeMsg(null);
+  };
+
+  const handleSaveCode = async () => {
+    if (!onSaveInviteCode) return;
+    const cleaned = draftCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (cleaned.length < 4 || cleaned.length > 24) {
+      setCodeMsg({ type: 'err', text: 'Use 4–24 letters, numbers, or hyphens.' });
+      return;
+    }
+    setSavingCode(true);
+    setCodeMsg(null);
+    const res = await onSaveInviteCode(cleaned);
+    setSavingCode(false);
+    if (res.ok) {
+      setDraftCode(cleaned);
+      setCodeMsg({ type: 'ok', text: 'Saved! New signups using this code join under your upline.' });
+    } else {
+      setCodeMsg({ type: 'err', text: res.error || 'Could not save invite code.' });
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm" onClick={onClose} />
@@ -51,25 +89,68 @@ export function SettingsModal({
           </button>
         </div>
 
-        {inviteCode && onCopyInvite ? (
-          <div className="glass-subtle rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+        {/* Invite Code Viewer / Custom Creator */}
+        <div className="glass-subtle rounded-2xl p-4 flex flex-col gap-2.5 border border-[var(--accent)]/25">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
                 Your Team Invite Code
               </p>
-              <p className="text-[15px] font-bold tracking-wider text-[var(--accent)] mt-0.5">
-                {inviteCode}
+              <p className="text-[11.5px] text-[var(--text-secondary)]">
+                Create or customize your code. Anyone signing up with it lands in your downline.
               </p>
             </div>
+            {onCopyInvite ? (
+              <button
+                type="button"
+                onClick={onCopyInvite}
+                className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <ClipboardCopy className="w-3 h-3" /> Copy Link
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <input
+              className="glass-input uppercase tracking-wider font-bold flex-1 !py-2"
+              value={draftCode}
+              onChange={(e) => {
+                setDraftCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''));
+                setCodeMsg(null);
+              }}
+              placeholder="e.g., TEAM-VANCE"
+              maxLength={24}
+            />
             <button
               type="button"
-              onClick={onCopyInvite}
-              className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              onClick={generateCode}
+              className="glass-btn rounded-xl p-2.5 cursor-pointer shrink-0"
+              title="Generate random invite code"
+              aria-label="Generate random invite code"
             >
-              <ClipboardCopy className="w-3.5 h-3.5" /> Copy
+              <RefreshCw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveCode}
+              disabled={savingCode}
+              className="primary-glass-btn rounded-xl px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5" /> {savingCode ? 'Saving...' : 'Save'}
             </button>
           </div>
-        ) : null}
+
+          {codeMsg ? (
+            <p
+              className={`text-[11.5px] font-medium ${
+                codeMsg.type === 'ok' ? 'text-emerald-500' : 'text-rose-500'
+              }`}
+            >
+              {codeMsg.text}
+            </p>
+          ) : null}
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

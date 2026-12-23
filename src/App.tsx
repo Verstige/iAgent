@@ -523,6 +523,29 @@ export default function App() {
     }
   };
 
+  const handleSaveInviteCode = async (newCode: string): Promise<{ ok: boolean; error?: string }> => {
+    const cleaned = newCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (cleaned.length < 4 || cleaned.length > 24) {
+      return { ok: false, error: 'Invite code must be 4–24 characters.' };
+    }
+    if (!isCloud) {
+      setTeam((prev) =>
+        prev.map((m) => (m.id === activeUser.id ? { ...m, inviteCode: cleaned } : m))
+      );
+      pushToast('Invite Code Saved (Demo)', cleaned, 'success');
+      return { ok: true };
+    }
+    try {
+      const { user } = await api.updateMe({ inviteCode: cleaned });
+      setTeam((prev) => prev.map((m) => (m.id === user.id ? user : m)));
+      pushToast('Invite Code Saved', `Share ${user.inviteCode} to recruit under your upline.`, 'success');
+      return { ok: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save invite code.';
+      return { ok: false, error: msg };
+    }
+  };
+
   const handleSaveOnboarding = async (payload: {
     checkedIds: string[];
     alreadyLicensed?: boolean;
@@ -1017,6 +1040,7 @@ export default function App() {
           }}
           onRequestBrowserAlerts={handleRequestBrowserAlerts}
           onCopyInvite={handleCopyInvite}
+          onSaveInviteCode={handleSaveInviteCode}
           onLogout={handleLogout}
         />
       ) : null}

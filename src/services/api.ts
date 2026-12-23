@@ -114,7 +114,9 @@ export const api = {
     return request('/api/workspace');
   },
   async updateMe(
-    patch: Partial<Pick<AuthUser, 'name' | 'agencyName' | 'phone' | 'npn' | 'appearance' | 'defaultMode'>>
+    patch: Partial<
+      Pick<AuthUser, 'name' | 'agencyName' | 'phone' | 'npn' | 'appearance' | 'defaultMode' | 'inviteCode'>
+    >
   ): Promise<{ user: AuthUser }> {
     return request('/api/me', { method: 'PATCH', body: JSON.stringify(patch) });
   },
