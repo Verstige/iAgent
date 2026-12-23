@@ -24,6 +24,7 @@ import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
 import { LookupView } from './components/LookupView';
+import { MobileNavDrawer } from './components/MobileNavDrawer';
 import { OnboardingView } from './components/OnboardingView';
 import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
@@ -1099,36 +1100,25 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Floating iOS Liquid Glass Tab Bar */}
-      <nav
-        className="md:hidden fixed bottom-3 left-3 right-3 z-50 tab-dock rounded-[28px] p-1.5 flex items-center gap-0.5 overflow-x-auto safe-pb"
-        aria-label="Primary navigation"
-      >
-        {navItems.map(({ id, label, Icon }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                if (id === 'onboarding') setOpenExamOnOnboarding(false);
-                setTab(id);
-              }}
-              className={`relative flex-1 rounded-[22px] py-2 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
-                active ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              <Icon className="w-[18px] h-[18px]" />
-              <span className="text-[9.5px] font-semibold">{label}</span>
-              {id === 'tasks' && openDueCount > 0 ? (
-                <span className="absolute top-1.5 right-[18%] w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                  {openDueCount > 9 ? '9+' : openDueCount}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile Minimizing Floating Dock + Frosted App Drawer */}
+      <MobileNavDrawer
+        navItems={navItems}
+        activeTab={tab}
+        openDueCount={openDueCount}
+        appearance={settings.appearance}
+        activeUser={activeUser}
+        onNavigate={(id) => {
+          if (id === 'onboarding') setOpenExamOnOnboarding(false);
+          setTab(id);
+        }}
+        onToggleAppearance={() =>
+          handleUpdateSettings({
+            ...settings,
+            appearance: settings.appearance === 'light' ? 'dark' : 'light',
+          })
+        }
+        onOpenSettings={() => setShowSettings(true)}
+      />
 
       {/* Settings Modal */}
       {showSettings ? (

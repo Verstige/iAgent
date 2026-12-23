@@ -146,19 +146,19 @@ export function AgentPassportCard({
 
   return (
     <>
-      <GlassCard variant="strong" className="p-6 md:p-8 relative overflow-hidden flex flex-col gap-6">
+      <GlassCard variant="strong" className="p-6 sm:p-7 md:p-8 relative overflow-hidden flex flex-col gap-6">
         {/* Subtle ambient refraction glow — no busy dot grid */}
         <div
-          className="absolute -top-28 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-20 dark:opacity-[0.16] blur-3xl bg-[#0a84ff]"
+          className="absolute -top-28 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-22 dark:opacity-[0.18] blur-3xl bg-[#0a84ff]"
           aria-hidden="true"
         />
         <div
-          className="absolute -bottom-28 -left-20 w-64 h-64 rounded-full pointer-events-none opacity-15 dark:opacity-[0.10] blur-3xl bg-emerald-400"
+          className="absolute -bottom-28 -left-20 w-64 h-64 rounded-full pointer-events-none opacity-15 dark:opacity-[0.12] blur-3xl bg-emerald-400"
           aria-hidden="true"
         />
 
-        {/* Top Bar */}
-        <div className="relative flex flex-wrap items-center justify-between gap-3">
+        {/* Top Bar — centered on mobile, split on desktop */}
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between items-center gap-3">
           <div className="flex items-center gap-2">
             <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
@@ -189,10 +189,10 @@ export function AgentPassportCard({
           </div>
         </div>
 
-        {/* Identity Row */}
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
+        {/* Identity Row — larger, centered centerpiece on mobile */}
+        <div className="relative flex flex-col sm:flex-row items-center text-center sm:text-left gap-5 sm:gap-6">
           <div className="relative shrink-0 w-fit">
-            <div className="w-[74px] h-[88px] md:w-[82px] md:h-[98px] rounded-[20px] overflow-hidden ring-1 ring-white/25 dark:ring-white/15 shadow-xl bg-gradient-to-br from-[#0a84ff]/20 to-slate-900/40 flex items-center justify-center">
+            <div className="w-[120px] h-[142px] sm:w-[92px] sm:h-[110px] md:w-[98px] md:h-[116px] rounded-[28px] sm:rounded-[22px] overflow-hidden ring-2 ring-white/30 dark:ring-white/18 shadow-[0_18px_42px_rgba(0,0,0,0.42)] bg-gradient-to-br from-[#0a84ff]/25 to-slate-900/50 flex items-center justify-center">
               {user.avatarData ? (
                 <img
                   src={user.avatarData}
@@ -200,7 +200,7 @@ export function AgentPassportCard({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="text-2xl font-bold tracking-tight text-[var(--accent)]">
+                <span className="text-4xl sm:text-3xl font-bold tracking-tight text-[var(--accent)]">
                   {initials}
                 </span>
               )}
@@ -209,11 +209,11 @@ export function AgentPassportCard({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full primary-glass-btn flex items-center justify-center cursor-pointer shadow-md"
+                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 sm:w-7 sm:h-7 rounded-full primary-glass-btn flex items-center justify-center cursor-pointer shadow-md"
                 title="Upload passport photo"
                 aria-label="Upload passport photo"
               >
-                <Camera className="w-3.5 h-3.5" />
+                <Camera className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             ) : null}
             <input
@@ -225,34 +225,34 @@ export function AgentPassportCard({
             />
           </div>
 
-          <div className="min-w-0 flex-1 flex flex-col gap-2.5">
+          <div className="min-w-0 flex-1 flex flex-col items-center sm:items-start gap-3">
             <div>
-              <p className="text-[12.5px] font-medium text-[var(--text-muted)]">
+              <p className="text-[13.5px] sm:text-[13px] font-medium text-[var(--text-muted)]">
                 Welcome back, {user.name.split(' ')[0] || 'Agent'}
               </p>
-              <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                <h1 className="text-2xl md:text-[28px] font-bold tracking-tight leading-tight truncate">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
+                <h1 className="text-[28px] sm:text-[30px] md:text-[32px] font-bold tracking-tight leading-tight">
                   {user.name}
                 </h1>
                 {user.isLeader || user.role === 'owner' || user.role === 'leader' ? (
-                  <span className="text-[9.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                     ★ Leader
                   </span>
                 ) : null}
                 {user.isAdmin ? (
-                  <span className="text-[9.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent)] text-white">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-white">
                     Admin
                   </span>
                 ) : null}
               </div>
             </div>
 
-            {/* Clean inline metadata row (transparent, zero box clutter) */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+            {/* Clean inline metadata row (centered on mobile, transparent) */}
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-6 gap-y-2 text-[13.5px]">
               <button
                 type="button"
                 onClick={() => (user.npn ? copyText('npn', 'NPN', user.npn) : openEdit())}
-                className="inline-flex items-center gap-1.5 text-left hover:text-[var(--accent)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors cursor-pointer"
               >
                 <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   NPN
@@ -279,7 +279,7 @@ export function AgentPassportCard({
               <button
                 type="button"
                 onClick={() => copyText('invite', 'Invite Code', user.inviteCode)}
-                className="inline-flex items-center gap-1.5 text-left hover:opacity-80 transition-opacity cursor-pointer"
+                className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer"
               >
                 <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Code
@@ -297,30 +297,30 @@ export function AgentPassportCard({
           </div>
         </div>
 
-        {/* Striking Transparent Production Hero — Big Display Numbers */}
-        <div className="relative grid grid-cols-1 sm:grid-cols-2 border-t border-b border-[var(--divider)] py-6 sm:py-7 gap-6 sm:gap-0 sm:divide-x divide-[var(--divider)] bg-transparent">
-          <div className="sm:pr-8 flex flex-col gap-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_#0a84ff]" />
+        {/* Striking Transparent Production Hero — Big Centered Numbers on Mobile */}
+        <div className="relative grid grid-cols-1 sm:grid-cols-2 border-t border-b border-[var(--divider)] py-6 sm:py-7 divide-y sm:divide-y-0 sm:divide-x divide-[var(--divider)] bg-transparent">
+          <div className="pb-6 sm:pb-0 sm:pr-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--accent)] shadow-[0_0_10px_#0a84ff]" />
               Current Writing · Pending
             </p>
-            <p className="text-[44px] sm:text-[52px] md:text-[58px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
+            <p className="text-[52px] sm:text-[54px] md:text-[60px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
               {formatCurrency(writingAP)}
             </p>
-            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+            <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
               {writtenCount} pending app{writtenCount === 1 ? '' : 's'} · Annualized AP
             </p>
           </div>
 
-          <div className="sm:pl-8 flex flex-col gap-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+          <div className="pt-6 sm:pt-0 sm:pl-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]" />
               Issued Paid
             </p>
-            <p className="text-[44px] sm:text-[52px] md:text-[58px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
+            <p className="text-[52px] sm:text-[54px] md:text-[60px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
               {formatCurrency(issuedPaidAP)}
             </p>
-            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+            <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
               {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'} · Paid IP
             </p>
           </div>
@@ -377,7 +377,7 @@ export function AgentPassportCard({
         ) : null}
 
         {/* Minimal Transparent MRZ Footer */}
-        <p className="relative font-mono text-[9.5px] tracking-[0.18em] text-[var(--text-muted)]/55 truncate -mt-2">
+        <p className="relative font-mono text-[9.5px] tracking-[0.18em] text-[var(--text-muted)]/55 truncate -mt-2 text-center sm:text-left">
           P&lt;USA{mrzName}&lt;&lt;&lt;&lt;NPN{user.npn || '00000000'}&lt;&lt;{user.licenseState || 'US'}&lt;&lt;IAGENT
         </p>
       </GlassCard>
