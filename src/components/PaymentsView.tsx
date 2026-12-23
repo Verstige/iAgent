@@ -16,7 +16,7 @@ import {
   MONTHLY_BONUS_TIERS,
 } from '../data/compensationData';
 import type { CrmClient, TeamMember } from '../types';
-import { formatCurrency } from '../utils/storage';
+import { formatCurrency, todayISO } from '../utils/storage';
 import { GlassCard } from './GlassUI';
 
 export function PaymentsView({
@@ -38,7 +38,7 @@ export function PaymentsView({
     return () => window.cancelAnimationFrame(id);
   }, []);
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = todayISO().slice(0, 7);
 
   const personalClients = useMemo(
     () =>
