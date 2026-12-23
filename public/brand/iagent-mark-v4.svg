@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Deep obsidian dark-emerald gradient background -->
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#0d2e22" />
+      <stop offset="48%" stop-color="#05130e" />
+      <stop offset="100%" stop-color="#000000" />
+    </radialGradient>
+
+    <!-- Soft ambient halo behind the monogram -->
+    <radialGradient id="halo" cx="50%" cy="48%" r="34%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#10b981" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Luminous emerald gradient for the A -->
+    <linearGradient id="emeraldA" x1="25%" y1="15%" x2="75%" y2="90%">
+      <stop offset="0%" stop-color="#6ee7b7" />
+      <stop offset="45%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+
+    <!-- Bright accent gradient for the horizon arc & i-dot -->
+    <linearGradient id="horizonArc" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#059669" stop-opacity="0.2" />
+      <stop offset="30%" stop-color="#34d399" />
+      <stop offset="70%" stop-color="#6ee7b7" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.25" />
+    </linearGradient>
+
+    <radialGradient id="dotGrad" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#a7f3d0" />
+      <stop offset="50%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" fill="url(#bgGlow)" />
+  <circle cx="256" cy="252" r="185" fill="url(#halo)" />
+
+  <!-- Subtle precision compass ring (whisper-thin for luxury feel) -->
+  <circle
+    cx="256"
+    cy="256"
+    r="164"
+    fill="none"
+    stroke="#34d399"
+    stroke-opacity="0.09"
+    stroke-width="1.5"
+  />
+
+  <!-- Sleek rounded minimalist "A" arch (no harsh corners, zero V) -->
+  <path
+    d="M 164 366 L 234 196 Q 256 146 278 196 L 348 366"
+    fill="none"
+    stroke="url(#emeraldA)"
+    stroke-width="30"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Graceful curved orbital horizon accent sweeping through the A -->
+  <path
+    d="M 136 312 Q 256 266 376 312"
+    fill="none"
+    stroke="url(#horizonArc)"
+    stroke-width="20"
+    stroke-linecap="round"
+  />
+
+  <!-- Floating luminous emerald "i" dot above the apex -->
+  <circle cx="256" cy="112" r="24" fill="url(#dotGrad)" />
+</svg>
