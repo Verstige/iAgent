@@ -476,7 +476,7 @@ function AuthModal({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-2xl overflow-hidden flex items-center justify-center">
-              <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />
+              <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full rounded-xl object-cover" />
             </div>
             <div>
               <h2 className="text-lg font-bold leading-none">

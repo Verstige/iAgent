@@ -23,7 +23,7 @@ export function SocialMediaView({user,settings,clients,onOpenClient}:{user:TeamM
   const production=useMemo(()=>dailySocialProduction(clients,user.id,date),[clients,user.id,date]);
   const safePage=Math.min(page,Math.max(0,Math.ceil(production.rows.length/4)-1));
   const sample=Boolean(user.isDemo||production.rows.some(r=>r.sample));
-  const options=useMemo<FlyerOptions>(()=>({...preferences,date,brand,agent,agentPhoto:user.avatarData,logo:showLogo?(customLogo||user.agencyLogo||'/brand/iagent-mark.png'):'',sample,page:safePage}),[preferences,date,brand,agent,showLogo,customLogo,user.agencyLogo,user.avatarData,sample,safePage]);
+  const options=useMemo<FlyerOptions>(()=>({...preferences,date,brand,agent,agentPhoto:user.avatarData,logo:showLogo?(customLogo||user.agencyLogo||'/brand/iagent-mark-v3.png'):'',sample,page:safePage}),[preferences,date,brand,agent,showLogo,customLogo,user.agencyLogo,user.avatarData,sample,safePage]);
   useEffect(()=>{try{localStorage.setItem(`iagent-social-${user.id}`,JSON.stringify({...preferences,portraitVersion:1}));}catch{/* preferences still work for the current session */}},[preferences,user.id]);
   useEffect(()=>{let cancelled=false;const offscreen=document.createElement('canvas');const id=requestAnimationFrame(()=>{setReady(false);setError('');drawFlyer(offscreen,options,production).then(()=>{if(cancelled||!canvasRef.current)return;const canvas=canvasRef.current;canvas.width=offscreen.width;canvas.height=offscreen.height;canvas.getContext('2d')?.drawImage(offscreen,0,0);setReady(true);}).catch(e=>{if(!cancelled)setError(e.message);});});return()=>{cancelled=true;cancelAnimationFrame(id);};},[options,production]);
   function update(p:Partial<Preferences>){setPreferences(v=>({...v,...p}));}

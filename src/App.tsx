@@ -33,6 +33,7 @@ import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
 import { LookupView } from './components/LookupView';
 import { MobileNavDrawer } from './components/MobileNavDrawer';
+import { NotificationCenter } from './components/NotificationCenter';
 import { OnboardingView } from './components/OnboardingView';
 import { PaymentsView } from './components/PaymentsView';
 import { RankingsView } from './components/RankingsView';
@@ -57,6 +58,7 @@ import type {
   WalkthroughState,
 } from './types';
 import { computeBusinessMetrics } from './utils/assistantEngine';
+import { dispatchDueTaskNotifications } from './utils/notifications';
 import { computeUserProduction } from './utils/productionMetrics';
 import {
   exportJsonBackup,
@@ -211,6 +213,18 @@ export default function App() {
   );
 
   const result = useMemo(() => evaluateWalkthrough(walkthrough), [walkthrough]);
+
+  // Periodically fire real browser notifications for overdue & due-today tasks when enabled
+  useEffect(() => {
+    if (!settings.browserAlertsEnabled || authMode === 'checking' || authMode === 'landing') {
+      return;
+    }
+    dispatchDueTaskNotifications(tasks).catch(() => {});
+    const timer = window.setInterval(() => {
+      dispatchDueTaskNotifications(tasks).catch(() => {});
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [settings.browserAlertsEnabled, tasks, authMode]);
 
   const openDueCount = useMemo(() => {
     const today = todayISO();
@@ -701,7 +715,7 @@ export default function App() {
         <div className="ambient-canvas" aria-hidden="true" />
         <div className="relative z-10 glass-strong rounded-3xl px-6 py-5 flex items-center gap-3">
           <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
-            <img src="/brand/iagent-mark.png" alt="" className="w-7 h-7 object-contain animate-pulse" />
+            <img src="/brand/iagent-mark-v3.png" alt="" className="w-10 h-10 rounded-2xl object-cover animate-pulse shadow-lg" />
           </div>
           <div>
             <p className="text-[15px] font-bold">iAgent</p>
@@ -830,8 +844,8 @@ export default function App() {
             <div className="flex flex-col gap-5">
               {/* Brand */}
               <div className="flex items-center gap-2.5 px-1 pt-1">
-                <div className="w-10 h-10 rounded-2xl primary-glass-btn flex items-center justify-center shrink-0">
-                  {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full rounded-2xl object-cover" /> : <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />}
+                <div className="w-10 h-10 rounded-2xl overflow-hidden bg-black ring-1 ring-emerald-500/35 shadow-[0_8px_24px_rgba(16,185,129,0.22)] flex items-center justify-center shrink-0">
+                  {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" /> : <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full object-cover" />}
                 </div>
                 <div className="min-w-0">
                   <p className="text-[16px] font-bold tracking-tight leading-none truncate">{settings.agencyName || 'iAgent'}</p>
@@ -881,6 +895,17 @@ export default function App() {
             {/* Bottom Controls */}
             <div className="flex flex-col gap-2 pt-3 border-t border-[var(--divider)]">
               <div className="flex items-center gap-1.5">
+                <NotificationCenter
+                  tasks={tasks}
+                  clients={clients}
+                  browserAlertsEnabled={settings.browserAlertsEnabled}
+                  onEnableAlerts={handleRequestBrowserAlerts}
+                  onToggleTask={handleToggleTask}
+                  onSnoozeTask={handleSnoozeTask}
+                  onOpenClient={handleOpenClient}
+                  onNavigate={setTab}
+                  onToast={pushToast}
+                />
                 <button
                   type="button"
                   onClick={() =>
@@ -968,8 +993,8 @@ export default function App() {
           {/* Mobile top header */}
           <header className="md:hidden flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
-                {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full rounded-2xl object-cover" /> : <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />}
+              <div className="w-9 h-9 rounded-2xl overflow-hidden bg-black ring-1 ring-emerald-500/35 shadow-[0_6px_18px_rgba(16,185,129,0.2)] flex items-center justify-center shrink-0">
+                {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" /> : <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full object-cover" />}
               </div>
               <div>
                 <p className="text-[15px] font-bold leading-none">{settings.agencyName || 'iAgent'}</p>
@@ -984,6 +1009,18 @@ export default function App() {
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              <NotificationCenter
+                compact
+                tasks={tasks}
+                clients={clients}
+                browserAlertsEnabled={settings.browserAlertsEnabled}
+                onEnableAlerts={handleRequestBrowserAlerts}
+                onToggleTask={handleToggleTask}
+                onSnoozeTask={handleSnoozeTask}
+                onOpenClient={handleOpenClient}
+                onNavigate={setTab}
+                onToast={pushToast}
+              />
               <button
                 type="button"
                 onClick={() =>
