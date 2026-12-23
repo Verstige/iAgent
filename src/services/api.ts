@@ -177,6 +177,7 @@ export const api = {
     licenseState?: string;
     writingNumbers?: Record<string, string>;
     carrierContacts?: CarrierContact[];
+    carrierConfig?: Record<string, { approved?: boolean; eAppUrl?: string; notes?: string }>;
     avatarData?: string;
   }): Promise<{ user: AuthUser }> {
     return request('/api/passport', { method: 'PUT', body: JSON.stringify(payload) });

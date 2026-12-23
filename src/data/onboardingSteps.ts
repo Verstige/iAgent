@@ -364,7 +364,7 @@ export const CARRIER_QUICKLINKS = [
   { name: 'Fidelity & Guaranty (F&G)', phone: '(877) 234-4848', url: 'https://saleslink.fglife.com/' },
   { name: 'Ethos', phone: '(800) 906-3310', url: 'https://agents.ethoslife.com/login' },
   { name: 'Ladder Life', phone: '(800) 445-6758', url: 'https://www.ladderlife.com/login' },
-  { name: 'Transamerica', phone: '(844) 533-7206', url: 'https://www.transamerica.com/login/financial-professional' },
+  { name: 'Transamerica', phone: '(844) 533-7206', url: 'https://igoforms2.ipipeline.com/CossEnterpriseSuite/(S(db402artgcybfkal1mb1chwe))/webforms/newcaseresp.aspx' },
   { name: 'Athene', phone: '(888) 266-8489', url: 'https://www.athene.com/producer/login' },
 ];
 

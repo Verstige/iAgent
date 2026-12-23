@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Briefcase,
   ClipboardCheck,
   Compass,
   GraduationCap,
@@ -21,6 +22,7 @@ import {
 import { AdminView } from './components/AdminView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
+import { CarriersView } from './components/CarriersView';
 import { CrmView } from './components/CrmView';
 import { DemographicsView } from './components/DemographicsView';
 import { EducationView } from './components/EducationView';
@@ -45,6 +47,7 @@ import type {
   AgentSettings,
   AppTab,
   CarrierContact,
+  CarrierContractEntry,
   CrmClient,
   CrmTask,
   TeamMember,
@@ -73,6 +76,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
+  { id: 'carriers', label: 'Carriers', Icon: Briefcase },
   { id: 'payments', label: 'Payments', Icon: Banknote },
   { id: 'rankings', label: 'Rankings', Icon: Award },
   { id: 'demographics', label: 'Demographics', Icon: PieChart },
@@ -729,6 +733,7 @@ export default function App() {
     licenseState?: string;
     writingNumbers?: Record<string, string>;
     carrierContacts?: CarrierContact[];
+    carrierConfig?: Record<string, CarrierContractEntry>;
     avatarData?: string;
   }) => {
     setTeam((prev) =>
@@ -741,6 +746,8 @@ export default function App() {
               writingNumbers: payload.writingNumbers !== undefined ? payload.writingNumbers : m.writingNumbers,
               carrierContacts:
                 payload.carrierContacts !== undefined ? payload.carrierContacts : m.carrierContacts,
+              carrierConfig:
+                payload.carrierConfig !== undefined ? payload.carrierConfig : m.carrierConfig,
               avatarData: payload.avatarData !== undefined ? payload.avatarData : m.avatarData,
             }
           : m
@@ -1028,6 +1035,14 @@ export default function App() {
               onAddTask={upsertTask}
               onToggleTask={handleToggleTask}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'carriers' ? (
+            <CarriersView
+              activeUser={activeUser}
+              onSaveCarriers={handleSavePassport}
               onToast={pushToast}
             />
           ) : null}

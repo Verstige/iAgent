@@ -20,6 +20,7 @@ export type AppTab =
   | 'home'
   | 'walkthrough'
   | 'crm'
+  | 'carriers'
   | 'business'
   | 'payments'
   | 'rankings'
@@ -330,6 +331,12 @@ export interface CarrierContact {
   notes?: string;
 }
 
+export interface CarrierContractEntry {
+  approved?: boolean;
+  eAppUrl?: string;
+  notes?: string;
+}
+
 export interface TeamMember {
   id: string;
   name: string;
@@ -351,6 +358,7 @@ export interface TeamMember {
   licensedStatus?: LicensedStatus;
   lifecycleStage?: LifecycleStage;
   writingNumbers?: Record<string, string>;
+  carrierConfig?: Record<string, CarrierContractEntry>;
   studyProgress?: StudyProgress;
   avatarData?: string;
   carrierContacts?: CarrierContact[];

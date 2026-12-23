@@ -680,6 +680,10 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
   const carrierContacts = Array.isArray(req.body?.carrierContacts)
     ? req.body.carrierContacts.slice(0, 50)
     : req.user.carrierContacts || [];
+  const carrierConfig =
+    req.body?.carrierConfig && typeof req.body.carrierConfig === 'object'
+      ? req.body.carrierConfig
+      : req.user.carrierConfig || {};
   let avatarData = req.user.avatarData || '';
   if (typeof req.body?.avatarData === 'string') {
     if (req.body.avatarData === '' || req.body.avatarData.startsWith('data:image/')) {
@@ -698,8 +702,9 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
           license_state = $2,
           writing_numbers = $3::jsonb,
           carrier_contacts = $4::jsonb,
-          avatar_data = $5
-      WHERE id = $6
+          avatar_data = $5,
+          carrier_config = $6::jsonb
+      WHERE id = $7
       RETURNING *
       `,
       [
@@ -708,6 +713,7 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
         JSON.stringify(writingNumbers),
         JSON.stringify(carrierContacts),
         avatarData,
+        JSON.stringify(carrierConfig),
         req.user.id,
       ]
     );

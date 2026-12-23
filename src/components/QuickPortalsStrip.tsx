@@ -11,8 +11,8 @@ import {
   PlayCircle,
   Target,
 } from 'lucide-react';
-import { CARRIER_QUICKLINKS } from '../data/onboardingSteps';
-import { CORE_AGENT_PORTALS } from '../data/portals';
+import { CARRIER_DIRECTORY, CORE_AGENT_PORTALS } from '../data/portals';
+import type { CarrierContractEntry } from '../types';
 import { GlassCard } from './GlassUI';
 
 function PortalIcon({ id, color }: { id: string; color: string }) {
@@ -33,8 +33,20 @@ function PortalIcon({ id, color }: { id: string; color: string }) {
   }
 }
 
-export function QuickPortalsStrip() {
+export function QuickPortalsStrip({
+  carrierConfig = {},
+  onManageCarriers,
+}: {
+  carrierConfig?: Record<string, CarrierContractEntry>;
+  onManageCarriers?: () => void;
+}) {
   const [showCarriers, setShowCarriers] = useState(false);
+  const approvedList = CARRIER_DIRECTORY.filter((c) => Boolean(carrierConfig[c.key]?.approved));
+  const [scope, setScope] = useState<'approved' | 'all'>(() =>
+    approvedList.length > 0 ? 'approved' : 'all'
+  );
+
+  const visibleCarriers = scope === 'approved' && approvedList.length > 0 ? approvedList : CARRIER_DIRECTORY;
 
   return (
     <GlassCard className="p-4 md:p-5 flex flex-col gap-3.5">
@@ -43,15 +55,28 @@ export function QuickPortalsStrip() {
           <Link2 className="w-4 h-4 text-[var(--accent)]" />
           <h2 className="text-[14.5px] font-bold">Quick Agent Portals &amp; Contract Links</h2>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCarriers((v) => !v)}
-          className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-        >
-          <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
-          All {CARRIER_QUICKLINKS.length} Carrier E-Apps
-          {showCarriers ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onManageCarriers ? (
+            <button
+              type="button"
+              onClick={onManageCarriers}
+              className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline px-2 cursor-pointer"
+            >
+              Manage Carriers
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setShowCarriers((v) => !v)}
+            className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
+            {approvedList.length > 0
+              ? `Approved E-Apps (${approvedList.length})`
+              : `All ${CARRIER_DIRECTORY.length} Carrier E-Apps`}
+            {showCarriers ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </div>
 
       {/* Core Daily Portals with Crisp Frosted Icon Badges */}
@@ -90,25 +115,52 @@ export function QuickPortalsStrip() {
 
       {/* Expandable Carrier E-App Portals */}
       {showCarriers ? (
-        <div className="pt-2 border-t border-[var(--divider)] animate-in">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            {CARRIER_QUICKLINKS.map((c) => (
-              <a
-                key={c.name}
-                href={c.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl px-3 py-2 bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--divider)] hover:border-[var(--accent)]/45 flex items-center justify-between gap-2 transition-colors group"
+        <div className="pt-2.5 border-t border-[var(--divider)] flex flex-col gap-2.5 animate-in">
+          {approvedList.length > 0 ? (
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setScope('approved')}
+                className={`rounded-full px-2.5 py-1 font-semibold cursor-pointer ${
+                  scope === 'approved' ? 'primary-glass-btn' : 'glass-subtle text-[var(--text-secondary)]'
+                }`}
               >
-                <div className="min-w-0">
-                  <p className="text-[12px] font-semibold truncate group-hover:text-[var(--accent)]">
-                    {c.name}
-                  </p>
-                  <p className="text-[10px] text-[var(--text-muted)] truncate">{c.phone}</p>
-                </div>
-                <ExternalLink className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0" />
-              </a>
-            ))}
+                Approved ({approvedList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('all')}
+                className={`rounded-full px-2.5 py-1 font-semibold cursor-pointer ${
+                  scope === 'all' ? 'primary-glass-btn' : 'glass-subtle text-[var(--text-secondary)]'
+                }`}
+              >
+                All ({CARRIER_DIRECTORY.length})
+              </button>
+            </div>
+          ) : null}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+            {visibleCarriers.map((c) => {
+              const url = carrierConfig[c.key]?.eAppUrl?.trim() || c.defaultUrl;
+              return (
+                <a
+                  key={c.key}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl px-3 py-2 bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--divider)] hover:border-[var(--accent)]/45 flex items-center justify-between gap-2 transition-colors group"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-semibold truncate group-hover:text-[var(--accent)]">
+                      {c.name}
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)] truncate">
+                      {c.phone || c.category}
+                    </p>
+                  </div>
+                  <ExternalLink className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0" />
+                </a>
+              );
+            })}
           </div>
         </div>
       ) : null}

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { US_STATES } from '../data/carriers';
 import { getBonusProgress, getCurrentRank, getNextRank } from '../data/compensationData';
+import { CARRIER_DIRECTORY } from '../data/portals';
 import { CARRIER_APPROVAL_TIMELINES } from '../data/onboardingSteps';
 import type { TeamMember } from '../types';
 import { formatCurrency } from '../utils/storage';
@@ -56,6 +57,7 @@ export function AgentPassportCard({
   onSavePassport,
   onOpenRankings,
   onOpenPayments,
+  onOpenCarriers,
   onToast,
 }: {
   user: TeamMember;
@@ -71,6 +73,7 @@ export function AgentPassportCard({
   }) => Promise<void> | void;
   onOpenRankings?: () => void;
   onOpenPayments?: () => void;
+  onOpenCarriers?: () => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -145,11 +148,12 @@ export function AgentPassportCard({
     }
   };
 
-  const savedNums = CARRIER_APPROVAL_TIMELINES.map((c) => ({
+  // Only show carriers marked Approved inside the user's Passport profile!
+  const approvedNums = CARRIER_DIRECTORY.filter((c) => Boolean(user.carrierConfig?.[c.key]?.approved)).map((c) => ({
     ...c,
     value: user.writingNumbers?.[c.key] || '',
   }));
-  const savedCount = savedNums.filter((n) => n.value.trim().length > 0).length;
+  const approvedCount = approvedNums.length;
 
   const mrzName = (user.name || 'AGENT').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, '<');
 
@@ -192,7 +196,7 @@ export function AgentPassportCard({
               className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Shield className="w-3 h-3 text-[var(--accent)]" />
-              Agent #s ({savedCount}/{savedNums.length})
+              Approved ({approvedCount})
               {showNumbers ? (
                 <ChevronUp className="w-3 h-3 opacity-60" />
               ) : (
@@ -435,53 +439,68 @@ export function AgentPassportCard({
           </div>
         </div>
 
-        {/* Collapsible Carrier Writing / Agent Numbers Drawer (keeps Passport clean) */}
+        {/* Collapsible Approved Carriers Drawer (shows ONLY approved carriers!) */}
         {showNumbers ? (
           <div className="relative animate-in">
             <div className="flex items-center justify-between mb-2.5">
               <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Saved Carrier Writing / Agent Numbers
+                Approved Carriers &amp; Writing Numbers ({approvedCount})
               </p>
               <button
                 type="button"
-                onClick={openEdit}
+                onClick={onOpenCarriers || openEdit}
                 className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
               >
-                {savedCount === 0 ? '+ Add Numbers' : 'Update'}
+                Manage Carriers →
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-              {savedNums.map((c) => (
+            {approvedNums.length === 0 ? (
+              <div className="glass-subtle rounded-2xl p-4 text-center flex flex-col items-center gap-2">
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  No approved carriers checked off yet. Check off your contracted carriers on the Carriers tab so they appear here.
+                </p>
                 <button
-                  key={c.key}
                   type="button"
-                  onClick={() =>
-                    c.value ? copyText(`wn-${c.key}`, `${c.name} Agent #`, c.value) : openEdit()
-                  }
-                  className="glass-subtle rounded-xl px-3 py-2 text-left hover:border-[var(--accent)]/40 transition-colors cursor-pointer"
+                  onClick={onOpenCarriers || openEdit}
+                  className="primary-glass-btn rounded-full px-4 py-1.5 text-[11.5px] font-semibold cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-bold text-[var(--text-muted)] truncate">
-                      {c.name}
-                    </span>
-                    {c.value ? (
-                      copiedKey === `wn-${c.key}` ? (
-                        <Check className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
-                      ) : (
-                        <ClipboardCopy className="w-2.5 h-2.5 opacity-45 shrink-0" />
-                      )
-                    ) : null}
-                  </div>
-                  <p
-                    className={`text-[12px] font-bold truncate mt-0.5 tabular-nums ${
-                      c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]/60 font-medium'
-                    }`}
-                  >
-                    {c.value || 'Not added'}
-                  </p>
+                  Choose Approved Carriers →
                 </button>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                {approvedNums.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() =>
+                      c.value ? copyText(`wn-${c.key}`, `${c.name} Agent #`, c.value) : (onOpenCarriers ? onOpenCarriers() : openEdit())
+                    }
+                    className="glass-subtle rounded-xl px-3 py-2 text-left hover:border-[var(--accent)]/40 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold text-[var(--text-muted)] truncate">
+                        {c.name}
+                      </span>
+                      {c.value ? (
+                        copiedKey === `wn-${c.key}` ? (
+                          <Check className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
+                        ) : (
+                          <ClipboardCopy className="w-2.5 h-2.5 opacity-45 shrink-0" />
+                        )
+                      ) : null}
+                    </div>
+                    <p
+                      className={`text-[12px] font-bold truncate mt-0.5 tabular-nums ${
+                        c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]/60 font-medium'
+                      }`}
+                    >
+                      {c.value || 'Add writing #'}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : null}
 
