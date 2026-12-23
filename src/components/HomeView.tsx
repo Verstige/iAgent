@@ -15,6 +15,7 @@ import { CLIENT_ARCHETYPES } from '../data/carriers';
 import type { ClientProfilePreset } from '../data/clientProfiles';
 import type { AgentSettings, AppTab, CarrierContact, CrmClient, CrmTask, TeamMember } from '../types';
 import { formatCurrency, todayISO } from '../utils/storage';
+import { computeUserProduction } from '../utils/productionMetrics';
 import { AgentPassportCard } from './AgentPassportCard';
 import { CarrierContactsWidget } from './CarrierContactsWidget';
 import { ClientProfilesSection } from './ClientProfilesSection';
@@ -52,26 +53,13 @@ export function HomeView({
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const today = todayISO();
-  const activeLeads = clients.filter((c) => c.stage !== 'issued').length;
-  const submittedOrPendingClients = clients.filter(
-    (c) => c.stage === 'app_submitted' || c.stage === 'pending_uw'
-  );
-  const submittedOrPending = submittedOrPendingClients.length;
-  const issuedClients = clients.filter(
-    (c) => c.stage === 'issued' || c.policy?.status === 'issued'
-  );
-  const writingAP = submittedOrPendingClients.reduce(
-    (sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12,
-    0
-  );
-  const issuedPaidAP = issuedClients.reduce(
-    (sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12,
-    0
-  );
-  const totalAP = clients.reduce((sum, c) => {
-    const mo = c.policy?.monthlyPremium || 0;
-    return sum + mo * 12;
-  }, 0);
+  const prod = computeUserProduction(activeUser.id, clients, { scopeToPersonal: true });
+  const activeLeads = prod.activeLeadsCount;
+  const submittedOrPending = prod.writingCount;
+  const writingAP = prod.writingAP;
+  const issuedPaidAP = prod.issuedPaidAP;
+  const totalAP = prod.totalTrackedAP;
+  const issuedCount = prod.issuedCount;
   const openTasksToday = tasks.filter((t) => !t.completed && t.dueDate <= today);
   const overdueCount = tasks.filter((t) => !t.completed && t.dueDate < today).length;
 
@@ -85,7 +73,7 @@ export function HomeView({
         writingAP={writingAP}
         issuedPaidAP={issuedPaidAP}
         writtenCount={submittedOrPending}
-        issuedCount={issuedClients.length}
+        issuedCount={issuedCount}
         onSavePassport={onSavePassport}
         onOpenRankings={() => onNavigate('rankings')}
         onOpenPayments={() => onNavigate('payments')}

@@ -17,6 +17,7 @@ import {
 } from '../data/compensationData';
 import type { CrmClient, TeamMember } from '../types';
 import { formatCurrency, todayISO } from '../utils/storage';
+import { computeUserProduction } from '../utils/productionMetrics';
 import { GlassCard } from './GlassUI';
 
 export function PaymentsView({
@@ -40,40 +41,18 @@ export function PaymentsView({
 
   const currentMonth = todayISO().slice(0, 7);
 
-  const personalClients = useMemo(
+  const prod = useMemo(
     () =>
-      clients.filter(
-        (c) =>
-          (c.ownerId === activeUser.id || !c.ownerId) &&
-          (c.stage === 'issued' || c.policy?.status === 'issued')
-      ),
-    [clients, activeUser.id]
+      computeUserProduction(activeUser.id, clients, {
+        scopeToPersonal: true,
+        currentMonthOnly: scope === 'this_month' ? currentMonth : undefined,
+      }),
+    [activeUser.id, clients, scope, currentMonth]
   );
 
-  const scopedClients = useMemo(() => {
-    if (scope === 'this_month') {
-      return personalClients.filter((c) => {
-        const refDate = c.policy?.effectiveDate || c.policy?.submittedDate || c.updatedAt;
-        return (refDate || '').slice(0, 7) === currentMonth;
-      });
-    }
-    return personalClients;
-  }, [personalClients, scope, currentMonth]);
-
-  const issuedIP = scopedClients.reduce(
-    (sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12,
-    0
-  );
-
-  const pendingClients = clients.filter(
-    (c) =>
-      (c.ownerId === activeUser.id || !c.ownerId) &&
-      (c.stage === 'app_submitted' || c.stage === 'pending_uw')
-  );
-  const pendingAP = pendingClients.reduce(
-    (sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12,
-    0
-  );
+  const issuedIP = prod.issuedPaidAP;
+  const pendingAP = prod.writingAP;
+  const pendingCount = prod.writingCount;
 
   const compLevel = Math.max(80, Math.min(145, activeUser.compLevel || 80));
   const rank = getCurrentRank(compLevel);
@@ -204,7 +183,7 @@ export function PaymentsView({
             <strong className="text-[var(--text-primary)] tabular-nums">
               {formatCurrency(pendingAP)}
             </strong>{' '}
-            ({pendingClients.length} app{pendingClients.length === 1 ? '' : 's'}) → Est.{' '}
+            ({pendingCount} app{pendingCount === 1 ? '' : 's'}) → Est.{' '}
             <strong className="text-[var(--accent)] tabular-nums">
               {formatCurrency(Math.round(pendingAP * (compLevel / 100) * 0.75))}
             </strong>{' '}

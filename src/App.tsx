@@ -51,6 +51,7 @@ import type {
   WalkthroughState,
 } from './types';
 import { computeBusinessMetrics } from './utils/assistantEngine';
+import { computeUserProduction } from './utils/productionMetrics';
 import {
   exportJsonBackup,
   formatCurrency,
@@ -1026,13 +1027,7 @@ export default function App() {
           {tab === 'rankings' ? (
             <RankingsView
               activeUser={activeUser}
-              issuedPaidAP={clients
-                .filter(
-                  (c) =>
-                    (c.ownerId === activeUser.id || !c.ownerId) &&
-                    (c.stage === 'issued' || c.policy?.status === 'issued')
-                )
-                .reduce((sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12, 0)}
+              issuedPaidAP={computeUserProduction(activeUser.id, clients).issuedPaidAP}
             />
           ) : null}
 

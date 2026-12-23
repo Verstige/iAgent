@@ -531,9 +531,17 @@ function ClientDetailDrawer({
   };
 
   const updatePolicy = (patch: Partial<PolicyRecord>) => {
+    const nextPolicy = { ...policy, ...patch };
+    let nextStage = client.stage;
+    if (patch.status === 'issued') nextStage = 'issued';
+    else if (patch.status === 'submitted') nextStage = 'app_submitted';
+    else if (patch.status === 'pending_uw' || patch.status === 'approved') nextStage = 'pending_uw';
+    else if (patch.status === 'quoting' && client.stage === 'issued') nextStage = 'quoted';
+
     onUpdate({
       ...client,
-      policy: { ...policy, ...patch },
+      stage: nextStage,
+      policy: nextPolicy,
       updatedAt: new Date().toISOString(),
     });
   };
@@ -567,9 +575,16 @@ function ClientDetailDrawer({
                 value={client.stage}
                 onChange={(e) => {
                   const nextStage = e.target.value as PipelineStage;
+                  let nextPolicyStatus = policy.status;
+                  if (nextStage === 'issued') nextPolicyStatus = 'issued';
+                  else if (nextStage === 'app_submitted') nextPolicyStatus = 'submitted';
+                  else if (nextStage === 'pending_uw') nextPolicyStatus = 'pending_uw';
+                  else if (nextStage === 'quoted') nextPolicyStatus = 'quoting';
+
                   onUpdate({
                     ...client,
                     stage: nextStage,
+                    policy: client.policy ? { ...client.policy, status: nextPolicyStatus } : client.policy,
                     activity: [
                       {
                         id: uid('act'),

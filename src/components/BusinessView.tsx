@@ -22,6 +22,7 @@ import { api } from '../services/api';
 import type { AgentApplication, CrmClient, TeamMember, TeamRole } from '../types';
 import { computeBusinessMetrics } from '../utils/assistantEngine';
 import { formatCurrency, todayISO, uid } from '../utils/storage';
+import { getClientAnnualAP, isClientIssued, isClientWriting } from '../utils/productionMetrics';
 import { GlassCard, SegmentedControl } from './GlassUI';
 import { OverridesModal } from './OverridesModal';
 
@@ -128,15 +129,11 @@ export function BusinessView({
     return team
       .filter((m) => metrics.scopeIds.has(m.id))
       .map((m) => {
-        const mc = clients.filter((c) => (c.ownerId || 'user-owner') === m.id);
-        const ap = mc.reduce((s, c) => s + (c.policy?.monthlyPremium || 0) * 12, 0);
-        const issued = mc.filter((c) => c.stage === 'issued' || c.policy?.status === 'issued').length;
-        const pending = mc.filter(
-          (c) => c.stage === 'pending_uw' || c.stage === 'app_submitted'
-        ).length;
-        const written = mc.filter((c) =>
-          ['app_submitted', 'pending_uw', 'issued'].includes(c.stage)
-        ).length;
+        const mc = clients.filter((c) => (c.ownerId || activeUser.id) === m.id);
+        const ap = mc.reduce((s, c) => s + getClientAnnualAP(c), 0);
+        const issued = mc.filter(isClientIssued).length;
+        const pending = mc.filter(isClientWriting).length;
+        const written = mc.filter((c) => isClientIssued(c) || isClientWriting(c)).length;
         const closeRate = mc.length > 0 ? Math.round((written / mc.length) * 100) : 0;
         const upline = m.uplineId ? memberMap.get(m.uplineId) : undefined;
         const spreadFromActive =

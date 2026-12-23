@@ -10,6 +10,7 @@ import type {
   TeamMember,
 } from '../types';
 import { formatCurrency, todayISO } from './storage';
+import { getClientAnnualAP, isClientIssued, isClientWriting } from './productionMetrics';
 
 export interface AssistantAction {
   label: string;
@@ -79,16 +80,13 @@ export function computeBusinessMetrics(
 ) {
   const member = team.find((m) => m.id === userId) || team[0];
   const scopeIds = getAllDownlineIds(userId, team);
-  const scopeClients = clients.filter((c) => scopeIds.has(c.ownerId || 'user-owner'));
-  const personalClients = clients.filter((c) => (c.ownerId || 'user-owner') === userId);
-  const downlineClients = scopeClients.filter((c) => (c.ownerId || 'user-owner') !== userId);
+  const scopeClients = clients.filter((c) => scopeIds.has(c.ownerId || userId));
+  const personalClients = clients.filter((c) => !c.ownerId || c.ownerId === userId);
+  const downlineClients = scopeClients.filter((c) => Boolean(c.ownerId) && c.ownerId !== userId);
 
-  const apOf = (c: CrmClient) => (c.policy?.monthlyPremium || 0) * 12;
-  const isWritten = (c: CrmClient) =>
-    ['app_submitted', 'pending_uw', 'issued'].includes(c.stage) ||
-    ['submitted', 'pending_uw', 'approved', 'issued'].includes(c.policy?.status || '');
-  const isIssued = (c: CrmClient) =>
-    c.stage === 'issued' || c.policy?.status === 'issued';
+  const apOf = getClientAnnualAP;
+  const isWritten = (c: CrmClient) => isClientIssued(c) || isClientWriting(c);
+  const isIssued = isClientIssued;
 
   const personalAP = personalClients.reduce((s, c) => s + apOf(c), 0);
   const downlineAP = downlineClients.reduce((s, c) => s + apOf(c), 0);
@@ -96,15 +94,13 @@ export function computeBusinessMetrics(
   const issuedAP = scopeClients.filter(isIssued).reduce((s, c) => s + apOf(c), 0);
   const issuedCount = scopeClients.filter(isIssued).length;
   const writtenCount = scopeClients.filter(isWritten).length;
-  const pendingCount = scopeClients.filter(
-    (c) => c.stage === 'pending_uw' || c.stage === 'app_submitted'
-  ).length;
+  const pendingCount = scopeClients.filter(isClientWriting).length;
 
-  const personalComm = personalAP * ((member?.compLevel || 90) / 100);
+  const personalComm = personalAP * ((member?.compLevel || 80) / 100);
   const memberMap = new Map(team.map((m) => [m.id, m]));
   const overrideEst = downlineClients.reduce((sum, c) => {
     const prod = memberMap.get(c.ownerId || '');
-    const spread = Math.max(0, (member?.compLevel || 100) - (prod?.compLevel || 85));
+    const spread = Math.max(0, (member?.compLevel || 80) - (prod?.compLevel || 80));
     return sum + apOf(c) * (spread / 100);
   }, 0);
 
