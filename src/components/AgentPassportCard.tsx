@@ -6,9 +6,11 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCopy,
+  Crown,
   Edit3,
   Globe,
   Shield,
+  ShieldCheck,
   Sparkles,
   Trash2,
   X,
@@ -252,29 +254,36 @@ export function AgentPassportCard({
                 <h1 className="text-[28px] sm:text-[30px] md:text-[32px] font-bold tracking-tight leading-tight">
                   {user.name}
                 </h1>
+              </div>
+
+              {/* Refined Translucent Role & Ranking Pills */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 mt-2">
                 {user.isLeader || user.role === 'owner' || user.role === 'leader' ? (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-                    ★ Leader
+                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] bg-amber-400/12 border border-amber-400/35 text-amber-700 dark:text-amber-300 backdrop-blur-md">
+                    <Crown className="w-3 h-3" /> Leader
                   </span>
                 ) : null}
                 {user.isAdmin ? (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-white">
-                    Admin
+                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] bg-black/[0.06] dark:bg-white/[0.08] border border-black/15 dark:border-white/20 text-[var(--text-primary)] backdrop-blur-md">
+                    <ShieldCheck className="w-3 h-3 text-[var(--accent)]" /> Admin
                   </span>
                 ) : null}
                 <button
                   type="button"
                   onClick={onOpenRankings}
-                  className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 dark:bg-white/[0.07] border border-[var(--accent)]/40 text-[var(--accent)] backdrop-blur-md inline-flex items-center gap-1 hover:bg-[var(--accent-soft)] transition-colors cursor-pointer tabular-nums"
-                  title="Set by upline · Click to view full ranking structure"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-semibold tracking-wide bg-gradient-to-r from-[#0a84ff]/16 to-emerald-500/12 border border-[#0a84ff]/35 dark:border-[#0a84ff]/40 text-[var(--text-primary)] backdrop-blur-md hover:border-[#0a84ff]/65 hover:scale-[1.02] transition-all cursor-pointer tabular-nums"
+                  title="Set by upline · Tap to view full Ranking & Compensation Guide"
                 >
-                  <Award className="w-3 h-3" /> {compLevel}% Comp
+                  <Award className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                  <span className="font-bold text-[var(--accent)]">{compLevel}%</span>
+                  <span className="opacity-35">•</span>
+                  <span className="text-[var(--text-secondary)]">{currentRank.title}</span>
                 </button>
                 {bonusInfo.unlocked ? (
                   <button
                     type="button"
                     onClick={onOpenPayments}
-                    className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 hover:bg-emerald-500/25 transition-colors cursor-pointer tabular-nums"
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] bg-emerald-500/14 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 backdrop-blur-md hover:bg-emerald-500/22 transition-colors cursor-pointer tabular-nums"
                     title="View unlocked bonus inside Payments"
                   >
                     <Sparkles className="w-3 h-3" /> {formatCurrency(bonusInfo.unlocked.bonus)} Bonus

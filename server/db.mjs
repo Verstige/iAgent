@@ -35,7 +35,7 @@ export async function initSchema(pool) {
       phone TEXT NOT NULL DEFAULT '',
       npn TEXT NOT NULL DEFAULT '',
       role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'leader', 'agent')),
-      comp_level INTEGER NOT NULL DEFAULT 100,
+      comp_level INTEGER NOT NULL DEFAULT 80,
       upline_id TEXT REFERENCES users(id) ON DELETE SET NULL,
       invite_code TEXT UNIQUE NOT NULL,
       active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -102,6 +102,11 @@ export async function initSchema(pool) {
 
     CREATE INDEX IF NOT EXISTS idx_clients_owner_id ON clients(owner_id);
 
+    CREATE TABLE IF NOT EXISTS app_migrations (
+      id TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -130,6 +135,21 @@ export async function initSchema(pool) {
   }
   // Ensure existing owners/leaders always have is_leader = TRUE
   await pool.query(`UPDATE users SET is_leader = TRUE WHERE role IN ('owner', 'leader') AND is_leader = FALSE`);
+
+  // One-time migration: align default starting comp_level from legacy 100/85 → 80% for accounts
+  // that have no downline agents and no issued/tracked clients yet. Future Admin promotions are preserved.
+  const migId = 'align_starting_comp_80_v1';
+  const migCheck = await pool.query('SELECT id FROM app_migrations WHERE id = $1', [migId]);
+  if (migCheck.rowCount === 0) {
+    await pool.query(`
+      UPDATE users u
+      SET comp_level = 80
+      WHERE u.comp_level IN (85, 100)
+        AND NOT EXISTS (SELECT 1 FROM users d WHERE d.upline_id = u.id)
+        AND NOT EXISTS (SELECT 1 FROM clients c WHERE c.owner_id = u.id)
+    `);
+    await pool.query('INSERT INTO app_migrations (id) VALUES ($1)', [migId]);
+  }
 }
 
 export function rowToUser(row) {

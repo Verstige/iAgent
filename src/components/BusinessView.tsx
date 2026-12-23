@@ -798,7 +798,7 @@ function AddMemberModal({
   const [phone, setPhone] = useState('');
   const [npn, setNpn] = useState('');
   const [role, setRole] = useState<TeamRole>('agent');
-  const [compLevel, setCompLevel] = useState(85);
+  const [compLevel, setCompLevel] = useState(80);
   const [uplineId, setUplineId] = useState(defaultUplineId);
 
   const submit = (e: React.FormEvent) => {

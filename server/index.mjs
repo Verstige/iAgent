@@ -184,7 +184,7 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
 
     let uplineId = null;
     let role = 'owner';
-    let compLevel = 100;
+    let compLevel = 80;
     let finalAgency = agencyName;
     let isAdmin = false;
     let isLeader = false;
@@ -219,7 +219,7 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
       uplineId = inv.rows[0].id;
       finalAgency = inv.rows[0].agency_name || agencyName;
       role = 'agent';
-      compLevel = 85;
+      compLevel = 80;
     } else if (!isAdmin) {
       // If they didn't enter an invite code but applied with a Referred By Leader, auto-attach them!
       const appRef = await pool.query(
@@ -229,7 +229,7 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
       if (appRef.rowCount > 0 && appRef.rows[0].referred_by_leader_id) {
         uplineId = appRef.rows[0].referred_by_leader_id;
         role = 'agent';
-        compLevel = 85;
+        compLevel = 80;
       }
     }
 
@@ -524,7 +524,7 @@ app.patch('/api/team/:id', requireDb, requireAuth, async (req, res) => {
     if (!downlineIds.includes(targetId)) {
       return res.status(403).json({ error: 'Not authorized to manage this team member.' });
     }
-    const compLevel = Math.max(50, Math.min(145, Number(req.body?.compLevel) || 85));
+    const compLevel = Math.max(50, Math.min(145, Number(req.body?.compLevel) || 80));
     const updated = await pool.query(
       'UPDATE users SET comp_level = $1 WHERE id = $2 RETURNING *',
       [compLevel, targetId]
