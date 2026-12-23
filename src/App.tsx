@@ -14,7 +14,6 @@ import {
   Moon,
   PieChart,
   Settings,
-  Shield,
   ShieldCheck,
   Sun,
   Users,
@@ -682,7 +681,7 @@ export default function App() {
         <div className="ambient-canvas" aria-hidden="true" />
         <div className="relative z-10 glass-strong rounded-3xl px-6 py-5 flex items-center gap-3">
           <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
-            <Shield className="w-4 h-4 animate-pulse" />
+            <img src="/brand/iagent-mark.png" alt="" className="w-7 h-7 object-contain animate-pulse" />
           </div>
           <div>
             <p className="text-[15px] font-bold">iAgent</p>
@@ -735,6 +734,7 @@ export default function App() {
     carrierContacts?: CarrierContact[];
     carrierConfig?: Record<string, CarrierContractEntry>;
     avatarData?: string;
+    agencyLogo?: string;
   }) => {
     setTeam((prev) =>
       prev.map((m) =>
@@ -749,6 +749,7 @@ export default function App() {
               carrierConfig:
                 payload.carrierConfig !== undefined ? payload.carrierConfig : m.carrierConfig,
               avatarData: payload.avatarData !== undefined ? payload.avatarData : m.avatarData,
+              agencyLogo: payload.agencyLogo !== undefined ? payload.agencyLogo : m.agencyLogo,
             }
           : m
       )
@@ -810,10 +811,10 @@ export default function App() {
               {/* Brand */}
               <div className="flex items-center gap-2.5 px-1 pt-1">
                 <div className="w-10 h-10 rounded-2xl primary-glass-btn flex items-center justify-center shrink-0">
-                  <Shield className="w-5 h-5" />
+                  {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full rounded-2xl object-cover" /> : <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[16px] font-bold tracking-tight leading-none">iAgent</p>
+                  <p className="text-[16px] font-bold tracking-tight leading-none truncate">{settings.agencyName || 'iAgent'}</p>
                   <p className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
                     {isCloud ? 'Cloud Synced' : 'Demo Mode'}
                   </p>
@@ -948,10 +949,10 @@ export default function App() {
           <header className="md:hidden flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
-                <Shield className="w-4 h-4" />
+                {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full rounded-2xl object-cover" /> : <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />}
               </div>
               <div>
-                <p className="text-[15px] font-bold leading-none">iAgent</p>
+                <p className="text-[15px] font-bold leading-none">{settings.agencyName || 'iAgent'}</p>
                 <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1">
                   <span>{isCloud ? activeUser.name : 'Demo Mode'}</span>
                   {canSeeBusiness && isCloud ? (
@@ -1200,10 +1201,15 @@ export default function App() {
           isCloud={isCloud}
           isLeader={canSeeBusiness}
           avatarData={activeUser.avatarData}
+          agencyLogo={activeUser.agencyLogo}
           inviteCode={activeUser.inviteCode}
           onSaveAvatar={async (avatarData) => {
             await handleSavePassport({ avatarData });
             pushToast(avatarData ? 'Profile Photo Updated' : 'Photo Removed', undefined, 'success');
+          }}
+          onSaveAgencyLogo={async (agencyLogo) => {
+            await handleSavePassport({ agencyLogo });
+            pushToast(agencyLogo ? 'Agency Logo Updated' : 'Agency Logo Removed', undefined, 'success');
           }}
           onChange={handleUpdateSettings}
           onClose={() => setShowSettings(false)}

@@ -179,6 +179,7 @@ export const api = {
     carrierContacts?: CarrierContact[];
     carrierConfig?: Record<string, { approved?: boolean; eAppUrl?: string; notes?: string }>;
     avatarData?: string;
+    agencyLogo?: string;
   }): Promise<{ user: AuthUser }> {
     return request('/api/passport', { method: 'PUT', body: JSON.stringify(payload) });
   },

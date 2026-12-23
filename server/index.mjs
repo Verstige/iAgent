@@ -684,6 +684,15 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
     req.body?.carrierConfig && typeof req.body.carrierConfig === 'object'
       ? req.body.carrierConfig
       : req.user.carrierConfig || {};
+  let agencyLogo = req.user.agencyLogo || '';
+  if (typeof req.body?.agencyLogo === 'string') {
+    if (req.body.agencyLogo === '' || req.body.agencyLogo.startsWith('data:image/')) {
+      if (req.body.agencyLogo.length > 350_000) {
+        return res.status(400).json({ error: 'Agency logo is too large. Please pick a smaller image.' });
+      }
+      agencyLogo = req.body.agencyLogo;
+    }
+  }
   let avatarData = req.user.avatarData || '';
   if (typeof req.body?.avatarData === 'string') {
     if (req.body.avatarData === '' || req.body.avatarData.startsWith('data:image/')) {
@@ -703,8 +712,9 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
           writing_numbers = $3::jsonb,
           carrier_contacts = $4::jsonb,
           avatar_data = $5,
-          carrier_config = $6::jsonb
-      WHERE id = $7
+          carrier_config = $6::jsonb,
+          agency_logo = $7
+      WHERE id = $8
       RETURNING *
       `,
       [
@@ -714,6 +724,7 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
         JSON.stringify(carrierContacts),
         avatarData,
         JSON.stringify(carrierConfig),
+        agencyLogo,
         req.user.id,
       ]
     );

@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "iAgent — Insurance Copilot & CRM",
+  "short_name": "iAgent",
+  "description": "Insurance agent carrier guide, client CRM, and sales workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eef4ff",
+  "theme_color": "#eef4ff",
+  "icons": [
+    {
+      "src": "/brand/iagent-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/iagent-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

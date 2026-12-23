@@ -62,6 +62,12 @@ html.dark {
   --divider: rgba(255, 255, 255, 0.09);
 }
 
+html.dark .brand-wordmark {
+  background: rgba(248, 251, 255, 0.96);
+  border-radius: 14px;
+  padding: 4px 8px;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;

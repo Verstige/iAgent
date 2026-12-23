@@ -58,6 +58,7 @@ export async function initSchema(pool) {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS carrier_contacts JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS carrier_config JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS agency_logo TEXT NOT NULL DEFAULT '';
 
     CREATE TABLE IF NOT EXISTS applications (
       id TEXT PRIMARY KEY,
@@ -181,6 +182,7 @@ export function rowToUser(row) {
     lifecycleStage: row.lifecycle_stage || (row.onboarding_completed ? 'active' : 'onboarding'),
     writingNumbers: row.writing_numbers || {},
     carrierConfig: row.carrier_config || {},
+    agencyLogo: row.agency_logo || '',
     studyProgress: row.study_progress || { attempts: [], mastery: {}, questionStats: {}, passTargetPct: 70 },
     avatarData: row.avatar_data || '',
     carrierContacts: Array.isArray(row.carrier_contacts) ? row.carrier_contacts : [],

@@ -359,6 +359,7 @@ export interface TeamMember {
   lifecycleStage?: LifecycleStage;
   writingNumbers?: Record<string, string>;
   carrierConfig?: Record<string, CarrierContractEntry>;
+  agencyLogo?: string;
   studyProgress?: StudyProgress;
   avatarData?: string;
   carrierContacts?: CarrierContact[];

@@ -42,6 +42,8 @@ export function SettingsModal({
   onCopyInvite,
   onSaveInviteCode,
   onSaveAvatar,
+  agencyLogo,
+  onSaveAgencyLogo,
   onLogout,
 }: {
   settings: AgentSettings;
@@ -58,9 +60,12 @@ export function SettingsModal({
   onCopyInvite?: () => void;
   onSaveInviteCode?: (newCode: string) => Promise<{ ok: boolean; error?: string }>;
   onSaveAvatar?: (dataUrl: string) => Promise<void> | void;
+  agencyLogo?: string;
+  onSaveAgencyLogo?: (dataUrl: string) => Promise<void> | void;
   onLogout?: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const agencyLogoRef = useRef<HTMLInputElement>(null);
   const [draftCode, setDraftCode] = useState(inviteCode || '');
   const [savingCode, setSavingCode] = useState(false);
   const [codeMsg, setCodeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -274,16 +279,6 @@ export function SettingsModal({
               onChange={(e) => onChange({ ...settings, npn: e.target.value })}
             />
           </div>
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
-              Agency / Team
-            </label>
-            <input
-              className="glass-input"
-              value={settings.agencyName}
-              onChange={(e) => onChange({ ...settings, agencyName: e.target.value })}
-            />
-          </div>
           <div>
             <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Phone
@@ -305,6 +300,35 @@ export function SettingsModal({
             />
           </div>
         </div>
+
+        <section className="rounded-2xl border border-[var(--divider)] bg-[var(--glass)] p-4 space-y-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">White label branding</p>
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">Customize the name and logo shown in the app’s top-left menu.</p>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">Agency name shown in app</label>
+            <input className="glass-input" value={settings.agencyName} placeholder="Your agency name" maxLength={48} onChange={(e) => onChange({ ...settings, agencyName: e.target.value })} />
+          </div>
+          <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)]">
+            {agencyLogo ? <img src={agencyLogo} alt="Agency logo" className="w-full h-full object-cover" /> : <span className="text-lg font-bold">{(settings.agencyName || 'A').trim().slice(0, 1).toUpperCase()}</span>}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold">Agency logo</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Shown beside your agency name in the app menu.</p>
+          </div>
+          <input ref={agencyLogoRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try { await onSaveAgencyLogo?.(await resizeAvatar(file, 360)); }
+            catch { setCodeMsg({ type: 'err', text: 'Could not save that logo image.' }); }
+            e.target.value = '';
+          }} />
+          <button type="button" className="glass-button px-3 py-2 text-xs font-semibold" onClick={() => agencyLogoRef.current?.click()}>Upload</button>
+          {agencyLogo ? <button type="button" className="glass-button px-3 py-2 text-xs font-semibold" onClick={() => void onSaveAgencyLogo?.('')}>Remove</button> : null}
+          </div>
+        </section>
 
         <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--divider)]">
           <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Appearance</p>

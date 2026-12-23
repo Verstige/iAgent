@@ -8,7 +8,6 @@ import {
   Lock,
   Moon,
   Pill,
-  Shield,
   Sparkles,
   Sun,
   Users,
@@ -51,17 +50,7 @@ export function LandingView({
       {/* Floating Glass Navbar */}
       <header className="relative z-20 px-4 pt-4 md:px-8 max-w-[1240px] w-full mx-auto">
         <div className="glass-strong rounded-full px-4 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full primary-glass-btn flex items-center justify-center shrink-0">
-              <Shield className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-[15.5px] font-bold tracking-tight leading-none">iAgent</p>
-              <p className="text-[10px] text-[var(--text-muted)] mt-0.5 hidden sm:block">
-                Insurance Copilot &amp; CRM
-              </p>
-            </div>
-          </div>
+          <img src="/brand/iagent-logo.png" alt="iAgent" className="brand-wordmark w-[138px] sm:w-[174px] h-auto object-contain" />
 
           <nav className="hidden md:flex items-center gap-6 text-[13px] font-semibold text-[var(--text-secondary)]">
             <a href="#features" className="hover:text-[var(--text-primary)] transition-colors">
@@ -486,8 +475,8 @@ function AuthModal({
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
-              <Shield className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-2xl overflow-hidden flex items-center justify-center">
+              <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />
             </div>
             <div>
               <h2 className="text-lg font-bold leading-none">
