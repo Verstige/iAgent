@@ -25,6 +25,7 @@ export function BusinessView({
   clients,
   team,
   activeUser,
+  isCloud = false,
   onSwitchUser,
   onAddMember,
   onUpdateMember,
@@ -35,6 +36,7 @@ export function BusinessView({
   clients: CrmClient[];
   team: TeamMember[];
   activeUser: TeamMember;
+  isCloud?: boolean;
   onSwitchUser: (userId: string) => void;
   onAddMember: (member: TeamMember) => void;
   onUpdateMember: (member: TeamMember) => void;
@@ -621,17 +623,39 @@ export function BusinessView({
         </div>
       </GlassCard>
 
-      {/* Honest Local Storage Note */}
-      <GlassCard variant="subtle" className="p-4 flex items-start gap-2.5 text-[12px] text-[var(--text-secondary)]">
-        <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong>Local Team Mode:</strong> Team accounts, sales roll-ups, and commission estimates
-          currently run locally in this browser (so you can add agents, switch accounts, and see
-          downline sales roll up immediately). Commission &amp; override figures are estimates based
-          on your configured comp %. To let separate agents log in from their own phones and sync
-          live to your upline dashboard, connect a cloud backend like Supabase (Auth + Postgres + RLS).
-        </p>
-      </GlassCard>
+      {/* Cloud Invite Code vs Local Mode Note */}
+      {isCloud ? (
+        <GlassCard variant="strong" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-[12.5px]">
+            <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">
+                Cloud Sync Active · Your Invite Code:{' '}
+                <span className="text-[var(--accent)] tracking-wider">{activeUser.inviteCode}</span>
+              </p>
+              <p className="text-[var(--text-secondary)] text-[11.5px] mt-0.5">
+                Share this code with new agents when they sign up on iAgent—their sales automatically roll up into your dashboard.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => copyInvite(activeUser)}
+            className="primary-glass-btn rounded-full px-4 py-2 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <ClipboardCopy className="w-3.5 h-3.5" /> Copy Invite Code
+          </button>
+        </GlassCard>
+      ) : (
+        <GlassCard variant="subtle" className="p-4 flex items-start gap-2.5 text-[12px] text-[var(--text-secondary)]">
+          <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <strong>Interactive Demo Mode:</strong> Team accounts, sales roll-ups, and commission
+            estimates are currently running locally in this browser. Sign up on the landing page to
+            sync real accounts and invite your agents across devices!
+          </p>
+        </GlassCard>
+      )}
 
       {showAddModal ? (
         <AddMemberModal

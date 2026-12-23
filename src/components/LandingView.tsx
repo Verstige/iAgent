@@ -1,0 +1,639 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  BarChart3,
+  Bot,
+  CheckCircle2,
+  Compass,
+  Lock,
+  Moon,
+  Pill,
+  Shield,
+  Sparkles,
+  Sun,
+  Users,
+  X,
+} from 'lucide-react';
+import { api, type AuthUser } from '../services/api';
+import { GlassCard } from './GlassUI';
+
+export function LandingView({
+  appearance,
+  onToggleAppearance,
+  cloudAvailable,
+  onAuthenticated,
+  onEnterDemo,
+}: {
+  appearance: 'light' | 'dark';
+  onToggleAppearance: () => void;
+  cloudAvailable: boolean;
+  onAuthenticated: (user: AuthUser) => void;
+  onEnterDemo: () => void;
+}) {
+  const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('invite') ? 'signup' : null;
+  });
+
+  return (
+    <div className="min-h-screen relative flex flex-col">
+      {/* Ambient Liquid Glass Mesh Background */}
+      <div className="ambient-canvas" aria-hidden="true">
+        <div className="ambient-orb ambient-orb-1" />
+        <div className="ambient-orb ambient-orb-2" />
+        <div className="ambient-orb ambient-orb-3" />
+      </div>
+
+      {/* Floating Glass Navbar */}
+      <header className="relative z-20 px-4 pt-4 md:px-8 max-w-[1240px] w-full mx-auto">
+        <div className="glass-strong rounded-full px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-full primary-glass-btn flex items-center justify-center shrink-0">
+              <Shield className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[15.5px] font-bold tracking-tight leading-none">iAgent</p>
+              <p className="text-[10px] text-[var(--text-muted)] mt-0.5 hidden sm:block">
+                Insurance Copilot &amp; CRM
+              </p>
+            </div>
+          </div>
+
+          <nav className="hidden md:flex items-center gap-6 text-[13px] font-semibold text-[var(--text-secondary)]">
+            <a href="#features" className="hover:text-[var(--text-primary)] transition-colors">
+              Features
+            </a>
+            <a href="#teams" className="hover:text-[var(--text-primary)] transition-colors">
+              Team Roll-Up
+            </a>
+            <a href="#ai" className="hover:text-[var(--text-primary)] transition-colors">
+              iAgent AI
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleAppearance}
+              className="glass-btn rounded-full p-2 cursor-pointer"
+              aria-label="Toggle theme"
+            >
+              {appearance === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthModal('login')}
+              className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer"
+            >
+              Log In
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthModal('signup')}
+              className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer hidden sm:inline-flex items-center gap-1"
+            >
+              Create Account
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <main className="relative z-10 flex-1 max-w-[1240px] w-full mx-auto px-4 md:px-8 pt-12 md:pt-20 pb-20 flex flex-col gap-20">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 flex flex-col gap-5 animate-in">
+            <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 glass-subtle w-fit text-[11.5px] font-semibold text-[var(--accent)]">
+              <Sparkles className="w-3.5 h-3.5" />
+              Built for Modern Family First Life Agents
+            </div>
+            <h1 className="text-4xl sm:text-5xl md:text-[56px] font-bold tracking-tight leading-[1.06]">
+              Close smarter.
+              <br />
+              Track your entire
+              <br />
+              <span className="text-[var(--accent)]">insurance business.</span>
+            </h1>
+            <p className="text-[15.5px] md:text-[17px] text-[var(--text-secondary)] leading-relaxed max-w-[540px]">
+              An iOS Liquid Glass copilot that guides every client call, screens 35 conditions and
+              226 medications live, manages your CRM &amp; contract sheets, answers questions with a
+              built-in local AI assistant, and auto-tracks downline team sales.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setAuthModal('signup')}
+                className="primary-glass-btn rounded-full px-6 py-3 text-[14.5px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+              >
+                Create Free Account
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthModal('login')}
+                className="glass-btn rounded-full px-5 py-3 text-[14px] font-semibold cursor-pointer"
+              >
+                Log In
+              </button>
+              <button
+                type="button"
+                onClick={onEnterDemo}
+                className="text-[13px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)] px-2 py-2 cursor-pointer transition-colors"
+              >
+                Explore Demo →
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-muted)] pt-2">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> 5-Carrier Underwriting Engine
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Invite-Code Team Sync
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Local AI Assistant
+              </span>
+            </div>
+          </div>
+
+          {/* Interactive-style Glass Showcase Stack */}
+          <div className="lg:col-span-6 relative">
+            <div
+              className="hero-glow absolute -inset-6 rounded-full blur-3xl opacity-30 pointer-events-none"
+              aria-hidden="true"
+            />
+            <div className="relative flex flex-col gap-3.5">
+              <GlassCard variant="strong" className="p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                    Live Call Walkthrough · Pivot Step 3
+                  </span>
+                  <span className="pill-depends text-[10.5px] font-bold px-2.5 py-0.5 rounded-full">
+                    CHF + A-fib
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-lg font-bold">Transamerica Select</p>
+                    <p className="text-[12.5px] text-[var(--text-secondary)]">
+                      Immediate coverage · Backup: Americo Eagle Select
+                    </p>
+                  </div>
+                  <div className="rounded-2xl px-3 py-2 bg-[var(--accent-soft)] text-right shrink-0">
+                    <p className="text-[10px] font-bold uppercase text-[var(--accent)]">Rx Flag</p>
+                    <p className="text-[12px] font-bold">Eliquis</p>
+                  </div>
+                </div>
+                <p className="text-[12px] italic text-[var(--text-muted)] border-t border-[var(--divider)] pt-2.5">
+                  “Coverage that helps you while you’re living, not just after.”
+                </p>
+              </GlassCard>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <GlassCard className="p-4 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      Team Roll-Up AP
+                    </span>
+                    <BarChart3 className="w-4 h-4 text-[var(--accent)]" />
+                  </div>
+                  <p className="text-2xl font-bold">$148,200</p>
+                  <div className="flex items-end gap-1.5 h-10 pt-1">
+                    {[35, 50, 42, 68, 78, 96].map((h, i) => (
+                      <div
+                        key={i}
+                        className="flex-1 rounded-t-md bg-[var(--accent)]/80"
+                        style={{ height: `${h}%` }}
+                      />
+                    ))}
+                  </div>
+                </GlassCard>
+
+                <GlassCard className="p-4 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      iAgent AI Assistant
+                    </span>
+                    <Bot className="w-4 h-4 text-emerald-500" />
+                  </div>
+                  <p className="text-[12px] font-semibold leading-snug">
+                    “Client says I need to think about it”
+                  </p>
+                  <p className="text-[11.5px] text-[var(--text-secondary)] leading-snug">
+                    Use the A.C.E. method to isolate budget vs. clarity and lock in health eligibility.
+                  </p>
+                </GlassCard>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Features Grid */}
+        <section id="features" className="flex flex-col gap-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
+              Everything a new or top-producing agent needs in one glass app
+            </h2>
+            <p className="text-[14px] text-[var(--text-secondary)] mt-2">
+              Designed for live phone calls, kitchen-table presentations, and growing agencies.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                Icon: Compass,
+                title: 'Guided Call Walkthrough',
+                desc: 'Switch between Agent Copilot and DIY Client View while carrier rankings, pitches, and the 5-step Pivot Ladder update on every click.',
+              },
+              {
+                Icon: Pill,
+                title: '35 Conditions & 226 Rx Meds',
+                desc: 'Instant screening across Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain—including GI-Everywhere triggers and term knockouts.',
+              },
+              {
+                Icon: Users,
+                title: 'Built-In CRM & Contract Sheet',
+                desc: 'Kanban pipeline, policy & AP tracking, reminders, activity timelines, and one-click Copy Fields for fast carrier e-app entry.',
+              },
+              {
+                Icon: BarChart3,
+                title: 'Business & Team Analytics',
+                desc: 'Track personal AP, downline AP, monthly bars, carrier mix, funnel conversion, and estimated overrides from one clean dashboard.',
+              },
+              {
+                Icon: Bot,
+                title: 'Local iAgent AI Assistant',
+                desc: 'Ask about your clients, overdue tasks, AP, medications, objections, or chargebacks—instant answers with zero external LLM required.',
+              },
+              {
+                Icon: Lock,
+                title: 'Cloud Accounts & Security',
+                desc: 'Every user creates their own account backed by Postgres, scrypt password hashing, and HttpOnly sessions. Only last-4 hints are stored in copy sheets.',
+              },
+            ].map(({ Icon, title, desc }) => (
+              <GlassCard key={title} className="p-5 flex flex-col gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="text-[16px] font-bold">{title}</h3>
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">{desc}</p>
+              </GlassCard>
+            ))}
+          </div>
+        </section>
+
+        {/* Team Invite Highlight */}
+        <section id="teams">
+          <GlassCard variant="strong" className="p-7 md:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-7 space-y-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                Auto-Tracked Agency Hierarchy
+              </span>
+              <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
+                Invite your team. Watch every sale roll up automatically.
+              </h2>
+              <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
+                Every agency owner gets a personal <strong>Invite Code</strong>. When a new agent
+                creates their account with your code, they work inside their own private CRM and
+                every policy they write automatically feeds your Business Analytics, Leaderboard, and
+                override estimates.
+              </p>
+            </div>
+            <div className="lg:col-span-5 flex flex-wrap gap-3 lg:justify-end">
+              <button
+                type="button"
+                onClick={() => setAuthModal('signup')}
+                className="primary-glass-btn rounded-full px-6 py-3 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+              >
+                Start Your Agency Account
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </GlassCard>
+        </section>
+
+        {/* AI Banner */}
+        <section id="ai" className="text-center max-w-3xl mx-auto flex flex-col items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
+            <Sparkles className="w-6 h-6" />
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight">
+            Always-on answers, right inside your call flow
+          </h2>
+          <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
+            Whether it’s handling <em>“I need to think about it”</em>, checking Eliquis across 5
+            carriers, understanding chargebacks and 13-month persistency, or pulling up your overdue
+            tasks—<strong>iAgent AI</strong> responds instantaneously from your own data.
+          </p>
+        </section>
+      </main>
+
+      <footer className="relative z-10 border-t border-[var(--divider)] py-6 px-4 text-center text-[11.5px] text-[var(--text-muted)]">
+        iAgent · Always confirm underwriting eligibility in each carrier’s current agent guide before submitting.
+      </footer>
+
+      {authModal ? (
+        <AuthModal
+          initialMode={authModal}
+          cloudAvailable={cloudAvailable}
+          onClose={() => setAuthModal(null)}
+          onAuthenticated={(u) => {
+            setAuthModal(null);
+            onAuthenticated(u);
+          }}
+          onEnterDemo={() => {
+            setAuthModal(null);
+            onEnterDemo();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function AuthModal({
+  initialMode,
+  cloudAvailable,
+  onClose,
+  onAuthenticated,
+  onEnterDemo,
+}: {
+  initialMode: 'login' | 'signup';
+  cloudAvailable: boolean;
+  onClose: () => void;
+  onAuthenticated: (user: AuthUser) => void;
+  onEnterDemo: () => void;
+}) {
+  const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [agencyName, setAgencyName] = useState('Family First Life');
+  const [npn, setNpn] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('invite') || '').toUpperCase();
+  });
+  const [inviteInfo, setInviteInfo] = useState<{ uplineName: string; agencyName: string } | null>(null);
+  const [inviteError, setInviteError] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // Check invite code live as user types
+  useEffect(() => {
+    const code = inviteCode.trim().toUpperCase();
+    if (!cloudAvailable || code.length < 6) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.lookupInvite(code);
+        if (!active) return;
+        setInviteInfo({ uplineName: res.uplineName, agencyName: res.agencyName });
+        setInviteError('');
+      } catch {
+        if (!active) return;
+        setInviteInfo(null);
+        setInviteError('Invite code not found');
+      }
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [inviteCode, cloudAvailable]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!cloudAvailable) {
+      setError('Cloud database is unavailable on this static host. Use the Railway app URL or click Explore Demo.');
+      return;
+    }
+    setLoading(true);
+    try {
+      if (mode === 'signup') {
+        const { user } = await api.signup({
+          name,
+          email,
+          password,
+          agencyName,
+          npn,
+          inviteCode: inviteCode.trim() || undefined,
+        });
+        onAuthenticated(user);
+      } else {
+        const { user } = await api.login({ email, password });
+        onAuthenticated(user);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={onClose} />
+      <form
+        onSubmit={submit}
+        className="relative z-10 w-full max-w-[460px] glass-elevated rounded-[30px] p-6 md:p-7 flex flex-col gap-4 animate-in max-h-[92vh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
+              <Shield className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold leading-none">
+                {mode === 'signup' ? 'Create Your iAgent Account' : 'Welcome Back'}
+              </h2>
+              <p className="text-[11.5px] text-[var(--text-muted)] mt-1">
+                {mode === 'signup'
+                  ? 'Start solo or join an upline team with an invite code.'
+                  : 'Sign in to sync your CRM, tasks & team sales.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="glass-btn rounded-full p-2 cursor-pointer"
+            aria-label="Close auth modal"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Mode Switcher */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-full glass-subtle">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signup');
+              setError('');
+            }}
+            className={`rounded-full py-1.5 text-[12.5px] font-semibold cursor-pointer transition-all ${
+              mode === 'signup' ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            Create Account
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setError('');
+            }}
+            className={`rounded-full py-1.5 text-[12.5px] font-semibold cursor-pointer transition-all ${
+              mode === 'login' ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            Log In
+          </button>
+        </div>
+
+        {!cloudAvailable ? (
+          <div className="rounded-2xl p-3 bg-amber-500/12 border border-amber-500/30 text-[12px] text-[var(--text-primary)] leading-snug">
+            This preview isn’t connected to the cloud database yet. You can still{' '}
+            <button type="button" onClick={onEnterDemo} className="font-bold underline cursor-pointer">
+              explore the full interactive demo
+            </button>
+            .
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="rounded-2xl p-3 bg-rose-500/14 border border-rose-500/30 text-[12.5px] text-rose-500 font-medium">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-3">
+          {mode === 'signup' ? (
+            <div>
+              <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                Full Name *
+              </label>
+              <input
+                required
+                className="glass-input"
+                placeholder="e.g., Jordan Vance"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+          ) : null}
+
+          <div>
+            <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+              Email Address *
+            </label>
+            <input
+              required
+              type="email"
+              className="glass-input"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+              Password * {mode === 'signup' ? <span className="text-[var(--text-muted)]">(min 8 chars)</span> : null}
+            </label>
+            <input
+              required
+              type="password"
+              minLength={mode === 'signup' ? 8 : 1}
+              className="glass-input"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+
+          {mode === 'signup' ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                    Agency Name
+                  </label>
+                  <input
+                    className="glass-input"
+                    value={agencyName}
+                    onChange={(e) => setAgencyName(e.target.value)}
+                    placeholder="Family First Life"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                    NPN (optional)
+                  </label>
+                  <input
+                    className="glass-input"
+                    value={npn}
+                    onChange={(e) => setNpn(e.target.value)}
+                    placeholder="20481922"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                  Team Invite Code <span className="text-[var(--text-muted)]">(optional — joins your upline)</span>
+                </label>
+                <input
+                  className="glass-input uppercase tracking-wider"
+                  value={inviteCode}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setInviteCode(val);
+                    if (val.trim().length < 6) {
+                      setInviteInfo(null);
+                      setInviteError('');
+                    }
+                  }}
+                  placeholder="e.g., IAG-JV-A1B2C"
+                />
+                {inviteInfo ? (
+                  <p className="text-[11.5px] text-emerald-500 font-semibold mt-1">
+                    ✓ Joining {inviteInfo.uplineName}’s team ({inviteInfo.agencyName})
+                  </p>
+                ) : inviteError ? (
+                  <p className="text-[11.5px] text-rose-500 font-medium mt-1">{inviteError}</p>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="primary-glass-btn rounded-full py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+        >
+          {loading
+            ? mode === 'signup'
+              ? 'Creating account...'
+              : 'Signing in...'
+            : mode === 'signup'
+            ? 'Create Account'
+            : 'Log In'}
+        </button>
+
+        <div className="text-center text-[12px] text-[var(--text-muted)]">
+          Just browsing?{' '}
+          <button
+            type="button"
+            onClick={onEnterDemo}
+            className="text-[var(--accent)] font-semibold hover:underline cursor-pointer"
+          >
+            Open interactive demo
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

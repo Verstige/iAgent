@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   phone: '(512) 555-0194',
   email: 'jordan@ffl-iagent.example',
   activeUserId: 'user-owner',
-  appearance: 'light',
+  appearance: 'dark',
   defaultMode: 'agent',
   browserAlertsEnabled: false,
 };

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Bell,
   BookOpen,
   Compass,
   Home,
+  LogOut,
   Moon,
   Settings,
   Shield,
@@ -16,13 +17,15 @@ import { BusinessView } from './components/BusinessView';
 import { CrmView } from './components/CrmView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
+import { LandingView } from './components/LandingView';
 import { LookupView } from './components/LookupView';
 import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
 import { WalkthroughView } from './components/WalkthroughView';
 import { CLIENT_ARCHETYPES } from './data/carriers';
 import { CONDITION_MAP } from './data/conditions';
-import { DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from './data/seedData';
+import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from './data/seedData';
+import { api, type AuthUser } from './services/api';
 import type {
   AgentSettings,
   AppTab,
@@ -58,7 +61,11 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'tasks', label: 'Tasks', Icon: Bell },
 ];
 
+type AuthMode = 'checking' | 'landing' | 'cloud' | 'demo';
+
 export default function App() {
+  const [authMode, setAuthMode] = useState<AuthMode>('checking');
+  const [cloudAvailable, setCloudAvailable] = useState(false);
   const [settings, setSettings] = useState<AgentSettings>(() => loadSettings());
   const [clients, setClients] = useState<CrmClient[]>(() => loadClients());
   const [tasks, setTasks] = useState<CrmTask[]>(() => loadTasks());
@@ -70,6 +77,8 @@ export default function App() {
     createInitialWalkthrough(loadSettings().defaultMode)
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const isCloud = authMode === 'cloud';
 
   // Apply appearance theme
   useEffect(() => {
@@ -83,14 +92,69 @@ export default function App() {
     if (meta) meta.setAttribute('content', settings.appearance === 'dark' ? '#000000' : '#eef4ff');
   }, [settings.appearance]);
 
-  // Persist to localStorage
-  useEffect(() => saveClients(clients), [clients]);
-  useEffect(() => saveTasks(tasks), [tasks]);
-  useEffect(() => saveTeam(team), [team]);
-  useEffect(() => saveSettings(settings), [settings]);
+  // Persist to localStorage only in Demo mode (Cloud mode persists directly to Postgres!)
+  useEffect(() => {
+    if (authMode === 'demo') saveClients(clients);
+  }, [clients, authMode]);
+  useEffect(() => {
+    if (authMode === 'demo') saveTasks(tasks);
+  }, [tasks, authMode]);
+  useEffect(() => {
+    if (authMode === 'demo') saveTeam(team);
+  }, [team, authMode]);
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
+
+  const hydrateCloudWorkspace = useCallback(async () => {
+    const ws = await api.getWorkspace();
+    setTeam(ws.team.length > 0 ? ws.team : [ws.user]);
+    setClients(ws.clients);
+    setTasks(ws.tasks);
+    setSettings((prev) => ({
+      ...prev,
+      agentName: ws.user.name,
+      agencyName: ws.user.agencyName,
+      npn: ws.user.npn,
+      phone: ws.user.phone || '',
+      email: ws.user.email,
+      activeUserId: ws.user.id,
+      appearance: ws.user.appearance || prev.appearance,
+      defaultMode: ws.user.defaultMode || prev.defaultMode,
+    }));
+    setAuthMode('cloud');
+  }, []);
+
+  // Boot check: probe backend health + existing session cookie
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const h = await api.health();
+        if (!active) return;
+        const dbReady = Boolean(h?.ok && h?.db);
+        setCloudAvailable(dbReady);
+        if (dbReady) {
+          try {
+            await hydrateCloudWorkspace();
+            return;
+          } catch {
+            // Not signed in yet — show landing page
+          }
+        }
+      } catch {
+        if (!active) return;
+        setCloudAvailable(false);
+      }
+      if (active) setAuthMode('landing');
+    })();
+    return () => {
+      active = false;
+    };
+  }, [hydrateCloudWorkspace]);
 
   const activeUser = useMemo(
-    () => team.find((m) => m.id === settings.activeUserId) || team[0],
+    () => team.find((m) => m.id === settings.activeUserId) || team[0] || DEMO_TEAM[0],
     [team, settings.activeUserId]
   );
 
@@ -118,27 +182,87 @@ export default function App() {
     }, 3400);
   };
 
+  // Sync helpers (optimistic UI + live Postgres API when signed in)
+  const upsertClient = (client: CrmClient) => {
+    setClients((prev) => {
+      const exists = prev.some((c) => c.id === client.id);
+      return exists ? prev.map((c) => (c.id === client.id ? client : c)) : [client, ...prev];
+    });
+    if (isCloud) {
+      api.upsertClient(client).catch((err) => {
+        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not save client.', 'danger');
+      });
+    }
+  };
+
+  const removeClient = (id: string) => {
+    setClients((prev) => prev.filter((c) => c.id !== id));
+    if (isCloud) {
+      api.deleteClient(id).catch((err) => {
+        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not delete client.', 'danger');
+      });
+    }
+    pushToast('Client Removed', undefined, 'info');
+  };
+
+  const upsertTask = (task: CrmTask) => {
+    setTasks((prev) => {
+      const exists = prev.some((t) => t.id === task.id);
+      return exists ? prev.map((t) => (t.id === task.id ? task : t)) : [task, ...prev];
+    });
+    if (isCloud) {
+      api.upsertTask(task).catch((err) => {
+        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not save task.', 'danger');
+      });
+    }
+  };
+
+  const removeTask = (id: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+    if (isCloud) {
+      api.deleteTask(id).catch(() => {
+        // ignore
+      });
+    }
+  };
+
+  const handleUpdateSettings = (next: AgentSettings) => {
+    setSettings(next);
+    if (isCloud) {
+      api
+        .updateMe({
+          name: next.agentName,
+          agencyName: next.agencyName,
+          npn: next.npn,
+          phone: next.phone,
+          appearance: next.appearance,
+          defaultMode: next.defaultMode,
+        })
+        .catch(() => {
+          // ignore silent background settings errors
+        });
+    }
+  };
+
   const handleToggleTask = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
-    );
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    upsertTask({ ...target, completed: !target.completed });
   };
 
   const handleSnoozeTask = (taskId: string, days: number) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id !== taskId) return t;
-        const d = new Date(`${t.dueDate}T12:00:00`);
-        d.setDate(d.getDate() + days);
-        return { ...t, dueDate: d.toISOString().slice(0, 10) };
-      })
-    );
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    const d = new Date(`${target.dueDate}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    upsertTask({ ...target, dueDate: d.toISOString().slice(0, 10) });
     pushToast(`Snoozed +${days} day${days > 1 ? 's' : ''}`, undefined, 'info');
   };
 
   const handleSaveWalkthroughToCrm = (createTask: boolean) => {
     const now = new Date().toISOString();
-    const displayName = walkthrough.clientName.trim() || `Walkthrough Prospect (${walkthrough.state})`;
+    const displayName =
+      walkthrough.clientName.trim() || `Walkthrough Prospect (${walkthrough.state})`;
     const healthSummary =
       walkthrough.selectedConditions.length > 0
         ? walkthrough.selectedConditions
@@ -151,62 +275,59 @@ export default function App() {
         : 'None';
 
     let savedId = walkthrough.linkedClientId;
+    const existing = savedId ? clients.find((c) => c.id === savedId) : undefined;
 
-    if (savedId && clients.some((c) => c.id === savedId)) {
-      setClients((prev) =>
-        prev.map((c) => {
-          if (c.id !== savedId) return c;
-          return {
-            ...c,
-            name: walkthrough.clientName.trim() || c.name,
-            phone: walkthrough.clientPhone || c.phone,
-            email: walkthrough.clientEmail || c.email,
-            age: walkthrough.age,
-            gender: walkthrough.gender,
-            state: walkthrough.state,
-            tobacco: walkthrough.tobacco,
-            goal: walkthrough.goal,
-            coverageAmount: walkthrough.coverageAmount,
-            monthlyBudget: walkthrough.monthlyBudget,
-            conditions: walkthrough.selectedConditions,
-            followUpAnswers: walkthrough.followUpAnswers,
-            medications: walkthrough.selectedMedications,
-            recommendedCarrierId: result.primaryPick.carrierId,
-            recommendedProduct: result.primaryPick.productTier,
-            backupCarrierId: result.backupPick?.carrierId,
-            pivotStep: result.pivotStep,
-            notes: walkthrough.notes || c.notes,
-            contract: {
-              ...c.contract,
-              fullName: walkthrough.clientName.trim() || c.name,
-              age: String(walkthrough.age),
-              phone: walkthrough.clientPhone || c.phone,
-              email: walkthrough.clientEmail || c.email,
-              tobaccoStatus:
-                walkthrough.tobacco === 'non_smoker'
-                  ? 'Non-smoker'
-                  : walkthrough.tobacco === 'smoker'
-                  ? 'Smoker'
-                  : 'Recent quit',
-              healthSummary,
-              medicationsList: medsList,
-              recommendedCarrier: result.primaryPick.carrier.name,
-              recommendedProduct: result.primaryPick.productTier,
-              coverageAmount: formatCurrency(walkthrough.coverageAmount),
-            },
-            activity: [
-              {
-                id: uid('act'),
-                type: 'walkthrough',
-                text: `Re-ran walkthrough → ${result.primaryPick.carrier.name} (${result.primaryPick.productTier}, Pivot Step ${result.pivotStep}).`,
-                timestamp: now,
-              },
-              ...c.activity,
-            ],
-            updatedAt: now,
-          };
-        })
-      );
+    if (existing) {
+      const updated: CrmClient = {
+        ...existing,
+        name: walkthrough.clientName.trim() || existing.name,
+        phone: walkthrough.clientPhone || existing.phone,
+        email: walkthrough.clientEmail || existing.email,
+        age: walkthrough.age,
+        gender: walkthrough.gender,
+        state: walkthrough.state,
+        tobacco: walkthrough.tobacco,
+        goal: walkthrough.goal,
+        coverageAmount: walkthrough.coverageAmount,
+        monthlyBudget: walkthrough.monthlyBudget,
+        conditions: walkthrough.selectedConditions,
+        followUpAnswers: walkthrough.followUpAnswers,
+        medications: walkthrough.selectedMedications,
+        recommendedCarrierId: result.primaryPick.carrierId,
+        recommendedProduct: result.primaryPick.productTier,
+        backupCarrierId: result.backupPick?.carrierId,
+        pivotStep: result.pivotStep,
+        notes: walkthrough.notes || existing.notes,
+        contract: {
+          ...existing.contract,
+          fullName: walkthrough.clientName.trim() || existing.name,
+          age: String(walkthrough.age),
+          phone: walkthrough.clientPhone || existing.phone,
+          email: walkthrough.clientEmail || existing.email,
+          tobaccoStatus:
+            walkthrough.tobacco === 'non_smoker'
+              ? 'Non-smoker'
+              : walkthrough.tobacco === 'smoker'
+              ? 'Smoker'
+              : 'Recent quit',
+          healthSummary,
+          medicationsList: medsList,
+          recommendedCarrier: result.primaryPick.carrier.name,
+          recommendedProduct: result.primaryPick.productTier,
+          coverageAmount: formatCurrency(walkthrough.coverageAmount),
+        },
+        activity: [
+          {
+            id: uid('act'),
+            type: 'walkthrough',
+            text: `Re-ran walkthrough → ${result.primaryPick.carrier.name} (${result.primaryPick.productTier}, Pivot Step ${result.pivotStep}).`,
+            timestamp: now,
+          },
+          ...existing.activity,
+        ],
+        updatedAt: now,
+      };
+      upsertClient(updated);
       pushToast('CRM Client Updated', `${result.primaryPick.carrier.name} packet saved.`, 'success');
     } else {
       const newClient: CrmClient = {
@@ -268,29 +389,26 @@ export default function App() {
         updatedAt: now,
       };
       savedId = newClient.id;
-      setClients((prev) => [newClient, ...prev]);
+      upsertClient(newClient);
       setWalkthrough((prev) => ({ ...prev, linkedClientId: newClient.id }));
       pushToast('Saved to CRM', `${displayName} → ${result.primaryPick.carrier.name}`, 'success');
     }
 
     if (createTask && savedId) {
-      setTasks((prev) => [
-        {
-          id: uid('task'),
-          title: `Follow up with ${displayName} (${result.primaryPick.carrier.shortName})`,
-          clientId: savedId,
-          dueDate: todayISO(),
-          dueTime: '15:00',
-          priority: 'high',
-          category: 'follow_up',
-          completed: false,
-          notes: `Present ${result.primaryPick.productTier}${
-            result.backupPick ? ` (backup: ${result.backupPick.carrier.name})` : ''
-          }.`,
-          createdAt: now,
-        },
-        ...prev,
-      ]);
+      upsertTask({
+        id: uid('task'),
+        title: `Follow up with ${displayName} (${result.primaryPick.carrier.shortName})`,
+        clientId: savedId,
+        dueDate: todayISO(),
+        dueTime: '15:00',
+        priority: 'high',
+        category: 'follow_up',
+        completed: false,
+        notes: `Present ${result.primaryPick.productTier}${
+          result.backupPick ? ` (backup: ${result.backupPick.carrier.name})` : ''
+        }.`,
+        createdAt: now,
+      });
     }
 
     setSelectedClientId(savedId || null);
@@ -346,12 +464,101 @@ export default function App() {
     }
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
-      setSettings((s) => ({ ...s, browserAlertsEnabled: true }));
+      handleUpdateSettings({ ...settings, browserAlertsEnabled: true });
       pushToast('Alerts Enabled', 'Task notifications are active.', 'success');
     } else {
       pushToast('Permission Declined', 'You can enable alerts in browser settings later.', 'warning');
     }
   };
+
+  const handleAuthenticated = async (user: AuthUser) => {
+    try {
+      await hydrateCloudWorkspace();
+      pushToast(`Welcome, ${user.name.split(' ')[0]}!`, 'Your cloud workspace is synced.', 'success');
+    } catch {
+      setTeam([user]);
+      setClients([]);
+      setTasks([]);
+      setAuthMode('cloud');
+    }
+  };
+
+  const handleEnterDemo = () => {
+    setTeam(loadTeam());
+    setClients(loadClients());
+    setTasks(loadTasks());
+    setSettings((prev) => ({
+      ...DEFAULT_SETTINGS,
+      appearance: prev.appearance,
+    }));
+    setAuthMode('demo');
+    setTab('home');
+    pushToast('Interactive Demo Mode', 'Explore freely with sample clients & team data.', 'info');
+  };
+
+  const handleLogout = async () => {
+    if (isCloud) {
+      await api.logout().catch(() => {});
+    }
+    setShowSettings(false);
+    setSelectedClientId(null);
+    setTab('home');
+    setAuthMode('landing');
+    pushToast(isCloud ? 'Signed out' : 'Exited demo', undefined, 'info');
+  };
+
+  const handleCopyInvite = async () => {
+    const url = `${window.location.origin}/?invite=${activeUser.inviteCode}`;
+    const text = `Join my iAgent team with invite code ${activeUser.inviteCode}: ${url}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      pushToast('Invite Copied', activeUser.inviteCode, 'success');
+    } catch {
+      pushToast('Invite Code', activeUser.inviteCode, 'info');
+    }
+  };
+
+  // Initial loading splash
+  if (authMode === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center relative">
+        <div className="ambient-canvas" aria-hidden="true" />
+        <div className="relative z-10 glass-strong rounded-3xl px-6 py-5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
+            <Shield className="w-4 h-4 animate-pulse" />
+          </div>
+          <div>
+            <p className="text-[15px] font-bold">iAgent</p>
+            <p className="text-[11.5px] text-[var(--text-muted)]">Loading workspace...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Landing Page (with Create Account & Log In)
+  if (authMode === 'landing') {
+    return (
+      <>
+        <LandingView
+          appearance={settings.appearance}
+          onToggleAppearance={() =>
+            setSettings((s) => ({
+              ...s,
+              appearance: s.appearance === 'light' ? 'dark' : 'light',
+            }))
+          }
+          cloudAvailable={cloudAvailable}
+          onAuthenticated={handleAuthenticated}
+          onEnterDemo={handleEnterDemo}
+        />
+        <ToastHost
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen relative">
@@ -375,7 +582,7 @@ export default function App() {
                 <div className="min-w-0">
                   <p className="text-[16px] font-bold tracking-tight leading-none">iAgent</p>
                   <p className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
-                    FFL Copilot &amp; CRM
+                    {isCloud ? 'Cloud Synced' : 'Demo Mode'}
                   </p>
                 </div>
               </div>
@@ -420,10 +627,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() =>
-                    setSettings((s) => ({
-                      ...s,
-                      appearance: s.appearance === 'light' ? 'dark' : 'light',
-                    }))
+                    handleUpdateSettings({
+                      ...settings,
+                      appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                    })
                   }
                   className="glass-btn flex-1 rounded-2xl py-2 px-3 text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
@@ -446,27 +653,48 @@ export default function App() {
                   <Settings className="w-4 h-4" />
                 </button>
               </div>
-              <div className="px-1 py-1 text-[11px] text-[var(--text-muted)]">
-                <select
-                  className="glass-input !py-1.5 !px-2.5 !text-[11.5px] font-semibold"
-                  value={activeUser.id}
-                  onChange={(e) => {
-                    const nextUser = team.find((m) => m.id === e.target.value);
-                    setSettings((s) => ({
-                      ...s,
-                      activeUserId: e.target.value,
-                      agentName: nextUser?.name || s.agentName,
-                    }));
-                  }}
-                  aria-label="Active account"
-                >
-                  {team.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.role})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {isCloud ? (
+                <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-[var(--text-muted)]">
+                  <span className="truncate font-medium">{activeUser.name}</span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="hover:text-rose-500 cursor-pointer shrink-0"
+                    title="Log Out"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5 px-1">
+                  <select
+                    className="glass-input !py-1.5 !px-2.5 !text-[11.5px] font-semibold"
+                    value={activeUser.id}
+                    onChange={(e) => {
+                      const nextUser = team.find((m) => m.id === e.target.value);
+                      setSettings((s) => ({
+                        ...s,
+                        activeUserId: e.target.value,
+                        agentName: nextUser?.name || s.agentName,
+                      }));
+                    }}
+                    aria-label="Active demo account"
+                  >
+                    {team.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} ({m.role})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] text-center py-0.5 cursor-pointer"
+                  >
+                    Exit Demo → Sign In
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </aside>
@@ -481,17 +709,19 @@ export default function App() {
               </div>
               <div>
                 <p className="text-[15px] font-bold leading-none">iAgent</p>
-                <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">FFL Copilot &amp; CRM</p>
+                <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+                  {isCloud ? activeUser.name : 'Demo Mode'}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
-                  setSettings((s) => ({
-                    ...s,
-                    appearance: s.appearance === 'light' ? 'dark' : 'light',
-                  }))
+                  handleUpdateSettings({
+                    ...settings,
+                    appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                  })
                 }
                 className="glass-btn rounded-full p-2 cursor-pointer"
                 aria-label="Toggle theme"
@@ -544,17 +774,10 @@ export default function App() {
               tasks={tasks}
               selectedClientId={selectedClientId}
               onSelectClient={setSelectedClientId}
-              onAddClient={(c) =>
-                setClients((prev) => [{ ...c, ownerId: c.ownerId || activeUser.id }, ...prev])
-              }
-              onUpdateClient={(updated) =>
-                setClients((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
-              }
-              onDeleteClient={(id) => {
-                setClients((prev) => prev.filter((c) => c.id !== id));
-                pushToast('Client Removed', undefined, 'info');
-              }}
-              onAddTask={(t) => setTasks((prev) => [t, ...prev])}
+              onAddClient={(c) => upsertClient({ ...c, ownerId: c.ownerId || activeUser.id })}
+              onUpdateClient={upsertClient}
+              onDeleteClient={removeClient}
+              onAddTask={upsertTask}
               onToggleTask={handleToggleTask}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
               onToast={pushToast}
@@ -566,7 +789,16 @@ export default function App() {
               clients={clients}
               team={team}
               activeUser={activeUser}
+              isCloud={isCloud}
               onSwitchUser={(userId) => {
+                if (isCloud) {
+                  pushToast(
+                    'Cloud Account View',
+                    'In cloud mode, agents sign in with their own password. Share your invite code so they join your downline!',
+                    'info'
+                  );
+                  return;
+                }
                 const next = team.find((m) => m.id === userId);
                 setSettings((s) => ({
                   ...s,
@@ -574,11 +806,26 @@ export default function App() {
                   agentName: next?.name || s.agentName,
                 }));
               }}
-              onAddMember={(m) => setTeam((prev) => [...prev, m])}
-              onUpdateMember={(updated) =>
-                setTeam((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
-              }
+              onAddMember={(m) => {
+                if (isCloud) {
+                  handleCopyInvite();
+                  return;
+                }
+                setTeam((prev) => [...prev, m]);
+              }}
+              onUpdateMember={(updated) => {
+                setTeam((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+                if (isCloud) {
+                  api.updateTeamMember(updated.id, updated.compLevel).catch(() => {
+                    pushToast('Sync Error', 'Could not update comp level.', 'danger');
+                  });
+                }
+              }}
               onDeleteMember={(memberId) => {
+                if (isCloud) {
+                  pushToast('Cloud Mode', 'Team removal requires admin action.', 'info');
+                  return;
+                }
                 setClients((prev) =>
                   prev.map((c) => (c.ownerId === memberId ? { ...c, ownerId: 'user-owner' } : c))
                 );
@@ -599,10 +846,10 @@ export default function App() {
             <TasksView
               tasks={tasks}
               clients={clients}
-              onAddTask={(t) => setTasks((prev) => [t, ...prev])}
+              onAddTask={upsertTask}
               onToggleTask={handleToggleTask}
               onSnoozeTask={handleSnoozeTask}
-              onDeleteTask={(id) => setTasks((prev) => prev.filter((t) => t.id !== id))}
+              onDeleteTask={removeTask}
               onOpenClient={handleOpenClient}
               onToast={pushToast}
             />
@@ -627,9 +874,9 @@ export default function App() {
               }`}
             >
               <Icon className="w-[18px] h-[18px]" />
-              <span className="text-[10px] font-semibold">{label}</span>
+              <span className="text-[9.5px] font-semibold">{label}</span>
               {id === 'tasks' && openDueCount > 0 ? (
-                <span className="absolute top-1.5 right-[22%] w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute top-1.5 right-[18%] w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
                   {openDueCount > 9 ? '9+' : openDueCount}
                 </span>
               ) : null}
@@ -642,7 +889,9 @@ export default function App() {
       {showSettings ? (
         <SettingsModal
           settings={settings}
-          onChange={setSettings}
+          isCloud={isCloud}
+          inviteCode={activeUser.inviteCode}
+          onChange={handleUpdateSettings}
           onClose={() => setShowSettings(false)}
           onExportJson={() => {
             exportJsonBackup(clients, tasks, settings, team);
@@ -666,6 +915,8 @@ export default function App() {
             }
           }}
           onRequestBrowserAlerts={handleRequestBrowserAlerts}
+          onCopyInvite={handleCopyInvite}
+          onLogout={handleLogout}
         />
       ) : null}
 
