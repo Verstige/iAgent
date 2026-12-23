@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   CalendarClock,
@@ -389,6 +390,19 @@ function ClientDetailDrawer({
   const [quickTaskDate, setQuickTaskDate] = useState(todayISO());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+
   const contract: ContractPacket = {
     fullName: client.contract.fullName ?? client.name,
     dob: client.contract.dob ?? client.dob,
@@ -524,32 +538,32 @@ function ClientDetailDrawer({
     });
   };
 
-  return (
-    <div className="fixed inset-0 z-[70] flex justify-end">
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex justify-end">
       <div
-        className="absolute inset-0 bg-slate-900/30 backdrop-blur-[6px]"
+        className="hidden sm:block absolute inset-0 bg-black/45 dark:bg-black/68 backdrop-blur-md"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-[640px] h-full glass-elevated border-l border-[var(--glass-border)] flex flex-col overflow-hidden animate-in">
-        {/* Drawer Header */}
-        <div className="p-5 border-b border-[var(--divider)] flex items-start justify-between gap-3">
-          <div className="min-w-0">
+      <div className="relative z-10 w-full sm:max-w-[780px] h-[100dvh] glass-elevated sm:border-l border-[var(--glass-border)] flex flex-col overflow-y-auto sm:overflow-hidden">
+        {/* Drawer Header — compact on mobile, scrolls naturally on phone, fixed on desktop */}
+        <div className="p-4 sm:p-5 border-b border-[var(--divider)] flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-bold truncate">{client.name}</h2>
+              <h2 className="text-lg sm:text-2xl font-bold truncate">{client.name}</h2>
               {client.isDemo ? (
                 <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full pill-neutral">
                   Demo
                 </span>
               ) : null}
             </div>
-            <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
+            <p className="text-[12px] sm:text-[13px] text-[var(--text-secondary)] mt-0.5">
               {client.age} yrs · {client.city ? `${client.city}, ` : ''}
               {client.state} · {formatCurrency(client.coverageAmount)} target
             </p>
-            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+            <div className="flex items-center gap-2 mt-2.5 overflow-x-auto pb-0.5">
               <select
-                className="glass-input !w-auto !py-1 !px-2.5 !text-[12px] font-semibold !rounded-full"
+                className="glass-input !w-auto !py-1.5 !px-3 !text-[12px] font-semibold !rounded-full shrink-0"
                 value={client.stage}
                 onChange={(e) => {
                   const nextStage = e.target.value as PipelineStage;
@@ -578,7 +592,7 @@ function ClientDetailDrawer({
               {client.phone ? (
                 <a
                   href={`tel:${client.phone}`}
-                  className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1"
+                  className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <Phone className="w-3 h-3 text-emerald-500" /> Call
                 </a>
@@ -586,7 +600,7 @@ function ClientDetailDrawer({
               {client.phone ? (
                 <a
                   href={`sms:${client.phone}`}
-                  className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1"
+                  className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <MessageSquare className="w-3 h-3 text-sky-500" /> SMS
                 </a>
@@ -594,7 +608,7 @@ function ClientDetailDrawer({
               {client.email ? (
                 <a
                   href={`mailto:${client.email}`}
-                  className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1"
+                  className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <Mail className="w-3 h-3 text-violet-500" /> Email
                 </a>
@@ -602,7 +616,7 @@ function ClientDetailDrawer({
               <button
                 type="button"
                 onClick={onOpenWalkthrough}
-                className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Compass className="w-3 h-3 text-[var(--accent)]" /> Re-run Guide
               </button>
@@ -618,8 +632,8 @@ function ClientDetailDrawer({
           </button>
         </div>
 
-        {/* Drawer Tabs */}
-        <div className="px-5 pt-3 pb-2 border-b border-[var(--divider)]">
+        {/* Sticky Drawer Tabs */}
+        <div className="sticky sm:static top-0 z-20 px-4 sm:px-5 pt-2.5 pb-2.5 border-b border-[var(--divider)] bg-[var(--glass-bg-elevated)] backdrop-blur-2xl shrink-0">
           <SegmentedControl<DrawerTab>
             size="sm"
             value={tab}
@@ -634,8 +648,8 @@ function ClientDetailDrawer({
           />
         </div>
 
-        {/* Drawer Content */}
-        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+        {/* Drawer Content — full height scrolling with safe bottom padding */}
+        <div className="sm:flex-1 sm:overflow-y-auto p-4 sm:p-6 pb-24 sm:pb-8 safe-pb flex flex-col gap-4">
           {tab === 'overview' ? (
             <>
               <GlassCard className="p-4 flex flex-col gap-2">
@@ -1094,7 +1108,8 @@ function ClientDetailDrawer({
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
