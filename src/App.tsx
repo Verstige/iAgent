@@ -1,3 +1,4 @@
+import { WorkspaceView } from './components/WorkspaceView';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
@@ -73,6 +74,7 @@ import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwrit
 
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
+  { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
@@ -95,7 +97,7 @@ export default function App() {
   const [clients, setClients] = useState<CrmClient[]>(() => loadClients());
   const [tasks, setTasks] = useState<CrmTask[]>(() => loadTasks());
   const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
-  const [tab, setTab] = useState<AppTab>('home');
+  const [tab, setTab] = useState<AppTab>(() => new URLSearchParams(location.search).has('calendar') ? 'workspace' : 'home');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -992,6 +994,7 @@ export default function App() {
             </div>
           </header>
 
+          {tab === 'workspace' ? <WorkspaceView clients={clients} tasks={tasks} user={activeUser} team={team} cloud={isCloud} onUpdate={upsertClient} onTask={upsertTask} onOpen={handleOpenClient} onToggle={handleToggleTask} /> : null}
           {tab === 'home' ? (
             <HomeView
               settings={settings}

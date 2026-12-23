@@ -17,6 +17,7 @@ export type CoverageGoal =
   | 'iul_cash_value';
 
 export type AppTab =
+  | 'workspace'
   | 'home'
   | 'walkthrough'
   | 'crm'
@@ -367,6 +368,7 @@ export interface TeamMember {
 }
 
 export interface CrmClient {
+  caseRequirements?: { id: string; text: string; done: boolean }[];
   id: string;
   ownerId?: string; // TeamMember.id — auto-tracks producer & upline roll-up
   name: string;

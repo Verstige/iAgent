@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:api": "node server/index.mjs",
-    "build": "tsc -b && vite build",
+    "build": "node scripts-offline.mjs && tsc -b && vite build",
     "start": "node server/index.mjs",
     "lint": "oxlint",
     "preview": "vite preview"

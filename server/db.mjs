@@ -60,6 +60,18 @@ export async function initSchema(pool) {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS carrier_config JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS agency_logo TEXT NOT NULL DEFAULT '';
 
+    CREATE TABLE IF NOT EXISTS calendar_connections (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      tokens TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS calendar_oauth_states (
+      state TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      session_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS intake_links (
+      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ
+    );
     CREATE TABLE IF NOT EXISTS applications (
       id TEXT PRIMARY KEY,
       full_name TEXT NOT NULL,

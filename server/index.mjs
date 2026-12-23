@@ -1,3 +1,5 @@
+import { mountIntake } from './intake.mjs';
+import { mountCalendar } from './calendar.mjs';
 import express from 'express';
 import helmet from 'helmet';
 import fs from 'node:fs';
@@ -87,6 +89,9 @@ function requireLeader(req, res, next) {
   }
   next();
 }
+
+mountCalendar(app, pool, requireDb, requireAuth);
+mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
 
 // Public non-sensitive list of Leaders for the application "Referred By" dropdown
 app.get('/api/leaders', requireDb, async (_req, res) => {
