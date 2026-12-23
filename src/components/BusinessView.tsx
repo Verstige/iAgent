@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
   CheckCircle2,
   ClipboardCopy,
   DollarSign,
+  FileText,
   Info,
   Layers,
   ShieldCheck,
@@ -16,7 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { CARRIERS, CARRIER_ORDER, PIPELINE_STAGES } from '../data/carriers';
-import type { CrmClient, TeamMember, TeamRole } from '../types';
+import { api } from '../services/api';
+import type { AgentApplication, CrmClient, TeamMember, TeamRole } from '../types';
 import { computeBusinessMetrics } from '../utils/assistantEngine';
 import { formatCurrency, todayISO, uid } from '../utils/storage';
 import { GlassCard, SegmentedControl } from './GlassUI';
@@ -46,6 +48,22 @@ export function BusinessView({
 }) {
   const [scope, setScope] = useState<'team' | 'personal'>('team');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [recruitedApps, setRecruitedApps] = useState<AgentApplication[]>([]);
+
+  // Load applicants who picked this Leader (or anyone in their downline) under "Referred By"
+  useEffect(() => {
+    if (!isCloud) return;
+    let active = true;
+    api
+      .getLeaderApplicants()
+      .then((res) => {
+        if (active) setRecruitedApps(res.applications || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isCloud, activeUser.id]);
 
   const metrics = useMemo(
     () => computeBusinessMetrics(activeUser.id, clients, team),
@@ -190,9 +208,14 @@ export function BusinessView({
             <UserCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-[12.5px] font-bold truncate">
+            <p className="text-[12.5px] font-bold flex flex-wrap items-center gap-1.5 truncate">
               Viewing as: {activeUser.name}{' '}
-              <span className="font-semibold text-[var(--accent)]">
+              {activeUser.isLeader || activeUser.role === 'owner' || activeUser.role === 'leader' ? (
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                  ★ Leader
+                </span>
+              ) : null}
+              <span className="font-semibold text-[var(--text-secondary)]">
                 ({activeUser.role.toUpperCase()} · {activeUser.compLevel}% comp)
               </span>
             </p>
@@ -622,6 +645,63 @@ export function BusinessView({
             })}
         </div>
       </GlassCard>
+
+      {/* Leader's Recruited Applicants & Lifecycle Tracker */}
+      {isCloud ? (
+        <GlassCard className="p-5 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15.5px] font-bold flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[var(--accent)]" />
+                My Recruited Applicants ({recruitedApps.length})
+              </h2>
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                Everyone who selected you (or your downline leaders) under <strong>Referred By</strong> on the New Agent Application.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => copyInvite(activeUser)}
+              className="glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ClipboardCopy className="w-3.5 h-3.5" /> Copy Invite Code
+            </button>
+          </div>
+          {recruitedApps.length === 0 ? (
+            <div className="glass-subtle rounded-2xl p-5 text-center text-[13px] text-[var(--text-muted)]">
+              No applicants have selected you yet. Share the landing page “Apply to Join” link—they’ll pick your name under Referred By.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {recruitedApps.map((app) => (
+                <div key={app.id} className="glass-subtle rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-bold truncate">{app.fullName}</p>
+                    <p className="text-[11.5px] text-[var(--text-muted)] truncate">
+                      {app.state} · {app.licensedStatus} · {app.email}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                      Applied {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—'}
+                      {app.referredBy ? ` · Ref: ${app.referredBy}` : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full shrink-0 ${
+                      app.status === 'converted' || app.status === 'approved'
+                        ? 'pill-ok'
+                        : app.status === 'rejected'
+                        ? 'pill-decline'
+                        : 'pill-depends'
+                    }`}
+                  >
+                    {app.status === 'converted' ? 'Account Created' : app.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </GlassCard>
+      ) : null}
 
       {/* Cloud Invite Code vs Local Mode Note */}
       {isCloud ? (

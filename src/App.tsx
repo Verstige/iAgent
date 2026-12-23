@@ -594,13 +594,22 @@ export default function App() {
     }
   };
 
+  const canSeeBusiness = Boolean(
+    activeUser.isLeader ||
+      activeUser.isAdmin ||
+      activeUser.role === 'owner' ||
+      activeUser.role === 'leader'
+  );
+
   const navItems = useMemo(() => {
-    const items = [...BASE_NAV_ITEMS];
+    const items = BASE_NAV_ITEMS.filter((item) =>
+      item.id === 'business' ? canSeeBusiness : true
+    );
     if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
     }
     return items;
-  }, [activeUser.isAdmin, activeUser.role, isCloud]);
+  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness]);
 
   // Initial loading splash
   if (authMode === 'checking') {
@@ -815,7 +824,14 @@ export default function App() {
               </div>
               {isCloud ? (
                 <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-[var(--text-muted)]">
-                  <span className="truncate font-medium">{activeUser.name}</span>
+                  <div className="min-w-0 flex items-center gap-1.5">
+                    <span className="truncate font-medium">{activeUser.name}</span>
+                    {canSeeBusiness ? (
+                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+                        Leader
+                      </span>
+                    ) : null}
+                  </div>
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -869,8 +885,13 @@ export default function App() {
               </div>
               <div>
                 <p className="text-[15px] font-bold leading-none">iAgent</p>
-                <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
-                  {isCloud ? activeUser.name : 'Demo Mode'}
+                <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1">
+                  <span>{isCloud ? activeUser.name : 'Demo Mode'}</span>
+                  {canSeeBusiness && isCloud ? (
+                    <span className="text-[8.5px] font-bold uppercase px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                      Leader
+                    </span>
+                  ) : null}
                 </p>
               </div>
             </div>
@@ -944,7 +965,7 @@ export default function App() {
             />
           ) : null}
 
-          {tab === 'business' ? (
+          {tab === 'business' && canSeeBusiness ? (
             <BusinessView
               clients={clients}
               team={team}
@@ -1075,6 +1096,7 @@ export default function App() {
         <SettingsModal
           settings={settings}
           isCloud={isCloud}
+          isLeader={canSeeBusiness}
           inviteCode={activeUser.inviteCode}
           onChange={handleUpdateSettings}
           onClose={() => setShowSettings(false)}

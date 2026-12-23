@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, FileText, X } from 'lucide-react';
 import { US_STATES } from '../data/carriers';
-import { api } from '../services/api';
+import { api, type PublicLeader } from '../services/api';
 import type { LicensedStatus } from '../types';
 
 export function ApplicationModal({
@@ -21,12 +21,28 @@ export function ApplicationModal({
   const [npn, setNpn] = useState('');
   const [availability, setAvailability] = useState<'full_time' | 'part_time'>('full_time');
   const [referredBy, setReferredBy] = useState('');
+  const [referredByLeaderId, setReferredByLeaderId] = useState('');
+  const [leaders, setLeaders] = useState<PublicLeader[]>([]);
   const [monthlyIncomeGoal, setMonthlyIncomeGoal] = useState('');
   const [experience, setExperience] = useState('');
   const [whyInsurance, setWhyInsurance] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!cloudAvailable) return;
+    let active = true;
+    api
+      .listLeaders()
+      .then((res) => {
+        if (active) setLeaders(res.leaders || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [cloudAvailable]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +61,11 @@ export function ApplicationModal({
         licensedStatus,
         npn: licensedStatus === 'licensed' ? npn : '',
         availability,
-        referredBy,
+        referredBy: referredByLeaderId && referredByLeaderId !== 'other'
+          ? leaders.find((l) => l.id === referredByLeaderId)?.name || referredBy
+          : referredBy,
+        referredByLeaderId:
+          referredByLeaderId && referredByLeaderId !== 'other' ? referredByLeaderId : undefined,
         monthlyIncomeGoal,
         experience,
         whyInsurance,
@@ -231,14 +251,49 @@ export function ApplicationModal({
               </div>
               <div>
                 <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
-                  Referred By
+                  Referred By (Leader)
                 </label>
-                <input
-                  className="glass-input"
-                  value={referredBy}
-                  onChange={(e) => setReferredBy(e.target.value)}
-                  placeholder="Name or source"
-                />
+                {leaders.length > 0 ? (
+                  <>
+                    <select
+                      className="glass-input"
+                      value={referredByLeaderId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReferredByLeaderId(val);
+                        if (val !== 'other') {
+                          const found = leaders.find((l) => l.id === val);
+                          setReferredBy(found?.name || '');
+                        } else {
+                          setReferredBy('');
+                        }
+                      }}
+                    >
+                      <option value="">Select a leader...</option>
+                      {leaders.map((ld) => (
+                        <option key={ld.id} value={ld.id}>
+                          {ld.name} ({ld.role === 'owner' ? 'Agency Owner' : 'Leader'})
+                        </option>
+                      ))}
+                      <option value="other">Other / Not listed</option>
+                    </select>
+                    {referredByLeaderId === 'other' ? (
+                      <input
+                        className="glass-input mt-2"
+                        value={referredBy}
+                        onChange={(e) => setReferredBy(e.target.value)}
+                        placeholder="Enter name or source"
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <input
+                    className="glass-input"
+                    value={referredBy}
+                    onChange={(e) => setReferredBy(e.target.value)}
+                    placeholder="Leader name or source"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">

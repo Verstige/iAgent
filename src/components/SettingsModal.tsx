@@ -6,6 +6,7 @@ import { GlassCard } from './GlassUI';
 export function SettingsModal({
   settings,
   isCloud,
+  isLeader,
   inviteCode,
   onChange,
   onClose,
@@ -19,6 +20,7 @@ export function SettingsModal({
 }: {
   settings: AgentSettings;
   isCloud?: boolean;
+  isLeader?: boolean;
   inviteCode?: string;
   onChange: (next: AgentSettings) => void;
   onClose: () => void;
@@ -74,7 +76,14 @@ export function SettingsModal({
       >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold">Agent Profile &amp; Settings</h2>
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              Agent Profile &amp; Settings
+              {isLeader ? (
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                  Leader
+                </span>
+              ) : null}
+            </h2>
             <p className="text-[12px] text-[var(--text-muted)]">
               {isCloud ? 'Synced to your iAgent cloud account.' : 'Stored locally in demo mode.'}
             </p>

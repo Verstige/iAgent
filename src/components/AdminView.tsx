@@ -58,6 +58,7 @@ export function AdminView({
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [appFilter, setAppFilter] = useState<string>('all');
+  const [leadersOnly, setLeadersOnly] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<AdminUserRow | null>(null);
   const [selectedApp, setSelectedApp] = useState<AgentApplication | null>(null);
 
@@ -112,6 +113,7 @@ export function AdminView({
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
+      if (leadersOnly && !u.isLeader) return false;
       if (!q) return true;
       return (
         u.name.toLowerCase().includes(q) ||
@@ -120,7 +122,9 @@ export function AdminView({
         (u.licenseState || '').toLowerCase().includes(q)
       );
     });
-  }, [users, search]);
+  }, [users, search, leadersOnly]);
+
+  const leaderCount = users.filter((u) => u.isLeader).length;
 
   const totalAgencyAP = users.reduce((s, u) => s + (u.stats?.totalAP || 0), 0);
   const inOnboardingCount = users.filter((u) => !u.onboardingCompleted).length;
@@ -235,6 +239,7 @@ export function AdminView({
         <GlassCard className="p-4">
           <p className="text-[11px] font-semibold text-[var(--text-muted)]">Total Accounts</p>
           <p className="text-2xl font-bold mt-1">{users.length}</p>
+          <p className="text-[10.5px] text-[var(--accent)] font-semibold mt-0.5">{leaderCount} leader(s)</p>
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[11px] font-semibold text-[var(--text-muted)]">In Onboarding</p>
@@ -440,6 +445,11 @@ export function AdminView({
                         <p className="text-[11.5px] text-[var(--text-muted)]">
                           {app.email} · {app.phone}
                         </p>
+                        {app.referredBy ? (
+                          <p className="text-[11px] text-[var(--accent)] font-semibold mt-0.5">
+                            Referred by: {app.referredBy}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="py-3 px-3 text-[12.5px]">
                         <span className="font-semibold">{app.state}</span> ·{' '}
@@ -494,15 +504,33 @@ export function AdminView({
 
       {subTab === 'agents' ? (
         <div className="flex flex-col gap-4">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              className="glass-input pl-9"
-              placeholder="Search agent name, email, NPN, or state..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                className="glass-input pl-9"
+                placeholder="Search agent name, email, NPN, or state..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setLeadersOnly((v) => !v)}
+              className={`rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer shrink-0 transition-all ${
+                leadersOnly ? 'primary-glass-btn' : 'glass-btn'
+              }`}
+            >
+              ★ Leaders Only ({leaderCount})
+            </button>
           </div>
+
+          <GlassCard variant="subtle" className="p-3.5 text-[12px] text-[var(--text-secondary)]">
+            <strong>Leader Selection Room:</strong> Toggle <strong>Leader</strong> on any account to
+            grant access to the <strong>Business</strong> analytics hierarchy tab, show a{' '}
+            <span className="font-semibold text-[var(--accent)]">LEADER</span> badge on their profile,
+            and list them in the <strong>Referred By</strong> dropdown on the public New Agent Application.
+          </GlassCard>
 
           <GlassCard className="overflow-hidden">
             <div className="overflow-x-auto">
@@ -510,6 +538,7 @@ export function AdminView({
                 <thead>
                   <tr className="border-b border-[var(--divider)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     <th className="py-3 px-4">Agent Account</th>
+                    <th className="py-3 px-3">Leader Access</th>
                     <th className="py-3 px-3">Lifecycle</th>
                     <th className="py-3 px-3">Onboarding</th>
                     <th className="py-3 px-3">Comp %</th>
@@ -532,8 +561,13 @@ export function AdminView({
                         className="border-b border-[var(--divider)] last:border-0 hover:bg-white/25 dark:hover:bg-white/5 cursor-pointer"
                       >
                         <td className="py-3 px-4">
-                          <p className="text-[13.5px] font-bold flex items-center gap-1.5">
+                          <p className="text-[13.5px] font-bold flex flex-wrap items-center gap-1.5">
                             {u.name}
+                            {u.isLeader ? (
+                              <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                                Leader
+                              </span>
+                            ) : null}
                             {u.isAdmin ? (
                               <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-white">
                                 Admin
@@ -548,6 +582,24 @@ export function AdminView({
                           <p className="text-[11px] text-[var(--text-muted)]">
                             {u.email} · NPN {u.npn || '—'} · {u.licenseState || 'No state'}
                           </p>
+                        </td>
+                        <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAgent(u.id, {
+                                isLeader: !u.isLeader,
+                                role: u.role === 'owner' ? 'owner' : !u.isLeader ? 'leader' : 'agent',
+                              })
+                            }
+                            className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer transition-all border ${
+                              u.isLeader
+                                ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                                : 'glass-subtle border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {u.isLeader ? '★ Leader' : '☆ Make Leader'}
+                          </button>
                         </td>
                         <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
                           <select
@@ -804,6 +856,25 @@ export function AdminView({
                 className="glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer"
               >
                 {selectedAgent.active ? 'Deactivate Account' : 'Reactivate Account'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateAgent(selectedAgent.id, {
+                    isLeader: !selectedAgent.isLeader,
+                    role:
+                      selectedAgent.role === 'owner'
+                        ? 'owner'
+                        : !selectedAgent.isLeader
+                        ? 'leader'
+                        : 'agent',
+                  })
+                }
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
+                  selectedAgent.isLeader ? 'primary-glass-btn' : 'glass-btn'
+                }`}
+              >
+                {selectedAgent.isLeader ? '★ Leader Role Active' : '☆ Mark as Leader'}
               </button>
               <button
                 type="button"

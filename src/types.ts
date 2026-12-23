@@ -279,6 +279,7 @@ export interface AgentApplication {
   whyInsurance: string;
   status: ApplicationStatus;
   adminNotes: string;
+  referredByLeaderId?: string;
   linkedUserId?: string;
   createdAt: string;
   updatedAt: string;
@@ -319,6 +320,7 @@ export interface TeamMember {
   active: boolean;
   joinedAt: string;
   isAdmin?: boolean;
+  isLeader?: boolean;
   onboardingCompleted?: boolean;
   onboardingCompletedAt?: string;
   onboardingProgress?: OnboardingProgress;

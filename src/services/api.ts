@@ -69,12 +69,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface PublicLeader {
+  id: string;
+  name: string;
+  agencyName: string;
+  role: TeamRole;
+}
+
 export const api = {
   async health(): Promise<{ ok: boolean; db: boolean }> {
     return request('/api/health');
   },
   async setupStatus(): Promise<{ needsFirstAdmin: boolean }> {
     return request('/api/setup-status');
+  },
+  async listLeaders(): Promise<{ leaders: PublicLeader[] }> {
+    return request('/api/leaders');
+  },
+  async getLeaderApplicants(): Promise<{ applications: AgentApplication[] }> {
+    return request('/api/leader/applicants');
   },
   async lookupInvite(code: string): Promise<{ valid: boolean; uplineName: string; agencyName: string }> {
     return request(`/api/invites/${encodeURIComponent(code.trim().toUpperCase())}`);
@@ -89,6 +102,7 @@ export const api = {
     availability: 'full_time' | 'part_time';
     experience?: string;
     referredBy?: string;
+    referredByLeaderId?: string;
     monthlyIncomeGoal?: string;
     whyInsurance?: string;
   }): Promise<{ application: AgentApplication }> {
@@ -184,6 +198,7 @@ export const api = {
       compLevel: number;
       active: boolean;
       isAdmin: boolean;
+      isLeader: boolean;
       onboardingCompleted: boolean;
       writingNumbers: Record<string, string>;
     }>

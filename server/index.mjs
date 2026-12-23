@@ -81,6 +81,38 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function requireLeader(req, res, next) {
+  if (!req.user?.isLeader && !req.user?.isAdmin && req.user?.role !== 'owner' && req.user?.role !== 'leader') {
+    return res.status(403).json({ error: 'Leader access required' });
+  }
+  next();
+}
+
+// Public non-sensitive list of Leaders for the application "Referred By" dropdown
+app.get('/api/leaders', requireDb, async (_req, res) => {
+  try {
+    const q = await pool.query(
+      `
+      SELECT id, name, agency_name, role
+      FROM users
+      WHERE active = TRUE AND (is_leader = TRUE OR role IN ('owner', 'leader'))
+      ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'leader' THEN 1 ELSE 2 END, name ASC
+      `
+    );
+    return res.json({
+      leaders: q.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        agencyName: r.agency_name,
+        role: r.role,
+      })),
+    });
+  } catch (err) {
+    console.error('[leaders]', err);
+    return res.status(500).json({ error: 'Could not load leaders list.' });
+  }
+});
+
 // Health check
 app.get('/api/health', async (_req, res) => {
   if (!pool) return res.json({ ok: true, db: false, mode: 'no-db' });
@@ -155,13 +187,15 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
     let compLevel = 100;
     let finalAgency = agencyName;
     let isAdmin = false;
+    let isLeader = false;
     let onboardingCompleted = false;
     let lifecycleStage = 'onboarding';
 
-    // First user in the entire system becomes the Agency Admin (already onboarded)
+    // First user in the entire system becomes the Agency Admin & Leader (already onboarded)
     const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM users');
     if (countRes.rows[0].cnt === 0) {
       isAdmin = true;
+      isLeader = true;
       onboardingCompleted = true;
       lifecycleStage = 'active';
     } else if (
@@ -169,6 +203,7 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
       email === process.env.ADMIN_EMAIL.trim().toLowerCase()
     ) {
       isAdmin = true;
+      isLeader = true;
       onboardingCompleted = true;
       lifecycleStage = 'active';
     }
@@ -185,6 +220,17 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
       finalAgency = inv.rows[0].agency_name || agencyName;
       role = 'agent';
       compLevel = 85;
+    } else if (!isAdmin) {
+      // If they didn't enter an invite code but applied with a Referred By Leader, auto-attach them!
+      const appRef = await pool.query(
+        `SELECT referred_by_leader_id FROM applications WHERE LOWER(email) = $1 AND referred_by_leader_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
+        [email]
+      );
+      if (appRef.rowCount > 0 && appRef.rows[0].referred_by_leader_id) {
+        uplineId = appRef.rows[0].referred_by_leader_id;
+        role = 'agent';
+        compLevel = 85;
+      }
     }
 
     const userId = makeId('usr');
@@ -196,16 +242,16 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
       INSERT INTO users (
         id, email, password_hash, name, agency_name, phone, npn,
         role, comp_level, upline_id, invite_code, appearance,
-        is_admin, onboarding_completed, lifecycle_stage,
+        is_admin, is_leader, onboarding_completed, lifecycle_stage,
         onboarding_progress
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'dark', $12, $13, $14, '{"checkedIds":[]}'::jsonb)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'dark', $12, $13, $14, $15, '{"checkedIds":[]}'::jsonb)
       RETURNING *
       `,
       [
         userId, email, passwordHash, name, finalAgency, phone, npn,
         role, compLevel, uplineId, inviteCode,
-        isAdmin, onboardingCompleted, lifecycleStage,
+        isAdmin, isLeader, onboardingCompleted, lifecycleStage,
       ]
     );
 
@@ -504,6 +550,7 @@ app.post('/api/applications', authRateLimit, requireDb, async (req, res) => {
   const availability = req.body?.availability === 'part_time' ? 'part_time' : 'full_time';
   const experience = String(req.body?.experience || '').trim();
   const referredBy = String(req.body?.referredBy || '').trim();
+  const referredByLeaderIdRaw = String(req.body?.referredByLeaderId || '').trim();
   const monthlyIncomeGoal = String(req.body?.monthlyIncomeGoal || '').trim();
   const whyInsurance = String(req.body?.whyInsurance || '').trim();
 
@@ -512,19 +559,32 @@ app.post('/api/applications', authRateLimit, requireDb, async (req, res) => {
   }
 
   try {
+    let validLeaderId = null;
+    let finalReferredBy = referredBy;
+    if (referredByLeaderIdRaw) {
+      const ld = await pool.query(
+        `SELECT id, name FROM users WHERE id = $1 AND active = TRUE AND (is_leader = TRUE OR role IN ('owner', 'leader')) LIMIT 1`,
+        [referredByLeaderIdRaw]
+      );
+      if (ld.rowCount > 0) {
+        validLeaderId = ld.rows[0].id;
+        finalReferredBy = ld.rows[0].name;
+      }
+    }
+
     const id = makeId('app');
     const created = await pool.query(
       `
       INSERT INTO applications (
         id, full_name, email, phone, state, licensed_status, npn,
-        availability, experience, referred_by, monthly_income_goal, why_insurance, status
+        availability, experience, referred_by, referred_by_leader_id, monthly_income_goal, why_insurance, status
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'new')
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'new')
       RETURNING *
       `,
       [
         id, fullName, email, phone, state, licensedStatus, npn,
-        availability, experience, referredBy, monthlyIncomeGoal, whyInsurance,
+        availability, experience, finalReferredBy, validLeaderId, monthlyIncomeGoal, whyInsurance,
       ]
     );
     return res.status(201).json({ application: rowToApplication(created.rows[0]) });
@@ -631,6 +691,25 @@ app.put('/api/study', requireDb, requireAuth, async (req, res) => {
   }
 });
 
+// Leader's Recruiting & Applicants Lifecycle feed (scoped to self + downline)
+app.get('/api/leader/applicants', requireDb, requireAuth, requireLeader, async (req, res) => {
+  try {
+    const downlineIds = await getDownlineIds(pool, req.user.id);
+    const q = await pool.query(
+      `
+      SELECT * FROM applications
+      WHERE referred_by_leader_id = ANY($1::text[])
+      ORDER BY created_at DESC
+      `,
+      [downlineIds]
+    );
+    return res.json({ applications: q.rows.map(rowToApplication) });
+  } catch (err) {
+    console.error('[leader applicants]', err);
+    return res.status(500).json({ error: 'Could not load recruited applicants.' });
+  }
+});
+
 // === ADMIN CONSOLE API ===
 app.get('/api/admin/overview', requireDb, requireAuth, requireAdmin, async (_req, res) => {
   try {
@@ -718,6 +797,12 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
         : row.comp_level;
     const active = req.body?.active !== undefined ? Boolean(req.body.active) : row.active;
     const isAdmin = req.body?.isAdmin !== undefined ? Boolean(req.body.isAdmin) : row.is_admin;
+    const isLeader =
+      req.body?.isLeader !== undefined
+        ? Boolean(req.body.isLeader)
+        : role === 'owner' || role === 'leader'
+        ? true
+        : row.is_leader;
     const onboardingCompleted =
       req.body?.onboardingCompleted !== undefined
         ? Boolean(req.body.onboardingCompleted)
@@ -735,10 +820,11 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
           comp_level = $3,
           active = $4,
           is_admin = $5,
-          onboarding_completed = $6,
-          onboarding_completed_at = CASE WHEN $6 AND onboarding_completed_at IS NULL THEN NOW() ELSE onboarding_completed_at END,
-          writing_numbers = $7::jsonb
-      WHERE id = $8
+          is_leader = $6,
+          onboarding_completed = $7,
+          onboarding_completed_at = CASE WHEN $7 AND onboarding_completed_at IS NULL THEN NOW() ELSE onboarding_completed_at END,
+          writing_numbers = $8::jsonb
+      WHERE id = $9
       RETURNING *
       `,
       [
@@ -747,6 +833,7 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
         compLevel,
         active,
         isAdmin,
+        isLeader,
         onboardingCompleted,
         JSON.stringify(writingNumbers || {}),
         targetId,

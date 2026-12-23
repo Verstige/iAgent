@@ -46,6 +46,7 @@ export async function initSchema(pool) {
 
     -- Safe additive migrations for onboarding, lifecycle, writing numbers & admin
     ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS is_leader BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_progress JSONB NOT NULL DEFAULT '{"checkedIds":[]}'::jsonb;
@@ -77,6 +78,8 @@ export async function initSchema(pool) {
 
     CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
     CREATE INDEX IF NOT EXISTS idx_applications_email ON applications(LOWER(email));
+    ALTER TABLE applications ADD COLUMN IF NOT EXISTS referred_by_leader_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+    CREATE INDEX IF NOT EXISTS idx_applications_ref_leader ON applications(referred_by_leader_id);
 
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
@@ -111,7 +114,7 @@ export async function initSchema(pool) {
   const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   if (adminEmail) {
     await pool.query(
-      `UPDATE users SET is_admin = TRUE, onboarding_completed = TRUE, lifecycle_stage = 'active' WHERE LOWER(email) = $1`,
+      `UPDATE users SET is_admin = TRUE, is_leader = TRUE, onboarding_completed = TRUE, lifecycle_stage = 'active' WHERE LOWER(email) = $1`,
       [adminEmail]
     );
   }
@@ -119,10 +122,12 @@ export async function initSchema(pool) {
   if (hasAdmin.rows[0].cnt === 0) {
     await pool.query(`
       UPDATE users
-      SET is_admin = TRUE, onboarding_completed = TRUE, lifecycle_stage = 'active'
+      SET is_admin = TRUE, is_leader = TRUE, onboarding_completed = TRUE, lifecycle_stage = 'active'
       WHERE id = (SELECT id FROM users WHERE role = 'owner' ORDER BY created_at ASC LIMIT 1)
     `);
   }
+  // Ensure existing owners/leaders always have is_leader = TRUE
+  await pool.query(`UPDATE users SET is_leader = TRUE WHERE role IN ('owner', 'leader') AND is_leader = FALSE`);
 }
 
 export function rowToUser(row) {
@@ -142,6 +147,7 @@ export function rowToUser(row) {
     appearance: row.appearance || 'dark',
     defaultMode: row.default_mode || 'agent',
     isAdmin: Boolean(row.is_admin),
+    isLeader: Boolean(row.is_leader || row.role === 'owner' || row.role === 'leader'),
     onboardingCompleted: Boolean(row.onboarding_completed),
     onboardingCompletedAt: row.onboarding_completed_at
       ? new Date(row.onboarding_completed_at).toISOString()
@@ -169,6 +175,7 @@ export function rowToApplication(row) {
     availability: row.availability,
     experience: row.experience || '',
     referredBy: row.referred_by || '',
+    referredByLeaderId: row.referred_by_leader_id || undefined,
     monthlyIncomeGoal: row.monthly_income_goal || '',
     whyInsurance: row.why_insurance || '',
     status: row.status,
