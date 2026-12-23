@@ -42,11 +42,6 @@ export function QuickPortalsStrip({
 }) {
   const [showCarriers, setShowCarriers] = useState(false);
   const approvedList = CARRIER_DIRECTORY.filter((c) => Boolean(carrierConfig[c.key]?.approved));
-  const [scope, setScope] = useState<'approved' | 'all'>(() =>
-    approvedList.length > 0 ? 'approved' : 'all'
-  );
-
-  const visibleCarriers = scope === 'approved' && approvedList.length > 0 ? approvedList : CARRIER_DIRECTORY;
 
   return (
     <GlassCard className="p-4 md:p-5 flex flex-col gap-3.5">
@@ -71,9 +66,7 @@ export function QuickPortalsStrip({
             className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
-            {approvedList.length > 0
-              ? `Approved E-Apps (${approvedList.length})`
-              : `All ${CARRIER_DIRECTORY.length} Carrier E-Apps`}
+            Approved Carriers ({approvedList.length})
             {showCarriers ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
@@ -113,55 +106,50 @@ export function QuickPortalsStrip({
         ))}
       </div>
 
-      {/* Expandable Carrier E-App Portals */}
+      {/* Expandable Approved-Only Carrier E-App Portals */}
       {showCarriers ? (
-        <div className="pt-2.5 border-t border-[var(--divider)] flex flex-col gap-2.5 animate-in">
-          {approvedList.length > 0 ? (
-            <div className="flex items-center gap-1.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setScope('approved')}
-                className={`rounded-full px-2.5 py-1 font-semibold cursor-pointer ${
-                  scope === 'approved' ? 'primary-glass-btn' : 'glass-subtle text-[var(--text-secondary)]'
-                }`}
-              >
-                Approved ({approvedList.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('all')}
-                className={`rounded-full px-2.5 py-1 font-semibold cursor-pointer ${
-                  scope === 'all' ? 'primary-glass-btn' : 'glass-subtle text-[var(--text-secondary)]'
-                }`}
-              >
-                All ({CARRIER_DIRECTORY.length})
-              </button>
-            </div>
-          ) : null}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            {visibleCarriers.map((c) => {
-              const url = carrierConfig[c.key]?.eAppUrl?.trim() || c.defaultUrl;
-              return (
-                <a
-                  key={c.key}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-xl px-3 py-2 bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--divider)] hover:border-[var(--accent)]/45 flex items-center justify-between gap-2 transition-colors group"
+        <div className="pt-2.5 border-t border-[var(--divider)] animate-in">
+          {approvedList.length === 0 ? (
+            <div className="glass-subtle rounded-2xl p-4 text-center flex flex-col items-center gap-2">
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                No approved carriers selected yet. Check off your contracted carriers in the Carriers tab to display them here.
+              </p>
+              {onManageCarriers ? (
+                <button
+                  type="button"
+                  onClick={onManageCarriers}
+                  className="primary-glass-btn rounded-full px-4 py-1.5 text-[11.5px] font-semibold cursor-pointer"
                 >
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-semibold truncate group-hover:text-[var(--accent)]">
-                      {c.name}
-                    </p>
-                    <p className="text-[10px] text-[var(--text-muted)] truncate">
-                      {c.phone || c.category}
-                    </p>
-                  </div>
-                  <ExternalLink className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0" />
-                </a>
-              );
-            })}
-          </div>
+                  Choose Approved Carriers →
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {approvedList.map((c) => {
+                const url = carrierConfig[c.key]?.eAppUrl?.trim() || c.defaultUrl;
+                return (
+                  <a
+                    key={c.key}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-xl px-3 py-2 bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--divider)] hover:border-[var(--accent)]/45 flex items-center justify-between gap-2 transition-colors group"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-semibold truncate group-hover:text-[var(--accent)]">
+                        {c.name}
+                      </p>
+                      <p className="text-[10px] text-[var(--text-muted)] truncate">
+                        {c.phone || c.category}
+                      </p>
+                    </div>
+                    <ExternalLink className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0" />
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : null}
     </GlassCard>

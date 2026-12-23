@@ -5,7 +5,6 @@ import {
   ClipboardCopy,
   RotateCcw,
   Send,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { ASSISTANT_QUICK_PROMPTS } from '../data/insuranceKnowledge';
@@ -142,10 +141,10 @@ export function AssistantSheet({
           type="button"
           onClick={() => setOpen(true)}
           className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full pl-3.5 pr-4 py-3 flex items-center gap-2 cursor-pointer group"
-          aria-label="Open iAgent AI Assistant"
+          aria-label="Open Agent Assistant"
         >
-          <Sparkles className="w-4 h-4 transition-transform group-hover:rotate-12" />
-          <span className="text-[13px] font-bold">iAgent AI</span>
+          <Bot className="w-4 h-4 transition-transform group-hover:scale-110" />
+          <span className="text-[13px] font-bold">Agent</span>
         </button>
       ) : null}
 
