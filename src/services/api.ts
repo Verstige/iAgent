@@ -1,6 +1,7 @@
 import type {
   AgentApplication,
   ApplicationStatus,
+  CarrierContact,
   CrmClient,
   CrmTask,
   LifecycleStage,
@@ -170,6 +171,15 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ compLevel }),
     });
+  },
+  async savePassport(payload: {
+    npn?: string;
+    licenseState?: string;
+    writingNumbers?: Record<string, string>;
+    carrierContacts?: CarrierContact[];
+    avatarData?: string;
+  }): Promise<{ user: AuthUser }> {
+    return request('/api/passport', { method: 'PUT', body: JSON.stringify(payload) });
   },
   async saveStudyProgress(progress: StudyProgress): Promise<{ user: AuthUser }> {
     return request('/api/study', { method: 'PUT', body: JSON.stringify(progress) });

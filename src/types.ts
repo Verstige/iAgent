@@ -307,6 +307,15 @@ export interface StudyProgress {
   passTargetPct: number;
 }
 
+export interface CarrierContact {
+  id: string;
+  carrierName: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  notes?: string;
+}
+
 export interface TeamMember {
   id: string;
   name: string;
@@ -329,6 +338,8 @@ export interface TeamMember {
   lifecycleStage?: LifecycleStage;
   writingNumbers?: Record<string, string>;
   studyProgress?: StudyProgress;
+  avatarData?: string;
+  carrierContacts?: CarrierContact[];
   isDemo?: boolean;
 }
 

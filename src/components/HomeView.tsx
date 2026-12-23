@@ -12,26 +12,40 @@ import {
   Zap,
 } from 'lucide-react';
 import { CLIENT_ARCHETYPES, QUICK_RULES } from '../data/carriers';
-import type { AgentSettings, AppTab, CrmClient, CrmTask } from '../types';
+import type { AgentSettings, AppTab, CarrierContact, CrmClient, CrmTask, TeamMember } from '../types';
 import { formatCurrency, todayISO } from '../utils/storage';
+import { AgentPassportCard } from './AgentPassportCard';
+import { CarrierContactsWidget } from './CarrierContactsWidget';
 import { CarrierChip, GlassCard } from './GlassUI';
 
 export function HomeView({
   settings,
+  activeUser,
   clients,
   tasks,
   onNavigate,
   onLaunchArchetype,
   onOpenClient,
   onToggleTask,
+  onSavePassport,
+  onToast,
 }: {
   settings: AgentSettings;
+  activeUser: TeamMember;
   clients: CrmClient[];
   tasks: CrmTask[];
   onNavigate: (tab: AppTab) => void;
   onLaunchArchetype: (preset: (typeof CLIENT_ARCHETYPES)[number]) => void;
   onOpenClient: (clientId: string) => void;
   onToggleTask: (taskId: string) => void;
+  onSavePassport: (payload: {
+    npn?: string;
+    licenseState?: string;
+    writingNumbers?: Record<string, string>;
+    carrierContacts?: CarrierContact[];
+    avatarData?: string;
+  }) => Promise<void> | void;
+  onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const today = todayISO();
   const activeLeads = clients.filter((c) => c.stage !== 'issued').length;
@@ -124,6 +138,25 @@ export function HomeView({
           </div>
         </div>
       </GlassCard>
+
+      {/* Agent Passport & Carrier Customer Service Widget */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div className="xl:col-span-7">
+          <AgentPassportCard
+            user={activeUser}
+            agencyName={settings.agencyName}
+            onSavePassport={onSavePassport}
+            onToast={onToast}
+          />
+        </div>
+        <div className="xl:col-span-5">
+          <CarrierContactsWidget
+            contacts={activeUser.carrierContacts || []}
+            onSaveContacts={(carrierContacts) => onSavePassport({ carrierContacts })}
+            onToast={onToast}
+          />
+        </div>
+      </div>
 
       {/* Quick Case Presets ("Pick the Client" p10) */}
       <div className="space-y-3">

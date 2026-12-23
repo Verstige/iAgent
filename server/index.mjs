@@ -666,6 +666,58 @@ app.put('/api/onboarding', requireDb, requireAuth, async (req, res) => {
   }
 });
 
+// Update own profile, passport photo, writing numbers, & carrier contacts
+app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
+  const npn = req.body?.npn !== undefined ? String(req.body.npn).trim() : req.user.npn;
+  const licenseState =
+    req.body?.licenseState !== undefined
+      ? String(req.body.licenseState).trim().toUpperCase().slice(0, 2)
+      : req.user.licenseState;
+  const writingNumbers =
+    req.body?.writingNumbers && typeof req.body.writingNumbers === 'object'
+      ? req.body.writingNumbers
+      : req.user.writingNumbers || {};
+  const carrierContacts = Array.isArray(req.body?.carrierContacts)
+    ? req.body.carrierContacts.slice(0, 50)
+    : req.user.carrierContacts || [];
+  let avatarData = req.user.avatarData || '';
+  if (typeof req.body?.avatarData === 'string') {
+    if (req.body.avatarData === '' || req.body.avatarData.startsWith('data:image/')) {
+      if (req.body.avatarData.length > 350_000) {
+        return res.status(400).json({ error: 'Profile image is too large. Please pick a smaller image.' });
+      }
+      avatarData = req.body.avatarData;
+    }
+  }
+
+  try {
+    const updated = await pool.query(
+      `
+      UPDATE users
+      SET npn = $1,
+          license_state = $2,
+          writing_numbers = $3::jsonb,
+          carrier_contacts = $4::jsonb,
+          avatar_data = $5
+      WHERE id = $6
+      RETURNING *
+      `,
+      [
+        npn,
+        licenseState,
+        JSON.stringify(writingNumbers),
+        JSON.stringify(carrierContacts),
+        avatarData,
+        req.user.id,
+      ]
+    );
+    return res.json({ user: rowToUser(updated.rows[0]) });
+  } catch (err) {
+    console.error('[put passport]', err);
+    return res.status(500).json({ error: 'Could not save agent passport.' });
+  }
+});
+
 // Save Education / Exam Prep progress (attempts, flashcard mastery, stats)
 app.put('/api/study', requireDb, requireAuth, async (req, res) => {
   const payload = req.body;

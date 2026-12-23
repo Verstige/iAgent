@@ -35,6 +35,7 @@ import { api, type AuthUser } from './services/api';
 import type {
   AgentSettings,
   AppTab,
+  CarrierContact,
   CrmClient,
   CrmTask,
   TeamMember,
@@ -664,6 +665,41 @@ export default function App() {
     }
   };
 
+  const handleSavePassport = async (payload: {
+    npn?: string;
+    licenseState?: string;
+    writingNumbers?: Record<string, string>;
+    carrierContacts?: CarrierContact[];
+    avatarData?: string;
+  }) => {
+    setTeam((prev) =>
+      prev.map((m) =>
+        m.id === activeUser.id
+          ? {
+              ...m,
+              npn: payload.npn !== undefined ? payload.npn : m.npn,
+              licenseState: payload.licenseState !== undefined ? payload.licenseState : m.licenseState,
+              writingNumbers: payload.writingNumbers !== undefined ? payload.writingNumbers : m.writingNumbers,
+              carrierContacts:
+                payload.carrierContacts !== undefined ? payload.carrierContacts : m.carrierContacts,
+              avatarData: payload.avatarData !== undefined ? payload.avatarData : m.avatarData,
+            }
+          : m
+      )
+    );
+    if (payload.npn !== undefined) {
+      setSettings((s) => ({ ...s, npn: payload.npn || '' }));
+    }
+    if (isCloud) {
+      try {
+        const { user } = await api.savePassport(payload);
+        setTeam((prev) => prev.map((m) => (m.id === user.id ? user : m)));
+      } catch (err) {
+        pushToast('Save Error', err instanceof Error ? err.message : 'Could not save passport.', 'danger');
+      }
+    }
+  };
+
   // Mandatory Onboarding Gate: new cloud agents must finish onboarding before accessing the full portal
   // (They can also open Education / Exam Prep while studying for Phase 1!)
   if (isCloud && !activeUser.onboardingCompleted && !activeUser.isAdmin) {
@@ -927,12 +963,15 @@ export default function App() {
           {tab === 'home' ? (
             <HomeView
               settings={settings}
+              activeUser={activeUser}
               clients={clients}
               tasks={tasks}
               onNavigate={setTab}
               onLaunchArchetype={handleLaunchArchetype}
               onOpenClient={handleOpenClient}
               onToggleTask={handleToggleTask}
+              onSavePassport={handleSavePassport}
+              onToast={pushToast}
             />
           ) : null}
 
