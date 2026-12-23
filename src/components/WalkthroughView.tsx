@@ -24,11 +24,17 @@ import {
   Zap,
 } from 'lucide-react';
 import { GOAL_OPTIONS, PIVOT_LADDER, US_STATES } from '../data/carriers';
+import {
+  loadCustomProfiles,
+  PRELOADED_CLIENT_PROFILES,
+  type ClientProfilePreset,
+} from '../data/clientProfiles';
 import { CONDITION_CATEGORIES, CONDITION_MAP, HEALTH_CONDITIONS } from '../data/conditions';
 import { MEDICATIONS, MEDICATION_MAP } from '../data/medications';
 import { CARRIER_EAPP_PORTALS } from '../data/portals';
 import type {
   CoverageGoal,
+  CrmClient,
   ExistingPolicyType,
   UnderwritingResult,
   WalkthroughMode,
@@ -36,6 +42,7 @@ import type {
 } from '../types';
 import { formatCurrency } from '../utils/storage';
 import { BestFitModal } from './BestFitModal';
+import { ContractProjectionCard } from './ContractProjectionCard';
 import { CarrierDot, GlassCard, SegmentedControl, StatusPill } from './GlassUI';
 import { LiveMatchRail } from './LiveMatchRail';
 import { PolicyComparisonModal } from './PolicyComparisonModal';
@@ -69,15 +76,19 @@ function GoalIcon({ name, className }: { name: string; className?: string }) {
 export function WalkthroughView({
   state,
   result,
+  clients = [],
   onChange,
   onReset,
   onSaveToCrm,
+  onToast,
 }: {
   state: WalkthroughState;
   result: UnderwritingResult;
+  clients?: CrmClient[];
   onChange: (next: WalkthroughState) => void;
   onReset: () => void;
   onSaveToCrm: (createTask: boolean) => void;
+  onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [condSearch, setCondSearch] = useState('');
   const [condCategory, setCondCategory] = useState<string>('All');
@@ -85,6 +96,54 @@ export function WalkthroughView({
   const [createFollowUpTask, setCreateFollowUpTask] = useState(true);
   const [showBestFitModal, setShowBestFitModal] = useState(false);
   const [showComparisonModal, setShowComparisonModal] = useState(false);
+  const allPresets = useMemo<ClientProfilePreset[]>(
+    () => [...loadCustomProfiles(), ...PRELOADED_CLIENT_PROFILES],
+    []
+  );
+
+  const loadExistingClient = (clientId: string) => {
+    const client = clients.find((c) => c.id === clientId);
+    if (!client) return;
+    onChange({
+      ...state,
+      linkedClientId: client.id,
+      clientName: client.name,
+      clientPhone: client.phone,
+      clientEmail: client.email,
+      age: client.age,
+      gender: client.gender,
+      state: client.state,
+      tobacco: client.tobacco,
+      goal: client.goal,
+      coverageAmount: client.coverageAmount,
+      monthlyBudget: client.monthlyBudget,
+      selectedConditions: [...client.conditions],
+      followUpAnswers: { ...client.followUpAnswers },
+      selectedMedications: [...client.medications],
+      notes: client.notes,
+    });
+    onToast?.('Client Loaded', `${client.name} auto-filled into this contract.`, 'success');
+  };
+
+  const loadDemographicPreset = (presetId: string) => {
+    const preset = allPresets.find((p) => p.id === presetId);
+    if (!preset) return;
+    onChange({
+      ...state,
+      age: preset.age,
+      gender: preset.gender,
+      state: preset.state,
+      tobacco: preset.tobacco,
+      goal: preset.goal,
+      coverageAmount: preset.coverageAmount,
+      monthlyBudget: preset.monthlyBudget,
+      selectedConditions: [...preset.selectedConditions],
+      followUpAnswers: { ...(preset.followUpAnswers || {}) },
+      selectedMedications: [...(preset.selectedMedications || [])],
+      notes: preset.notes || state.notes,
+    });
+    onToast?.('Preset Applied', `${preset.title} loaded.`, 'info');
+  };
 
   const existing = state.existingPolicy || {
     hasPolicy: false,
@@ -179,12 +238,12 @@ export function WalkthroughView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            {state.mode === 'diy' ? 'Find Your Best Coverage' : 'Guided Call Walkthrough'}
+            {state.mode === 'diy' ? 'Find Your Best Coverage' : 'New Contract & Walkthrough'}
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
             {state.mode === 'diy'
               ? 'Answer a few simple questions to see your best-fit protection options.'
-              : 'Click through as you talk — carrier recommendations and Pivot Ladder update live.'}
+              : 'Load a CRM client or custom preset, run live underwriting, project cash value, and launch the e-app.'}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -278,12 +337,68 @@ export function WalkthroughView({
           {state.step === 0 ? (
             <GlassCard className="p-5 md:p-6 flex flex-col gap-6">
               {state.mode === 'agent' ? (
-                <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-start gap-2.5">
-                  <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-                  <p className="text-[12.5px] leading-snug text-[var(--text-primary)]">
-                    <strong>Opening tip:</strong> Confirm the client’s main reason for calling (burial,
-                    mortgage, illness protection, or cash value), then verify age, state, and tobacco use.
-                  </p>
+                <div className="rounded-2xl p-4 glass-subtle border border-[var(--divider)] flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--accent)] inline-flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" /> Quick Auto-Fill (No Re-Typing)
+                    </span>
+                    {state.linkedClientId ? (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                        Linked: {state.clientName || 'CRM Client'}
+                        <button
+                          type="button"
+                          onClick={() => setField('linkedClientId', undefined)}
+                          className="hover:text-white cursor-pointer"
+                          title="Unlink CRM client"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                        Load Existing CRM Client
+                      </label>
+                      <select
+                        className="glass-input !py-2 !text-[12.5px]"
+                        value={state.linkedClientId || ''}
+                        onChange={(e) => {
+                          if (e.target.value) loadExistingClient(e.target.value);
+                        }}
+                      >
+                        <option value="">Choose a client to auto-fill…</option>
+                        {clients.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} ({c.age} · {c.state} · {formatCurrency(c.coverageAmount)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                        Load Demographic / Custom Preset
+                      </label>
+                      <select
+                        className="glass-input !py-2 !text-[12.5px]"
+                        defaultValue=""
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            loadDemographicPreset(e.target.value);
+                            e.target.value = '';
+                          }
+                        }}
+                      >
+                        <option value="">Choose a preset profile…</option>
+                        {allPresets.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.isCustom ? '★ ' : ''}{p.title} ({p.age} · ${p.monthlyBudget}/mo)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 </div>
               ) : null}
 
@@ -1225,7 +1340,10 @@ export function WalkthroughView({
                             `Medications: ${state.selectedMedications.join(', ') || 'None'}`,
                             `Notes: ${state.notes || '—'}`,
                           ].join('\n');
-                          navigator.clipboard?.writeText(packet).catch(() => {});
+                          navigator.clipboard?.writeText(packet).then(
+                            () => onToast?.('E-App Summary Copied', 'Ready to paste into carrier portal.', 'success'),
+                            () => onToast?.('Copy unavailable', 'Please copy from the Contract Sheet.', 'warning')
+                          );
                         }}
                         className="glass-btn rounded-xl py-2.5 px-3 text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                       >
@@ -1236,6 +1354,14 @@ export function WalkthroughView({
                   </div>
                 </GlassCard>
               </div>
+
+              {/* Live Integrated Demographic Gradient Projection Chart */}
+              <ContractProjectionCard
+                age={state.age}
+                monthlyBudget={state.monthlyBudget}
+                coverageAmount={state.coverageAmount}
+                goal={state.goal}
+              />
 
               {/* Interactive Pivot Ladder (p29) */}
               <GlassCard className="p-5">

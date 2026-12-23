@@ -616,9 +616,9 @@ function ClientDetailDrawer({
               <button
                 type="button"
                 onClick={onOpenWalkthrough}
-                className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="primary-glass-btn rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <Compass className="w-3 h-3 text-[var(--accent)]" /> Re-run Guide
+                <Compass className="w-3 h-3" /> Convert to Deal
               </button>
             </div>
           </div>

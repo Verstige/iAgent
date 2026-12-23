@@ -148,7 +148,7 @@ export function HomeView({
               className="primary-glass-btn rounded-full px-5 py-2.5 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <Compass className="w-4 h-4" />
-              Start Call Walkthrough
+              Create New Contract
               <ArrowRight className="w-4 h-4" />
             </button>
             <button

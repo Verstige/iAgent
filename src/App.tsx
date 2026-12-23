@@ -69,7 +69,7 @@ import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwrit
 
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
-  { id: 'walkthrough', label: 'Walkthrough', Icon: Compass },
+  { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'payments', label: 'Payments', Icon: Banknote },
   { id: 'rankings', label: 'Rankings', Icon: Award },
@@ -491,10 +491,15 @@ export default function App() {
       followUpAnswers: client.followUpAnswers,
       selectedMedications: client.medications,
       notes: client.notes,
-      step: 1,
+      step: 0,
     });
     setSelectedClientId(null);
     setTab('walkthrough');
+    pushToast(
+      `Converted to Deal: ${client.name}`,
+      'Client profile pre-filled inside New Contract.',
+      'success'
+    );
   };
 
   const handleOpenClient = (clientId: string) => {
@@ -981,12 +986,14 @@ export default function App() {
             <WalkthroughView
               state={walkthrough}
               result={result}
+              clients={clients}
               onChange={setWalkthrough}
               onReset={() => {
                 setWalkthrough(createInitialWalkthrough(settings.defaultMode));
-                pushToast('Walkthrough Reset', undefined, 'info');
+                pushToast('Contract Builder Reset', undefined, 'info');
               }}
               onSaveToCrm={handleSaveWalkthroughToCrm}
+              onToast={pushToast}
             />
           ) : null}
 

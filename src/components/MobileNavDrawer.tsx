@@ -70,7 +70,7 @@ export function MobileNavDrawer({
     ['home', 'walkthrough', 'crm'].includes(item.id)
   );
   const shortLabel = (id: AppTab, fallback: string) =>
-    id === 'walkthrough' ? 'Call' : id === 'crm' ? 'CRM' : fallback;
+    id === 'walkthrough' ? 'Contract' : id === 'crm' ? 'CRM' : fallback;
 
   const initials = (activeUser.name || 'AG')
     .trim()
@@ -250,7 +250,7 @@ export function MobileNavDrawer({
                 onClick={() => handleSelect('walkthrough')}
                 className="primary-glass-btn rounded-2xl py-2.5 px-2 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Compass className="w-3.5 h-3.5" /> Start Call
+                <Compass className="w-3.5 h-3.5" /> New Contract
               </button>
               <button
                 type="button"
