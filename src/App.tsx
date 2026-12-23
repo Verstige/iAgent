@@ -35,6 +35,7 @@ import { RankingsView } from './components/RankingsView';
 import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
 import { WalkthroughView } from './components/WalkthroughView';
+import { getAccentTheme } from './data/accentThemes';
 import { CLIENT_ARCHETYPES } from './data/carriers';
 import type { ClientProfilePreset } from './data/clientProfiles';
 import { CONDITION_MAP } from './data/conditions';
@@ -102,17 +103,33 @@ export default function App() {
 
   const isCloud = authMode === 'cloud';
 
-  // Apply appearance theme
+  // Apply appearance & personalized accent color theme
   useEffect(() => {
     const root = document.documentElement;
-    if (settings.appearance === 'dark') {
+    const isDark = settings.appearance === 'dark';
+    if (isDark) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+    const theme = getAccentTheme(settings.accentTheme);
+    root.style.setProperty('--accent', theme.accent);
+    root.style.setProperty('--accent-strong', theme.strong);
+    root.style.setProperty('--accent-soft', isDark ? theme.softDark : theme.softLight);
+    root.style.setProperty('--accent-btn-top', theme.btnTop);
+    root.style.setProperty('--accent-btn-bottom', theme.btnBottom);
+    root.style.setProperty('--accent-glow', theme.glow);
+    root.style.setProperty('--orb-1-dark', theme.orb1);
+    root.style.setProperty('--orb-2-dark', theme.orb2);
+    if (isDark) {
+      root.style.setProperty('--glass-border-outer', theme.softDark);
+    } else {
+      root.style.removeProperty('--glass-border-outer');
+    }
+
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', settings.appearance === 'dark' ? '#000000' : '#eef4ff');
-  }, [settings.appearance]);
+    if (meta) meta.setAttribute('content', isDark ? '#000000' : '#eef4ff');
+  }, [settings.appearance, settings.accentTheme]);
 
   // Persist to localStorage only in Demo mode (Cloud mode persists directly to Postgres!)
   useEffect(() => {

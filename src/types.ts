@@ -413,6 +413,7 @@ export interface AgentSettings {
   email: string;
   activeUserId: string;
   appearance: AppearanceMode;
+  accentTheme?: string;
   defaultMode: WalkthroughMode;
   browserAlertsEnabled: boolean;
 }

@@ -3,12 +3,35 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  FileSignature,
   Globe,
+  GraduationCap,
+  LayoutDashboard,
   Link2,
+  PlayCircle,
+  Target,
 } from 'lucide-react';
 import { CARRIER_QUICKLINKS } from '../data/onboardingSteps';
 import { CORE_AGENT_PORTALS } from '../data/portals';
 import { GlassCard } from './GlassUI';
+
+function PortalIcon({ id, color }: { id: string; color: string }) {
+  const props = { className: 'w-4 h-4', style: { color } };
+  switch (id) {
+    case 'gateway_hcms':
+      return <LayoutDashboard {...props} />;
+    case 'surelc':
+      return <FileSignature {...props} />;
+    case 'integrity':
+      return <Target {...props} />;
+    case 'diligence':
+      return <GraduationCap {...props} />;
+    case 'americo_demo':
+      return <PlayCircle {...props} />;
+    default:
+      return <Globe {...props} />;
+  }
+}
 
 export function QuickPortalsStrip() {
   const [showCarriers, setShowCarriers] = useState(false);
@@ -31,7 +54,7 @@ export function QuickPortalsStrip() {
         </button>
       </div>
 
-      {/* Core Daily Portals */}
+      {/* Core Daily Portals with Crisp Frosted Icon Badges */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         {CORE_AGENT_PORTALS.map((portal) => (
           <a
@@ -39,21 +62,28 @@ export function QuickPortalsStrip() {
             href={portal.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="glass-subtle rounded-2xl p-3 flex flex-col gap-1 hover:border-[var(--accent)]/45 hover:scale-[1.01] transition-all group"
+            className="glass-subtle rounded-2xl p-3 flex flex-col gap-2 hover:border-[var(--accent)]/45 hover:scale-[1.01] transition-all group"
           >
             <div className="flex items-center justify-between gap-1.5">
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ background: portal.accent, boxShadow: `0 0 8px ${portal.accent}` }}
-              />
-              <ExternalLink className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0" />
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
+                style={{
+                  background: `${portal.accent}1f`,
+                  borderColor: `${portal.accent}40`,
+                }}
+              >
+                <PortalIcon id={portal.id} color={portal.accent} />
+              </div>
+              <ExternalLink className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0 transition-colors" />
             </div>
-            <p className="text-[12.5px] font-bold leading-snug group-hover:text-[var(--accent)] transition-colors truncate">
-              {portal.label}
-            </p>
-            <p className="text-[10.5px] text-[var(--text-muted)] truncate">
-              {portal.hint || portal.subtitle}
-            </p>
+            <div>
+              <p className="text-[12.5px] font-bold leading-snug group-hover:text-[var(--accent)] transition-colors truncate">
+                {portal.label}
+              </p>
+              <p className="text-[10.5px] text-[var(--text-muted)] truncate mt-0.5">
+                {portal.hint || portal.subtitle}
+              </p>
+            </div>
           </a>
         ))}
       </div>

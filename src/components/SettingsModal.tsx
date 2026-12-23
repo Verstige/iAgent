@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Bell, Camera, Check, ClipboardCopy, Download, LogOut, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
+import { ACCENT_THEMES } from '../data/accentThemes';
 import type { AgentSettings } from '../types';
 import { GlassCard } from './GlassUI';
 
@@ -326,6 +327,52 @@ export function SettingsModal({
             >
               <Moon className="w-4 h-4" /> Dark Glass
             </button>
+          </div>
+
+          {/* 10 Custom Color Accent Themes */}
+          <div className="pt-2 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
+                Accent Color Theme (10)
+              </p>
+              <span className="text-[11px] font-semibold text-[var(--accent)]">
+                {ACCENT_THEMES.find((t) => t.id === (settings.accentTheme || 'blue'))?.name || 'Electric Blue'}
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {ACCENT_THEMES.map((theme) => {
+                const active = (settings.accentTheme || 'blue') === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => onChange({ ...settings, accentTheme: theme.id })}
+                    title={theme.name}
+                    className={`rounded-2xl p-2 flex flex-col items-center gap-1.5 border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-black/[0.06] dark:bg-white/[0.1] scale-[1.03]'
+                        : 'glass-subtle border-transparent hover:scale-[1.02]'
+                    }`}
+                    style={{
+                      borderColor: active ? theme.accent : undefined,
+                      boxShadow: active ? `0 0 14px ${theme.glow}` : undefined,
+                    }}
+                  >
+                    <span
+                      className="w-7 h-7 rounded-full flex items-center justify-center shadow-inner"
+                      style={{
+                        background: `linear-gradient(135deg, ${theme.btnTop} 0%, ${theme.btnBottom} 100%)`,
+                      }}
+                    >
+                      {active ? <Check className="w-3.5 h-3.5 text-white" /> : null}
+                    </span>
+                    <span className="text-[9.5px] font-semibold text-[var(--text-secondary)] truncate max-w-full">
+                      {theme.name.split(' ')[1] || theme.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
