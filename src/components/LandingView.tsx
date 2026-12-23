@@ -18,6 +18,8 @@ import { api, type AuthUser } from '../services/api';
 import { ApplicationModal } from './ApplicationModal';
 import { GlassCard } from './GlassUI';
 
+const RAILWAY_APP_URL = 'https://iagent-production-71267844.up.railway.app';
+
 export function LandingView({
   appearance,
   onToggleAppearance,
@@ -405,6 +407,23 @@ function AuthModal({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [needsFirstAdmin, setNeedsFirstAdmin] = useState(false);
+
+  // Ask backend whether first account will receive automatic Admin access
+  useEffect(() => {
+    if (!cloudAvailable) return;
+    let active = true;
+    api
+      .setupStatus()
+      .then((res) => {
+        if (active) setNeedsFirstAdmin(Boolean(res?.needsFirstAdmin));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [cloudAvailable]);
+
   // Check invite code live as user types
   useEffect(() => {
     const code = inviteCode.trim().toUpperCase();
@@ -520,12 +539,31 @@ function AuthModal({
         </div>
 
         {!cloudAvailable ? (
-          <div className="rounded-2xl p-3 bg-amber-500/12 border border-amber-500/30 text-[12px] text-[var(--text-primary)] leading-snug">
-            This preview isn’t connected to the cloud database yet. You can still{' '}
-            <button type="button" onClick={onEnterDemo} className="font-bold underline cursor-pointer">
-              explore the full interactive demo
+          <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/35 text-[12px] text-[var(--text-primary)] leading-snug flex flex-col gap-2">
+            <p>
+              You’re viewing the <strong>static GitHub Pages preview</strong>. To create real
+              accounts, save applications, and sync your team to PostgreSQL, open the live Railway
+              app:
+            </p>
+            <a
+              href={RAILWAY_APP_URL}
+              className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold text-center"
+            >
+              Open Live iAgent App →
+            </a>
+            <button
+              type="button"
+              onClick={onEnterDemo}
+              className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+            >
+              Or explore the local interactive demo here
             </button>
-            .
+          </div>
+        ) : mode === 'signup' && needsFirstAdmin ? (
+          <div className="rounded-2xl p-3 bg-emerald-500/12 border border-emerald-500/30 text-[12px] text-emerald-700 dark:text-emerald-300 font-medium leading-snug">
+            <strong>Agency Owner Setup:</strong> You’re the first account on this workspace — you
+            will automatically get full <strong>Admin Console</strong> access and skip the
+            onboarding gate.
           </div>
         ) : null}
 

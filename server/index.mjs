@@ -93,6 +93,16 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+// Public non-sensitive setup check (just tells UI if first account becomes Admin)
+app.get('/api/setup-status', requireDb, async (_req, res) => {
+  try {
+    const q = await pool.query('SELECT COUNT(*)::int AS cnt FROM users');
+    return res.json({ needsFirstAdmin: q.rows[0].cnt === 0 });
+  } catch {
+    return res.json({ needsFirstAdmin: false });
+  }
+});
+
 // Public invite code lookup (shows only inviter name & agency)
 app.get('/api/invites/:code', requireDb, async (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase();

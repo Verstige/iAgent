@@ -72,6 +72,9 @@ export const api = {
   async health(): Promise<{ ok: boolean; db: boolean }> {
     return request('/api/health');
   },
+  async setupStatus(): Promise<{ needsFirstAdmin: boolean }> {
+    return request('/api/setup-status');
+  },
   async lookupInvite(code: string): Promise<{ valid: boolean; uplineName: string; agencyName: string }> {
     return request(`/api/invites/${encodeURIComponent(code.trim().toUpperCase())}`);
   },

@@ -114,6 +114,21 @@ export function ApplicationModal({
           </div>
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-3.5">
+            {!cloudAvailable ? (
+              <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/35 text-[12px] flex flex-col gap-2">
+                <p>
+                  This is the static preview. Submit your application on the live Railway app to
+                  save it straight to the Admin Console:
+                </p>
+                <a
+                  href="https://iagent-production-71267844.up.railway.app"
+                  className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold text-center"
+                >
+                  Open Live iAgent App →
+                </a>
+              </div>
+            ) : null}
+
             {error ? (
               <div className="rounded-2xl p-3 bg-rose-500/14 border border-rose-500/30 text-[12.5px] text-rose-500 font-medium">
                 {error}
