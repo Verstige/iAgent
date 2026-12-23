@@ -81,6 +81,7 @@ export default function App() {
   const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
   const [tab, setTab] = useState<AppTab>('home');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [walkthrough, setWalkthrough] = useState<WalkthroughState>(() =>
     createInitialWalkthrough(loadSettings().defaultMode)
@@ -700,10 +701,8 @@ export default function App() {
     }
   };
 
-  // Mandatory Onboarding Gate: new cloud agents must finish onboarding before accessing the full portal
-  // (They can also open Education / Exam Prep while studying for Phase 1!)
+  // Mandatory Onboarding Gate: includes full 90-Q Exam Prep right inside Phase 1 & tab switcher!
   if (isCloud && !activeUser.onboardingCompleted && !activeUser.isAdmin) {
-    const showEduInGate = tab === 'education';
     return (
       <div className="min-h-screen relative">
         <div className="ambient-canvas" aria-hidden="true">
@@ -711,51 +710,15 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10 max-w-[1200px] mx-auto flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 rounded-full glass-strong">
-              <button
-                type="button"
-                onClick={() => setTab('onboarding')}
-                className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
-                  !showEduInGate ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                <ClipboardCheck className="w-3.5 h-3.5" /> Onboarding Checklist
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('education')}
-                className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
-                  showEduInGate ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5" /> Exam Prep &amp; Flashcards
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" /> Log Out
-            </button>
-          </div>
-          {showEduInGate ? (
-            <EducationView
-              progress={activeUser.studyProgress}
-              onSaveProgress={handleSaveStudyProgress}
-              onToast={pushToast}
-            />
-          ) : (
-            <OnboardingView
-              user={activeUser}
-              isGated={true}
-              onSaveProgress={handleSaveOnboarding}
-              onLogout={handleLogout}
-              onToast={pushToast}
-            />
-          )}
+        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10">
+          <OnboardingView
+            user={activeUser}
+            isGated={true}
+            onSaveProgress={handleSaveOnboarding}
+            onSaveStudyProgress={handleSaveStudyProgress}
+            onLogout={handleLogout}
+            onToast={pushToast}
+          />
         </main>
         <ToastHost
           toasts={toasts}
@@ -800,7 +763,10 @@ export default function App() {
                     <button
                       key={id}
                       type="button"
-                      onClick={() => setTab(id)}
+                      onClick={() => {
+                        if (id === 'onboarding') setOpenExamOnOnboarding(false);
+                        setTab(id);
+                      }}
                       className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-[13.5px] font-semibold transition-all cursor-pointer ${
                         active
                           ? 'primary-glass-btn'
@@ -1062,17 +1028,22 @@ export default function App() {
 
           {tab === 'onboarding' ? (
             <OnboardingView
+              key={openExamOnOnboarding ? 'onb-exam' : 'onb-list'}
               user={activeUser}
               isGated={false}
+              initialOpenExam={openExamOnOnboarding}
               onSaveProgress={handleSaveOnboarding}
+              onSaveStudyProgress={handleSaveStudyProgress}
               onToast={pushToast}
             />
           ) : null}
 
           {tab === 'education' ? (
             <EducationView
-              progress={activeUser.studyProgress}
-              onSaveProgress={handleSaveStudyProgress}
+              onOpenExamPrep={() => {
+                setOpenExamOnOnboarding(true);
+                setTab('onboarding');
+              }}
               onToast={pushToast}
             />
           ) : null}

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCopy,
   ExternalLink,
+  GraduationCap,
   Lock,
   LogOut,
   Phone,
@@ -15,6 +16,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { US_STATES } from '../data/carriers';
+import { EXAM_QUESTIONS } from '../data/examQuestions';
 import {
   CARRIER_APPROVAL_TIMELINES,
   CARRIER_QUICKLINKS,
@@ -25,18 +27,22 @@ import {
   TOTAL_REQUIRED_ONBOARDING_STEPS,
   WEEKLY_CALL_SCHEDULE,
 } from '../data/onboardingSteps';
-import type { LicensedStatus, OnboardingProgress, TeamMember } from '../types';
+import type { LicensedStatus, OnboardingProgress, StudyProgress, TeamMember } from '../types';
+import { ExamPrepModule } from './ExamPrepModule';
 import { GlassCard, SegmentedControl } from './GlassUI';
 
 export function OnboardingView({
   user,
   isGated,
+  initialOpenExam = false,
   onSaveProgress,
+  onSaveStudyProgress,
   onLogout,
   onToast,
 }: {
   user: TeamMember;
   isGated: boolean;
+  initialOpenExam?: boolean;
   onSaveProgress: (payload: {
     checkedIds: string[];
     alreadyLicensed?: boolean;
@@ -46,10 +52,13 @@ export function OnboardingView({
     writingNumbers?: Record<string, string>;
     complete?: boolean;
   }) => Promise<void> | void;
+  onSaveStudyProgress: (next: StudyProgress) => void;
   onLogout?: () => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
-  const [view, setView] = useState<'checklist' | 'quicklinks' | 'schedule' | 'retention'>('checklist');
+  const [view, setView] = useState<'checklist' | 'exam' | 'quicklinks' | 'schedule' | 'retention'>(
+    initialOpenExam ? 'exam' : 'checklist'
+  );
   const [activePhase, setActivePhase] = useState<number>(1);
   const [saving, setSaving] = useState(false);
 
@@ -203,16 +212,26 @@ export function OnboardingView({
       </GlassCard>
 
       {/* Sub-navigation */}
-      <SegmentedControl<'checklist' | 'quicklinks' | 'schedule' | 'retention'>
+      <SegmentedControl<'checklist' | 'exam' | 'quicklinks' | 'schedule' | 'retention'>
         value={view}
         onChange={setView}
         options={[
           { value: 'checklist', label: 'Onboarding Steps', badge: `${completedRequired}/${TOTAL_REQUIRED_ONBOARDING_STEPS}` },
+          { value: 'exam', label: '90-Q Exam Prep', badge: EXAM_QUESTIONS.length },
           { value: 'quicklinks', label: 'Carrier Quicklinks', badge: CARRIER_QUICKLINKS.length },
-          { value: 'schedule', label: 'Weekly Call Schedule' },
+          { value: 'schedule', label: 'Call Schedule' },
           { value: 'retention', label: 'Closed Sale & Codes' },
         ]}
       />
+
+      {view === 'exam' ? (
+        <ExamPrepModule
+          progress={user.studyProgress}
+          onSaveProgress={onSaveStudyProgress}
+          onBack={() => setView('checklist')}
+          onToast={onToast}
+        />
+      ) : null}
 
       {view === 'checklist' ? (
         <>
@@ -327,6 +346,24 @@ export function OnboardingView({
                           <div className="mt-2.5 rounded-xl px-3 py-2 bg-amber-500/12 border border-amber-500/25 text-[11.5px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             <span>{step.importantNote}</span>
+                          </div>
+                        ) : null}
+                        {step.id === 'lic_practice_exam' ? (
+                          <div className="flex flex-wrap items-center gap-2 mt-3">
+                            <button
+                              type="button"
+                              onClick={() => setView('exam')}
+                              className="primary-glass-btn rounded-full px-4 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <GraduationCap className="w-3.5 h-3.5" />
+                              Open 90-Q Practice Exam &amp; Flashcards
+                            </button>
+                            {(user.studyProgress?.attempts?.length || 0) > 0 ? (
+                              <span className="pill-ok text-[11px] font-bold px-2.5 py-1 rounded-full">
+                                Best: {Math.max(...user.studyProgress!.attempts.map((a) => a.scorePct))}% ·{' '}
+                                {user.studyProgress!.attempts.length} attempt(s) saved
+                              </span>
+                            ) : null}
                           </div>
                         ) : null}
                         {step.links && step.links.length > 0 ? (

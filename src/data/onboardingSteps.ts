@@ -65,6 +65,18 @@ export const ONBOARDING_PHASES: OnboardingPhase[] = [
 export const ONBOARDING_STEPS: OnboardingStepItem[] = [
   // === PHASE 1: PRE-LICENSING (IMG_1216.jpeg) ===
   {
+    id: 'lic_practice_exam',
+    phase: 1,
+    title: 'Practice State Life Producer Exam (90 Questions)',
+    summary: 'Use the built-in practice tests, timed 105-min simulator, flashcards & analytics.',
+    details: [
+      'Click "Open Practice Exam" below to launch the full 90-question Maryland Life Producer simulator.',
+      'All quiz attempts, weak-spot analytics, and flashcard mastery automatically save to your account—even after logging out.',
+      'Aim for 70%+ consistently across all 6 categories before exam day.',
+    ],
+    required: true,
+  },
+  {
     id: 'lic_compat',
     phase: 1,
     title: 'Check Computer Compatibility (Remote Exam)',
