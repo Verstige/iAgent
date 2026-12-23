@@ -140,7 +140,7 @@ export function ClientProfilesSection({
               Demographic Client Profiles &amp; Playbook
             </h2>
             <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
-              Preloaded 50s+ averages and custom presets — click any card to launch the walkthrough pre-filled.
+              Veteran, family, and age-based starting profiles. Confirm all example inputs with each client.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
@@ -242,7 +242,7 @@ export function ClientProfilesSection({
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <CarrierDot carrierId={prof.recommendedCarrierId} size="sm" />
+                      {prof.veteranProfile ? <span aria-hidden="true">★</span> : <CarrierDot carrierId={prof.recommendedCarrierId} size="sm" />}
                       <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)] truncate">
                         {prof.badge}
                       </span>
@@ -293,7 +293,7 @@ export function ClientProfilesSection({
                     </div>
                     <div className="text-right">
                       <span className="text-[11.5px] font-bold text-emerald-500 dark:text-emerald-400 tabular-nums">
-                        {formatCurrency(annualAP)} AP
+                        {prof.veteranProfile ? 'Example budget' : `${formatCurrency(annualAP)} AP`}
                       </span>
                       <span className="block text-[10px] text-[var(--text-muted)] tabular-nums">
                         {formatCurrency(prof.coverageAmount)} face
@@ -313,12 +313,12 @@ export function ClientProfilesSection({
 
                   <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--accent)] pt-0.5">
                     <span className="text-[var(--text-muted)] font-medium truncate">
-                      {prof.tobacco === 'smoker'
+                      {prof.veteranProfile ? 'Verify all starting inputs' : prof.tobacco === 'smoker'
                         ? 'Smoker'
                         : prof.tobacco === 'recent_quit'
                         ? 'Quitting'
                         : 'Non-Smoker'}
-                      {prof.selectedConditions.length > 0 ? ` · ${prof.selectedConditions.length} cond.` : ' · Clean'}
+                      {prof.veteranProfile ? '' : prof.selectedConditions.length > 0 ? ` · ${prof.selectedConditions.length} cond.` : ' · Clean'}
                     </span>
                     <span className="inline-flex items-center gap-0.5 shrink-0">
                       Load <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />

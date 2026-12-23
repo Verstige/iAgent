@@ -1,3 +1,4 @@
+import { VeteranReview } from './VeteranReview';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -304,6 +305,7 @@ export function WalkthroughView({
         </div>
       </GlassCard>
 
+      {state.step === 0 ? <VeteranReview value={state.veteranProfile} onChange={v => setField('veteranProfile', v)} /> : null}
       {/* Mobile live-match summary strip */}
       {state.step < 3 ? (
         <div className="lg:hidden">

@@ -72,6 +72,10 @@ export async function initSchema(pool) {
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ
     );
+    CREATE TABLE IF NOT EXISTS client_review_links (
+      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      client_id TEXT NOT NULL, snapshot JSONB NOT NULL, expires_at TIMESTAMPTZ NOT NULL, responded_at TIMESTAMPTZ
+    );
     CREATE TABLE IF NOT EXISTS applications (
       id TEXT PRIMARY KEY,
       full_name TEXT NOT NULL,

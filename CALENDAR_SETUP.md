@@ -22,4 +22,13 @@ No credentials were available during implementation. Real Google consent, token 
 
 Included: case stages and requirement checklists, manual communication history, task completion/snoozing, source conversion tables, read-only Google Calendar, expiring single-use intake links, and an offline reference fallback without caching client data.
 
-Still to build: offline client draft replay/conflict resolution, carrier document ingestion and version editing, automated outreach delivery, AI call transcription/summaries, deeper carrier status integrations, and client proposal/review portals. Current reference v1 identifies its source but has no verified publication date. Current intake collects contact and coverage goals only; health/tobacco/age must be verified before matching.
+Still to build: offline client draft replay/conflict resolution, carrier document ingestion and version editing, automated outreach delivery, AI call transcription/summaries, deeper carrier status integrations, and carrier-sourced proposals. Expiring client coverage review snapshots are now included. Current reference v1 identifies its source but has no verified publication date. Current intake collects contact and coverage goals only; health/tobacco/age must be verified before matching.
+
+
+# Veteran coverage reviews
+
+Home → Demographic Client Profiles → Veterans & Military Families provides three starting templates: transition, family/mortgage, and final expense/legacy. Inputs are examples that require client verification. Veteran status is saved separately and does not affect the underwriting engine. The guided walkthrough and Workspace → Cases both expose optional veteran coverage fields. Selecting a next review date in the walkthrough creates or updates a linked CRM task on save.
+
+VA resource links were reviewed December 23, 2026. The app links to current official guidance instead of calculating VA eligibility, deadlines, or benefits. The private agency is identified as unaffiliated with VA or the military.
+
+Client review links expose a fixed snapshot of coverage goals/budget and an optional carrier/product discussion, omit private health/contact information, expire after seven days, and accept one response. Creating a link is restricted to the record owner. Links are shared manually by the agent; the app does not send messages automatically.

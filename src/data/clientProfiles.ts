@@ -1,6 +1,9 @@
+import { EMPTY_VETERAN_PROFILE } from './veterans';
+import type { VeteranProfile } from '../types';
 import type { CarrierId, CoverageGoal } from '../types';
 
 export type ProfileSegment =
+  | 'veterans'
   | 'young_adult'
   | '50s_focus'
   | 'final_expense'
@@ -8,6 +11,7 @@ export type ProfileSegment =
   | 'complex_gi';
 
 export interface ClientProfilePreset {
+  veteranProfile?: VeteranProfile;
   id: string;
   title: string;
   subtitle: string;
@@ -30,6 +34,19 @@ export interface ClientProfilePreset {
 }
 
 export const PRELOADED_CLIENT_PROFILES: ClientProfilePreset[] = [
+  ...([
+    { id: 'veteran-transition', title: 'Veteran · Transition to civilian life', subtitle: 'Review existing SGLI/VGLI and family income goals after separation.', goal: 'level_term', age: 35, coverageAmount: 250000, monthlyBudget: 75, serviceStatus: 'transitioning' },
+    { id: 'veteran-family', title: 'Veteran · Family & mortgage', subtitle: 'Review dependents, mortgage balance, beneficiaries, and current protection.', goal: 'mortgage_protection', age: 48, coverageAmount: 250000, monthlyBudget: 100, serviceStatus: 'veteran' },
+    { id: 'veteran-legacy', title: 'Veteran · Final expense & legacy', subtitle: 'Review current VA/private coverage and any remaining family expenses.', goal: 'final_expense', age: 65, coverageAmount: 15000, monthlyBudget: 75, serviceStatus: 'veteran' },
+  ] as const).map(p => ({
+    ...p, badge: 'Veteran review', segment: 'veterans' as const,
+    recommendedCarrierId: 'mutual_of_omaha' as const,
+    ruleSummary: 'Review VA and existing private benefits first. Match private carriers using verified age, health, state, budget, and coverage needs.',
+    gender: 'other' as const, state: 'TX', tobacco: 'non_smoker' as const,
+    selectedConditions: [], veteranProfile: { ...EMPTY_VETERAN_PROFILE, serviceStatus: p.serviceStatus },
+    notes: 'Veteran preset: example age, state, tobacco, coverage, and budget are starting inputs only. Verify every value with the client. No carrier or eligibility is determined by veteran status. Private agency; not affiliated with VA or the military.',
+  })),
+
   {
     id: 'prof-54-fe',
     title: '50s Pre-Retiree · Burial',
@@ -324,6 +341,7 @@ export const PRELOADED_CLIENT_PROFILES: ClientProfilePreset[] = [
 
 export const PROFILE_SEGMENTS: Array<{ id: 'all' | ProfileSegment; label: string }> = [
   { id: 'all', label: 'All Profiles' },
+  { id: 'veterans', label: 'Veterans & Military Families' },
   { id: 'young_adult', label: '18–39 Young Adult' },
   { id: '50s_focus', label: '50s Focus' },
   { id: 'final_expense', label: 'Final Expense' },

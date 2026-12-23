@@ -336,12 +336,14 @@ export default function App() {
         monthlyBudget: walkthrough.monthlyBudget,
         conditions: walkthrough.selectedConditions,
         followUpAnswers: walkthrough.followUpAnswers,
+        veteranProfile: walkthrough.veteranProfile,
         medications: walkthrough.selectedMedications,
         recommendedCarrierId: result.primaryPick.carrierId,
         recommendedProduct: result.primaryPick.productTier,
         backupCarrierId: result.backupPick?.carrierId,
         pivotStep: result.pivotStep,
         notes: walkthrough.notes || existing.notes,
+        tags: walkthrough.veteranProfile?.enabled ? [...new Set([...existing.tags, 'Veteran'])] : existing.tags.filter(t => t !== 'Veteran'),
         contract: {
           ...existing.contract,
           fullName: walkthrough.clientName.trim() || existing.name,
@@ -389,12 +391,13 @@ export default function App() {
         tobacco: walkthrough.tobacco,
         goal: walkthrough.goal,
         stage: 'quoted',
-        source: 'Guided Walkthrough',
-        tags: result.giTriggered ? ['GI Only'] : [walkthrough.goal.replace('_', ' ')],
+        source: walkthrough.veteranProfile?.enabled ? 'Veteran coverage review' : 'Guided Walkthrough',
+        tags: [...(walkthrough.veteranProfile?.enabled ? ['Veteran'] : []), ...(result.giTriggered ? ['GI Only'] : [walkthrough.goal.replace('_', ' ')])],
         coverageAmount: walkthrough.coverageAmount,
         monthlyBudget: walkthrough.monthlyBudget,
         conditions: walkthrough.selectedConditions,
         followUpAnswers: walkthrough.followUpAnswers,
+        veteranProfile: walkthrough.veteranProfile,
         medications: walkthrough.selectedMedications,
         recommendedCarrierId: result.primaryPick.carrierId,
         recommendedProduct: result.primaryPick.productTier,
@@ -436,6 +439,16 @@ export default function App() {
       upsertClient(newClient);
       setWalkthrough((prev) => ({ ...prev, linkedClientId: newClient.id }));
       pushToast('Saved to CRM', `${displayName} → ${result.primaryPick.carrier.name}`, 'success');
+    }
+
+    if (savedId && walkthrough.veteranProfile?.enabled && walkthrough.veteranProfile.nextReviewDate) {
+      const veteranTaskId = `veteran-review-${savedId}`;
+      const previousTask = tasks.find(t => t.id === veteranTaskId);
+      upsertTask({ id: veteranTaskId, clientId: savedId, title: `Veteran coverage review: ${displayName}`,
+        dueDate: walkthrough.veteranProfile.nextReviewDate, priority: 'medium', category: 'follow_up',
+        completed: previousTask?.dueDate === walkthrough.veteranProfile.nextReviewDate ? previousTask.completed : false,
+        notes: 'Review existing VA/private coverage and family goals. Confirm permission before contacting.',
+        createdAt: previousTask?.createdAt || now });
     }
 
     if (createTask && savedId) {
@@ -484,6 +497,7 @@ export default function App() {
       monthlyBudget: preset.monthlyBudget,
       selectedConditions: [...preset.selectedConditions],
       followUpAnswers: { ...(preset.followUpAnswers || {}) },
+      veteranProfile: preset.veteranProfile ? { ...preset.veteranProfile } : undefined,
       selectedMedications: [...(preset.selectedMedications || [])],
       notes: preset.notes || '',
       step: 0,
@@ -512,6 +526,7 @@ export default function App() {
       monthlyBudget: client.monthlyBudget,
       selectedConditions: client.conditions,
       followUpAnswers: client.followUpAnswers,
+      veteranProfile: client.veteranProfile,
       selectedMedications: client.medications,
       notes: client.notes,
       step: 0,

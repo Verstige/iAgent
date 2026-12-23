@@ -1,3 +1,4 @@
+import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
 import { mountCalendar } from './calendar.mjs';
 import express from 'express';
@@ -91,6 +92,7 @@ function requireLeader(req, res, next) {
 }
 
 mountCalendar(app, pool, requireDb, requireAuth);
+mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
 
 // Public non-sensitive list of Leaders for the application "Referred By" dropdown

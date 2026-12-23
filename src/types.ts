@@ -141,7 +141,26 @@ export interface ExistingPolicyInfo {
   yearsRemaining?: number;
 }
 
+export interface VeteranProfile {
+  enabled: boolean;
+  serviceStatus: 'veteran' | 'transitioning' | 'reserve_guard' | 'military_family';
+  branch: string;
+  separationDate: string;
+  existingCoverage: 'unknown' | 'none_confirmed' | 'SGLI' | 'VGLI' | 'VALife' | 'private' | 'multiple';
+  existingCoverageAmount: string;
+  monthlyPremium: string;
+  serviceConnectedDisability: 'unknown' | 'yes' | 'no' | 'prefer_not_to_say';
+  dependents: string;
+  mortgageBalance: string;
+  familyIncomeNeed: string;
+  beneficiaryReviewed: boolean;
+  benefitsReviewed: boolean;
+  contactPermission: boolean;
+  nextReviewDate: string;
+}
+
 export interface WalkthroughState {
+  veteranProfile?: VeteranProfile;
   linkedClientId?: string;
   clientName: string;
   clientPhone: string;
@@ -368,6 +387,7 @@ export interface TeamMember {
 }
 
 export interface CrmClient {
+  veteranProfile?: VeteranProfile;
   caseRequirements?: { id: string; text: string; done: boolean }[];
   id: string;
   ownerId?: string; // TeamMember.id — auto-tracks producer & upline roll-up
