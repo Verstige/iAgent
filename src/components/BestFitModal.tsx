@@ -7,6 +7,7 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import type { CarrierEvaluation, UnderwritingResult, WalkthroughState } from '../types';
@@ -18,12 +19,14 @@ export function BestFitModal({
   state,
   result,
   onAdjustBudget,
+  onOpenComparison,
   onSaveToCrm,
   onClose,
 }: {
   state: WalkthroughState;
   result: UnderwritingResult;
   onAdjustBudget: (nextMonthly: number, nextCoverage: number) => void;
+  onOpenComparison?: () => void;
   onSaveToCrm: (createTask: boolean) => void;
   onClose: () => void;
 }) {
@@ -348,12 +351,21 @@ export function BestFitModal({
             Create follow-up task for today
           </label>
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenComparison ? (
+              <button
+                type="button"
+                onClick={onOpenComparison}
+                className="glass-btn rounded-full px-3.5 py-2.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> Compare Chart
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onClose}
               className="glass-btn rounded-full px-4 py-2.5 text-[13px] font-semibold cursor-pointer"
             >
-              View Full Breakdown
+              View Breakdown
             </button>
             <button
               type="button"

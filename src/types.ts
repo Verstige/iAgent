@@ -126,6 +126,16 @@ export interface TermKnockoutFlags {
   overBuildChart: boolean;
 }
 
+export type ExistingPolicyType = 'term' | 'whole_life' | 'group_work' | 'other';
+
+export interface ExistingPolicyInfo {
+  hasPolicy: boolean;
+  type: ExistingPolicyType;
+  monthlyPremium: number;
+  coverageAmount: number;
+  yearsRemaining?: number;
+}
+
 export interface WalkthroughState {
   linkedClientId?: string;
   clientName: string;
@@ -138,6 +148,7 @@ export interface WalkthroughState {
   goal: CoverageGoal;
   coverageAmount: number;
   monthlyBudget: number;
+  existingPolicy?: ExistingPolicyInfo;
   selectedConditions: string[];
   followUpAnswers: Record<string, string>;
   extraGIEverywhere: {

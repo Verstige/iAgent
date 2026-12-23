@@ -26,6 +26,7 @@ import { CONDITION_CATEGORIES, CONDITION_MAP, HEALTH_CONDITIONS } from '../data/
 import { MEDICATIONS, MEDICATION_MAP } from '../data/medications';
 import type {
   CoverageGoal,
+  ExistingPolicyType,
   UnderwritingResult,
   WalkthroughMode,
   WalkthroughState,
@@ -34,6 +35,7 @@ import { formatCurrency } from '../utils/storage';
 import { BestFitModal } from './BestFitModal';
 import { CarrierDot, GlassCard, SegmentedControl, StatusPill } from './GlassUI';
 import { LiveMatchRail } from './LiveMatchRail';
+import { PolicyComparisonModal } from './PolicyComparisonModal';
 
 const STEPS = [
   { label: 'Client & Goal', short: 'Basics' },
@@ -79,6 +81,19 @@ export function WalkthroughView({
   const [medSearch, setMedSearch] = useState('');
   const [createFollowUpTask, setCreateFollowUpTask] = useState(true);
   const [showBestFitModal, setShowBestFitModal] = useState(false);
+  const [showComparisonModal, setShowComparisonModal] = useState(false);
+
+  const existing = state.existingPolicy || {
+    hasPolicy: false,
+    type: 'term' as ExistingPolicyType,
+    monthlyPremium: 65,
+    coverageAmount: 250000,
+    yearsRemaining: 12,
+  };
+
+  const updateExisting = (patch: Partial<typeof existing>) => {
+    setField('existingPolicy', { ...existing, ...patch });
+  };
 
   const isTermGoal =
     state.goal === 'mortgage_protection' ||
@@ -477,6 +492,123 @@ export function WalkthroughView({
                     <span>$400/mo</span>
                   </div>
                 </div>
+              </div>
+
+              {/* Existing Policy Check + Visual Comparison Launcher */}
+              <div className="rounded-2xl p-4 glass-subtle border border-[var(--divider)] flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[13.5px] font-bold flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-emerald-500" />
+                      {state.mode === 'diy'
+                        ? 'Do you currently have a life insurance policy?'
+                        : 'Does the client currently have a policy?'}
+                    </p>
+                    <p className="text-[11.5px] text-[var(--text-muted)]">
+                      Pull up an interactive Term vs Whole Life vs IUL (S&amp;P 500®) comparison chart.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateExisting({ hasPolicy: false })}
+                      className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer transition-all ${
+                        !existing.hasPolicy ? 'primary-glass-btn' : 'glass-btn'
+                      }`}
+                    >
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateExisting({ hasPolicy: true })}
+                      className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer transition-all ${
+                        existing.hasPolicy ? 'primary-glass-btn' : 'glass-btn'
+                      }`}
+                    >
+                      Yes, Has Policy
+                    </button>
+                  </div>
+                </div>
+
+                {existing.hasPolicy ? (
+                  <div className="flex flex-col gap-3 pt-2 border-t border-[var(--divider)] animate-in">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                          Current Policy Type
+                        </label>
+                        <select
+                          className="glass-input !py-2 !text-[12.5px]"
+                          value={existing.type}
+                          onChange={(e) =>
+                            updateExisting({ type: e.target.value as ExistingPolicyType })
+                          }
+                        >
+                          <option value="term">Term Life (Expires)</option>
+                          <option value="whole_life">Whole Life</option>
+                          <option value="group_work">Work / Group Life</option>
+                          <option value="other">Other Policy</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                          Current Monthly ($/mo)
+                        </label>
+                        <input
+                          type="number"
+                          min={10}
+                          className="glass-input !py-2 !text-[12.5px]"
+                          value={existing.monthlyPremium}
+                          onChange={(e) =>
+                            updateExisting({ monthlyPremium: Number(e.target.value) || 0 })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                          {existing.type === 'term' ? 'Years Left' : 'Current Coverage ($)'}
+                        </label>
+                        {existing.type === 'term' ? (
+                          <input
+                            type="number"
+                            min={1}
+                            max={40}
+                            className="glass-input !py-2 !text-[12.5px]"
+                            value={existing.yearsRemaining || 12}
+                            onChange={(e) =>
+                              updateExisting({ yearsRemaining: Number(e.target.value) || 10 })
+                            }
+                          />
+                        ) : (
+                          <input
+                            type="number"
+                            min={5000}
+                            step={5000}
+                            className="glass-input !py-2 !text-[12.5px]"
+                            value={existing.coverageAmount}
+                            onChange={(e) =>
+                              updateExisting({ coverageAmount: Number(e.target.value) || 25000 })
+                            }
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11.5px] text-[var(--text-secondary)]">
+                        Compare side-by-side cash value, 0% market floor &amp; lifetime benefits.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowComparisonModal(true)}
+                        className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <TrendingUp className="w-3.5 h-3.5" />
+                        Open Comparison Chart
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </GlassCard>
           ) : null}
@@ -900,13 +1032,22 @@ export function WalkthroughView({
                     · <span className="tabular-nums">{formatCurrency(state.coverageAmount)}</span> face
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowBestFitModal(true)}
-                  className="primary-glass-btn rounded-full px-4 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> Adjust Quote Window
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowComparisonModal(true)}
+                    className="glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> Compare Policy Chart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBestFitModal(true)}
+                    className="primary-glass-btn rounded-full px-4 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Adjust Quote Window
+                  </button>
+                </div>
               </div>
 
               {/* GI or Term Pivot Alert Banner */}
@@ -1230,8 +1371,24 @@ export function WalkthroughView({
           onAdjustBudget={(monthlyBudget, coverageAmount) =>
             onChange({ ...state, monthlyBudget, coverageAmount })
           }
+          onOpenComparison={() => {
+            setShowBestFitModal(false);
+            setShowComparisonModal(true);
+          }}
           onSaveToCrm={onSaveToCrm}
           onClose={() => setShowBestFitModal(false)}
+        />
+      ) : null}
+
+      {/* Interactive Term vs Whole Life vs IUL (S&P 500®) Comparison Chart Modal */}
+      {showComparisonModal ? (
+        <PolicyComparisonModal
+          startAge={state.age}
+          initialMonthly={existing.hasPolicy ? Math.max(state.monthlyBudget, existing.monthlyPremium) : state.monthlyBudget}
+          initialCoverage={existing.hasPolicy ? existing.coverageAmount : state.coverageAmount}
+          existingType={existing.hasPolicy ? existing.type : 'term'}
+          existingYearsLeft={existing.yearsRemaining}
+          onClose={() => setShowComparisonModal(false)}
         />
       ) : null}
     </div>
