@@ -21,6 +21,7 @@ export type AppTab =
   | 'walkthrough'
   | 'crm'
   | 'business'
+  | 'demographics'
   | 'onboarding'
   | 'education'
   | 'lookup'

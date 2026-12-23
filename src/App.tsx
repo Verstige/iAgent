@@ -9,6 +9,7 @@ import {
   Home,
   LogOut,
   Moon,
+  PieChart,
   Settings,
   Shield,
   ShieldCheck,
@@ -19,6 +20,7 @@ import { AdminView } from './components/AdminView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
 import { CrmView } from './components/CrmView';
+import { DemographicsView } from './components/DemographicsView';
 import { EducationView } from './components/EducationView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
@@ -65,6 +67,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'walkthrough', label: 'Walkthrough', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
+  { id: 'demographics', label: 'Demographics', Icon: PieChart },
   { id: 'business', label: 'Business', Icon: BarChart3 },
   { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
   { id: 'education', label: 'Education', Icon: GraduationCap },
@@ -993,6 +996,13 @@ export default function App() {
               onAddTask={upsertTask}
               onToggleTask={handleToggleTask}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'demographics' ? (
+            <DemographicsView
+              onLaunchProfile={handleLaunchProfile}
               onToast={pushToast}
             />
           ) : null}

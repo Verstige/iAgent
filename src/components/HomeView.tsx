@@ -316,6 +316,7 @@ export function HomeView({
       {/* Upgraded Demographic Client Profiles & Playbook (replaces static Quick Rules Cheat Sheet) */}
       <ClientProfilesSection
         onLaunchProfile={onLaunchProfile}
+        onOpenDemographics={() => onNavigate('demographics')}
         onToast={onToast}
       />
     </div>

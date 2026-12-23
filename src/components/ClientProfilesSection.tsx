@@ -22,9 +22,11 @@ import { CarrierDot, GlassCard } from './GlassUI';
 
 export function ClientProfilesSection({
   onLaunchProfile,
+  onOpenDemographics,
   onToast,
 }: {
   onLaunchProfile: (preset: ClientProfilePreset) => void;
+  onOpenDemographics?: () => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [segment, setSegment] = useState<'all' | ProfileSegment>('all');
@@ -141,13 +143,25 @@ export function ClientProfilesSection({
               Preloaded 50s+ averages and custom presets — click any card to launch the walkthrough pre-filled.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCreator(true)}
-            className="primary-glass-btn rounded-full px-4 py-2 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" /> New Custom Profile
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            {onOpenDemographics ? (
+              <button
+                type="button"
+                onClick={onOpenDemographics}
+                className="glass-btn rounded-full px-4 py-2 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-[var(--accent)]" /> Open Demographics
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setShowCreator(true)}
+              className="primary-glass-btn rounded-full px-4 py-2 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> New Custom Profile
+            </button>
+          </div>
         </div>
 
         {/* Analytical Snapshot Bar (transparent, hairline-divided) */}
