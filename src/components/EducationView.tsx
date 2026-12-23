@@ -172,7 +172,7 @@ export function EducationView({
       answers: {},
       flagged: [],
       startedAt: Date.now(),
-      timeLimitSec: chosen.length * 60, // 1 min per question on timed exams
+      timeLimitSec: chosen.length === 90 ? 105 * 60 : chosen.length * 60, // Official 105 min for full 90-Q exam
     });
     setSubTab('quiz');
   };
@@ -283,8 +283,8 @@ export function EducationView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="pill-depends text-[11px] font-bold px-3 py-1.5 rounded-full">
-            Starter Bank ({EXAM_QUESTIONS.length} Qs) · Ready for your real state exam list
+          <span className="pill-ok text-[11px] font-bold px-3 py-1.5 rounded-full">
+            Full {EXAM_QUESTIONS.length}-Q Maryland Life Exam Bank · 70% Pass Target
           </span>
           <button
             type="button"
@@ -489,8 +489,8 @@ export function EducationView({
                 <label className="block text-[11.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Question Count
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[5, 10, EXAM_QUESTIONS.length].map((n) => (
+                <div className="grid grid-cols-4 gap-2">
+                  {[10, 20, 45, EXAM_QUESTIONS.length].map((n) => (
                     <button
                       key={n}
                       type="button"
@@ -968,8 +968,9 @@ export function EducationView({
             <GlassCard variant="subtle" className="p-4 text-[12px] text-[var(--text-secondary)] flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <span>
-                Ready for your real state exam question list! Once you share them, they’ll plug right
-                into this same quiz engine, flashcard deck, and analytics tracker.
+                Covers all 6 Maryland Prometric Life Producer exam domains ({EXAM_QUESTIONS.length} practice
+                questions matching the 80 scored + 10 pretest format, 70% pass target, 105 min timed).
+                Always confirm current statutory figures against official MIA materials before exam day.
               </span>
             </GlassCard>
             <div className="flex justify-end">
