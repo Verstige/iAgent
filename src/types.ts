@@ -1,0 +1,294 @@
+export type CarrierId =
+  | 'mutual_of_omaha'
+  | 'americo'
+  | 'transamerica'
+  | 'corebridge'
+  | 'instabrain';
+
+export type DecisionStatus = 'ok' | 'depends' | 'decline';
+
+export type CoverageGoal =
+  | 'final_expense'
+  | 'mortgage_protection'
+  | 'level_term'
+  | 'rop_term_iul'
+  | 'living_benefits'
+  | 'fast_no_exam'
+  | 'iul_cash_value';
+
+export type AppTab = 'home' | 'walkthrough' | 'crm' | 'lookup' | 'tasks';
+
+export type AppearanceMode = 'light' | 'dark';
+
+export type WalkthroughMode = 'agent' | 'diy';
+
+export type PipelineStage =
+  | 'new_lead'
+  | 'quoted'
+  | 'app_submitted'
+  | 'pending_uw'
+  | 'issued'
+  | 'follow_up';
+
+export interface CarrierProfile {
+  id: CarrierId;
+  name: string;
+  shortName: string;
+  feProduct: string;
+  giProduct?: string;
+  termProduct?: string;
+  founded: string;
+  amBest: string;
+  amBestNote?: string;
+  accent: string;
+  accentSoft: string;
+  bestFor: string;
+  why: string;
+  pitch: string;
+  naicNote?: string;
+  drugListNote: string;
+  fitScores: {
+    finalExpense: number;
+    mortgageProtection: number;
+    term: number;
+    iulCashValue: number;
+    noExamSpeed: number;
+    livingBenefits: number;
+  };
+  termLoaded: boolean;
+}
+
+export interface ConditionFollowUpOption {
+  value: string;
+  label: string;
+  hint?: string;
+}
+
+export interface ConditionFollowUp {
+  id: string;
+  prompt: string;
+  options: ConditionFollowUpOption[];
+}
+
+export interface CarrierRule {
+  status: DecisionStatus;
+  detail: string;
+}
+
+export interface HealthCondition {
+  id: string;
+  name: string;
+  category:
+    | 'Heart & Circulation'
+    | 'Cancer & Blood'
+    | 'Lungs & Respiratory'
+    | 'Diabetes & Metabolic'
+    | 'Kidney & Liver'
+    | 'Neurological & Mental Health'
+    | 'Immune & Autoimmune'
+    | 'Lifestyle & Mobility'
+    | 'GI & Other';
+  alwaysGI?: boolean;
+  rules: Record<'americo' | 'mutual_of_omaha' | 'corebridge' | 'transamerica', CarrierRule>;
+  pivotTo: string;
+  keywords?: string[];
+  followUp?: ConditionFollowUp;
+}
+
+export interface MedicationEntry {
+  name: string;
+  category: string;
+  conditionId?: string;
+  moo: DecisionStatus;
+  americo: DecisionStatus | 'unlisted';
+  corebridge: DecisionStatus | 'unlisted';
+  transamerica: DecisionStatus | 'unlisted';
+  termFlag?: string;
+  note?: string;
+}
+
+export interface TermKnockoutFlags {
+  americoAnyYes: boolean;
+  duiReckless5Yr: boolean;
+  alcoholDrug10Yr: boolean;
+  felony10Yr: boolean;
+  highBpHospital5Yr: boolean;
+  tableRatingAbove4: boolean;
+  overBuildChart: boolean;
+}
+
+export interface WalkthroughState {
+  linkedClientId?: string;
+  clientName: string;
+  clientPhone: string;
+  clientEmail: string;
+  age: number;
+  gender: 'female' | 'male' | 'other';
+  state: string;
+  tobacco: 'non_smoker' | 'smoker' | 'recent_quit';
+  goal: CoverageGoal;
+  coverageAmount: number;
+  monthlyBudget: number;
+  selectedConditions: string[];
+  followUpAnswers: Record<string, string>;
+  extraGIEverywhere: {
+    pulmonaryFibrosis: boolean;
+    mentalIncapacity: boolean;
+    boneMarrowTransplant: boolean;
+  };
+  selectedMedications: string[];
+  termFlags: TermKnockoutFlags;
+  notes: string;
+  mode: WalkthroughMode;
+  step: number;
+}
+
+export interface CarrierEvaluation {
+  carrierId: CarrierId;
+  carrier: CarrierProfile;
+  status: DecisionStatus;
+  productTier: string;
+  score: number;
+  rank: number;
+  headline: string;
+  reasons: string[];
+  warnings: string[];
+  conditionHits: Array<{
+    conditionName: string;
+    status: DecisionStatus;
+    detail: string;
+  }>;
+  medicationHits: Array<{
+    medicationName: string;
+    status: DecisionStatus;
+    note: string;
+  }>;
+  termWarnings: string[];
+  isGI: boolean;
+}
+
+export interface UnderwritingResult {
+  pivotStep: 1 | 2 | 3 | 4 | 5;
+  pivotLabel: string;
+  pivotSummary: string;
+  giTriggered: boolean;
+  giTriggers: string[];
+  primaryPick: CarrierEvaluation;
+  backupPick?: CarrierEvaluation;
+  fallbackPick?: CarrierEvaluation;
+  evaluations: CarrierEvaluation[];
+  termPivotSuggested: boolean;
+  termPivotAdvice?: string;
+  actionChecklist: string[];
+}
+
+export interface ActivityItem {
+  id: string;
+  type: 'note' | 'call' | 'sms' | 'email' | 'walkthrough' | 'stage' | 'policy' | 'task';
+  text: string;
+  timestamp: string;
+}
+
+export interface PolicyRecord {
+  carrierId: CarrierId;
+  productName: string;
+  policyNumber: string;
+  coverageAmount: number;
+  monthlyPremium: number;
+  draftDay: string;
+  effectiveDate: string;
+  submittedDate: string;
+  status: 'quoting' | 'submitted' | 'pending_uw' | 'approved' | 'issued' | 'declined' | 'lapsed';
+}
+
+export interface ContractPacket {
+  fullName: string;
+  dob: string;
+  age: string;
+  gender: string;
+  ssnLast4: string;
+  phone: string;
+  email: string;
+  address: string;
+  cityStateZip: string;
+  heightWeight: string;
+  tobaccoStatus: string;
+  primaryBeneficiary: string;
+  beneficiaryRelation: string;
+  contingentBeneficiary: string;
+  bankName: string;
+  accountType: 'Checking' | 'Savings' | '';
+  routingHint: string;
+  draftDate: string;
+  healthSummary: string;
+  medicationsList: string;
+  recommendedCarrier: string;
+  recommendedProduct: string;
+  coverageAmount: string;
+  notes: string;
+}
+
+export interface CrmClient {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  state: string;
+  city: string;
+  address: string;
+  dob: string;
+  age: number;
+  gender: 'female' | 'male' | 'other';
+  tobacco: 'non_smoker' | 'smoker' | 'recent_quit';
+  goal: CoverageGoal;
+  stage: PipelineStage;
+  source: string;
+  tags: string[];
+  coverageAmount: number;
+  monthlyBudget: number;
+  conditions: string[];
+  followUpAnswers: Record<string, string>;
+  medications: string[];
+  recommendedCarrierId?: CarrierId;
+  recommendedProduct?: string;
+  backupCarrierId?: CarrierId;
+  pivotStep?: 1 | 2 | 3 | 4 | 5;
+  policy?: PolicyRecord;
+  contract: Partial<ContractPacket>;
+  notes: string;
+  activity: ActivityItem[];
+  createdAt: string;
+  updatedAt: string;
+  isDemo?: boolean;
+}
+
+export interface CrmTask {
+  id: string;
+  title: string;
+  clientId?: string;
+  dueDate: string; // ISO YYYY-MM-DD
+  dueTime?: string; // HH:mm
+  priority: 'high' | 'medium' | 'low';
+  category: 'call' | 'follow_up' | 'application' | 'uw_check' | 'draft_verify' | 'general';
+  completed: boolean;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface AgentSettings {
+  agentName: string;
+  agencyName: string;
+  npn: string;
+  phone: string;
+  email: string;
+  appearance: AppearanceMode;
+  defaultMode: WalkthroughMode;
+  browserAlertsEnabled: boolean;
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  subtitle?: string;
+  tone?: 'info' | 'success' | 'warning' | 'danger';
+}
