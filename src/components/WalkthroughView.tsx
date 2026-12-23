@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ClipboardCopy,
+  ExternalLink,
   HeartPulse,
   Home,
   Landmark,
@@ -24,6 +26,7 @@ import {
 import { GOAL_OPTIONS, PIVOT_LADDER, US_STATES } from '../data/carriers';
 import { CONDITION_CATEGORIES, CONDITION_MAP, HEALTH_CONDITIONS } from '../data/conditions';
 import { MEDICATIONS, MEDICATION_MAP } from '../data/medications';
+import { CARRIER_EAPP_PORTALS } from '../data/portals';
 import type {
   CoverageGoal,
   ExistingPolicyType,
@@ -1184,14 +1187,53 @@ export function WalkthroughView({
                       Auto-create follow-up reminder task for today
                     </label>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onSaveToCrm(createFollowUpTask)}
-                    className="primary-glass-btn rounded-2xl py-3 px-4 text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Save className="w-4 h-4" />
-                    {state.linkedClientId ? 'Update Linked CRM Client' : 'Save Client to CRM'}
-                  </button>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSaveToCrm(createFollowUpTask)}
+                      className="primary-glass-btn rounded-2xl py-3 px-4 text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Save className="w-4 h-4" />
+                      {state.linkedClientId ? 'Update Linked CRM Client' : 'Save Client to CRM'}
+                    </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <a
+                        href={CARRIER_EAPP_PORTALS[result.primaryPick.carrierId].url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="glass-btn rounded-xl py-2.5 px-3 text-[12px] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        Open {result.primaryPick.carrier.shortName} E-App
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const condList =
+                            state.selectedConditions
+                              .map((id) => CONDITION_MAP.get(id)?.name || id)
+                              .join(', ') || 'None';
+                          const packet = [
+                            `=== CONTRACT E-APP SUMMARY ===`,
+                            `Client: ${state.clientName || 'Client'}`,
+                            `Age / Gender / State: ${state.age} / ${state.gender} / ${state.state}`,
+                            `Phone: ${state.clientPhone || '—'} · Email: ${state.clientEmail || '—'}`,
+                            `Tobacco: ${state.tobacco}`,
+                            `Target Carrier: ${result.primaryPick.carrier.name} (${result.primaryPick.productTier})`,
+                            `Coverage: ${formatCurrency(state.coverageAmount)} · Budget: $${state.monthlyBudget}/mo`,
+                            `Conditions: ${condList}`,
+                            `Medications: ${state.selectedMedications.join(', ') || 'None'}`,
+                            `Notes: ${state.notes || '—'}`,
+                          ].join('\n');
+                          navigator.clipboard?.writeText(packet).catch(() => {});
+                        }}
+                        className="glass-btn rounded-xl py-2.5 px-3 text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <ClipboardCopy className="w-3.5 h-3.5 text-emerald-500" />
+                        Copy E-App Summary
+                      </button>
+                    </div>
+                  </div>
                 </GlassCard>
               </div>
 

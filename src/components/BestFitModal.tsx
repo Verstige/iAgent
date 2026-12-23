@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ExternalLink,
   Minus,
   Plus,
   Save,
@@ -10,6 +11,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { CARRIER_EAPP_PORTALS } from '../data/portals';
 import type { CarrierEvaluation, UnderwritingResult, WalkthroughState } from '../types';
 import { computeLiveQuote, suggestMonthlyForCoverage } from '../utils/quoteEstimator';
 import { formatCurrency } from '../utils/storage';
@@ -351,6 +353,14 @@ export function BestFitModal({
             Create follow-up task for today
           </label>
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={CARRIER_EAPP_PORTALS[activeEv.carrierId].url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn rounded-full px-3.5 py-2.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)]" /> {activeEv.carrier.shortName} E-App
+            </a>
             {onOpenComparison ? (
               <button
                 type="button"

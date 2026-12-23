@@ -4,7 +4,6 @@ import {
   BookmarkPlus,
   CalendarClock,
   ShieldCheck,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { GOAL_OPTIONS, US_STATES } from '../data/carriers';
@@ -271,38 +270,34 @@ export function DemographicsHeroBuilder({
         aria-hidden="true"
       />
 
-      {/* Hero Header */}
-      <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="space-y-1 max-w-2xl">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-[var(--accent)] flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            Live Demographic Preset Builder &amp; Lifetime Projection
-          </p>
+      {/* Clean Minimalist Full-Width Hero Header */}
+      <div className="relative flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-            Interactive Payment, Cash Value &amp; Coverage Studio
+            Demographic Projection Studio
           </h1>
-          <p className="text-[13px] sm:text-[14px] text-[var(--text-secondary)]">
-            Dial in any age demographic from <strong>18 to 85</strong> and watch monthly payments,
-            cash value, and active death benefit animate in real time from Day 1 through Year {horizon}.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleSavePreset}
-            className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent)]" /> Save Preset
-          </button>
-          <button
-            type="button"
-            onClick={() => onLaunchProfile(buildPresetObject())}
-            className="primary-glass-btn rounded-full px-5 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            Open in Walkthrough <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSavePreset}
+              className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent)]" /> Save Preset
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchProfile(buildPresetObject())}
+              className="primary-glass-btn rounded-full px-5 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              Open in Walkthrough <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
+        <p className="text-[13.5px] text-[var(--text-secondary)]">
+          Dial in any age demographic from <strong>18 to 85</strong> and watch monthly payments,
+          cash value, and active death benefit animate in real time from Day 1 through Year {horizon}.
+        </p>
       </div>
 
       {/* Quick Age-Cohort Switcher Chips (18–29 through 75+) */}

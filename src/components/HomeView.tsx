@@ -19,6 +19,7 @@ import { AgentPassportCard } from './AgentPassportCard';
 import { CarrierContactsWidget } from './CarrierContactsWidget';
 import { ClientProfilesSection } from './ClientProfilesSection';
 import { CarrierChip, GlassCard } from './GlassUI';
+import { QuickPortalsStrip } from './QuickPortalsStrip';
 
 export function HomeView({
   activeUser,
@@ -123,6 +124,9 @@ export function HomeView({
           <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5 truncate">{formatCurrency(totalAP)}</p>
         </GlassCard>
       </div>
+
+      {/* Quick Portals & Contract Links (Gateway/HCMS, SureLC, Integrity, Diligence + 11 Carrier E-Apps) */}
+      <QuickPortalsStrip />
 
       {/* Action Launcher Bar + Carrier Customer Service Widget */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">

@@ -994,6 +994,7 @@ export default function App() {
             <CrmView
               clients={clients}
               tasks={tasks}
+              agentName={activeUser.name}
               selectedClientId={selectedClientId}
               onSelectClient={setSelectedClientId}
               onAddClient={(c) => upsertClient({ ...c, ownerId: c.ownerId || activeUser.id })}

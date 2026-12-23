@@ -29,9 +29,10 @@ import type {
   PolicyRecord,
 } from '../types';
 import { exportClientsCsv, formatCurrency, todayISO, uid } from '../utils/storage';
+import { ClientMessagesPanel } from './ClientMessagesPanel';
 import { CarrierChip, GlassCard, SegmentedControl } from './GlassUI';
 
-type DrawerTab = 'overview' | 'contract' | 'policy' | 'timeline';
+type DrawerTab = 'overview' | 'contract' | 'policy' | 'messages' | 'timeline';
 
 function stageMeta(stage: PipelineStage) {
   return PIPELINE_STAGES.find((s) => s.id === stage) || PIPELINE_STAGES[0];
@@ -40,6 +41,7 @@ function stageMeta(stage: PipelineStage) {
 export function CrmView({
   clients,
   tasks,
+  agentName,
   selectedClientId,
   onSelectClient,
   onAddClient,
@@ -52,6 +54,7 @@ export function CrmView({
 }: {
   clients: CrmClient[];
   tasks: CrmTask[];
+  agentName?: string;
   selectedClientId: string | null;
   onSelectClient: (id: string | null) => void;
   onAddClient: (client: CrmClient) => void;
@@ -326,6 +329,7 @@ export function CrmView({
         <ClientDetailDrawer
           client={selectedClient}
           tasks={tasks.filter((t) => t.clientId === selectedClient.id)}
+          agentName={agentName || 'Your Agent'}
           onClose={() => onSelectClient(null)}
           onUpdate={onUpdateClient}
           onDelete={() => {
@@ -358,6 +362,7 @@ export function CrmView({
 function ClientDetailDrawer({
   client,
   tasks,
+  agentName,
   onClose,
   onUpdate,
   onDelete,
@@ -368,6 +373,7 @@ function ClientDetailDrawer({
 }: {
   client: CrmClient;
   tasks: CrmTask[];
+  agentName: string;
   onClose: () => void;
   onUpdate: (c: CrmClient) => void;
   onDelete: () => void;
@@ -620,9 +626,10 @@ function ClientDetailDrawer({
             onChange={setTab}
             options={[
               { value: 'overview', label: 'Overview' },
-              { value: 'contract', label: 'Contract Sheet' },
+              { value: 'contract', label: 'Contract' },
               { value: 'policy', label: 'Policy & AP' },
-              { value: 'timeline', label: 'Notes & Tasks', badge: tasks.filter((t) => !t.completed).length },
+              { value: 'messages', label: 'SMS / Email' },
+              { value: 'timeline', label: 'Tasks', badge: tasks.filter((t) => !t.completed).length },
             ]}
           />
         </div>
@@ -967,6 +974,15 @@ function ClientDetailDrawer({
                 </span>
               </GlassCard>
             </div>
+          ) : null}
+
+          {tab === 'messages' ? (
+            <ClientMessagesPanel
+              client={client}
+              policy={policy}
+              agentName={agentName}
+              onToast={onToast}
+            />
           ) : null}
 
           {tab === 'timeline' ? (
