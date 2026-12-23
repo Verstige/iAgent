@@ -44,6 +44,39 @@ export async function initSchema(pool) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    -- Safe additive migrations for onboarding, lifecycle, writing numbers & admin
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_progress JSONB NOT NULL DEFAULT '{"checkedIds":[]}'::jsonb;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS license_state TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS licensed_status TEXT NOT NULL DEFAULT 'unlicensed';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS lifecycle_stage TEXT NOT NULL DEFAULT 'onboarding';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS writing_numbers JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+    CREATE TABLE IF NOT EXISTS applications (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      state TEXT NOT NULL,
+      licensed_status TEXT NOT NULL DEFAULT 'unlicensed',
+      npn TEXT NOT NULL DEFAULT '',
+      availability TEXT NOT NULL DEFAULT 'full_time',
+      experience TEXT NOT NULL DEFAULT '',
+      referred_by TEXT NOT NULL DEFAULT '',
+      monthly_income_goal TEXT NOT NULL DEFAULT '',
+      why_insurance TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      admin_notes TEXT NOT NULL DEFAULT '',
+      linked_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
+    CREATE INDEX IF NOT EXISTS idx_applications_email ON applications(LOWER(email));
+
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -72,6 +105,23 @@ export async function initSchema(pool) {
 
     CREATE INDEX IF NOT EXISTS idx_tasks_owner_id ON tasks(owner_id);
   `);
+
+  // Promote configured ADMIN_EMAIL or earliest owner account if no admin exists yet
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (adminEmail) {
+    await pool.query(
+      `UPDATE users SET is_admin = TRUE, onboarding_completed = TRUE, lifecycle_stage = 'active' WHERE LOWER(email) = $1`,
+      [adminEmail]
+    );
+  }
+  const hasAdmin = await pool.query(`SELECT COUNT(*)::int AS cnt FROM users WHERE is_admin = TRUE`);
+  if (hasAdmin.rows[0].cnt === 0) {
+    await pool.query(`
+      UPDATE users
+      SET is_admin = TRUE, onboarding_completed = TRUE, lifecycle_stage = 'active'
+      WHERE id = (SELECT id FROM users WHERE role = 'owner' ORDER BY created_at ASC LIMIT 1)
+    `);
+  }
 }
 
 export function rowToUser(row) {
@@ -90,7 +140,40 @@ export function rowToUser(row) {
     active: row.active,
     appearance: row.appearance || 'dark',
     defaultMode: row.default_mode || 'agent',
+    isAdmin: Boolean(row.is_admin),
+    onboardingCompleted: Boolean(row.onboarding_completed),
+    onboardingCompletedAt: row.onboarding_completed_at
+      ? new Date(row.onboarding_completed_at).toISOString()
+      : undefined,
+    onboardingProgress: row.onboarding_progress || { checkedIds: [] },
+    licenseState: row.license_state || '',
+    licensedStatus: row.licensed_status || 'unlicensed',
+    lifecycleStage: row.lifecycle_stage || (row.onboarding_completed ? 'active' : 'onboarding'),
+    writingNumbers: row.writing_numbers || {},
     joinedAt: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
+  };
+}
+
+export function rowToApplication(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone,
+    state: row.state,
+    licensedStatus: row.licensed_status,
+    npn: row.npn || '',
+    availability: row.availability,
+    experience: row.experience || '',
+    referredBy: row.referred_by || '',
+    monthlyIncomeGoal: row.monthly_income_goal || '',
+    whyInsurance: row.why_insurance || '',
+    status: row.status,
+    adminNotes: row.admin_notes || '',
+    linkedUserId: row.linked_user_id || undefined,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : '',
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : '',
   };
 }
 

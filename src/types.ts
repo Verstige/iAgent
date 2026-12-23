@@ -16,7 +16,15 @@ export type CoverageGoal =
   | 'fast_no_exam'
   | 'iul_cash_value';
 
-export type AppTab = 'home' | 'walkthrough' | 'crm' | 'business' | 'lookup' | 'tasks';
+export type AppTab =
+  | 'home'
+  | 'walkthrough'
+  | 'crm'
+  | 'business'
+  | 'onboarding'
+  | 'lookup'
+  | 'tasks'
+  | 'admin';
 
 export type AppearanceMode = 'light' | 'dark';
 
@@ -230,6 +238,51 @@ export interface ContractPacket {
 
 export type TeamRole = 'owner' | 'leader' | 'agent';
 
+export type LifecycleStage =
+  | 'applied'
+  | 'approved'
+  | 'onboarding'
+  | 'contracting'
+  | 'active'
+  | 'paused';
+
+export type LicensedStatus = 'licensed' | 'studying' | 'unlicensed';
+
+export type ApplicationStatus =
+  | 'new'
+  | 'reviewing'
+  | 'interview'
+  | 'approved'
+  | 'rejected'
+  | 'converted';
+
+export interface OnboardingProgress {
+  checkedIds: string[];
+  alreadyLicensed?: boolean;
+  notes?: Record<string, string>;
+  updatedAt?: string;
+}
+
+export interface AgentApplication {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  state: string;
+  licensedStatus: LicensedStatus;
+  npn: string;
+  availability: 'full_time' | 'part_time';
+  experience: string;
+  referredBy: string;
+  monthlyIncomeGoal: string;
+  whyInsurance: string;
+  status: ApplicationStatus;
+  adminNotes: string;
+  linkedUserId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TeamMember {
   id: string;
   name: string;
@@ -242,6 +295,14 @@ export interface TeamMember {
   inviteCode: string;
   active: boolean;
   joinedAt: string;
+  isAdmin?: boolean;
+  onboardingCompleted?: boolean;
+  onboardingCompletedAt?: string;
+  onboardingProgress?: OnboardingProgress;
+  licenseState?: string;
+  licensedStatus?: LicensedStatus;
+  lifecycleStage?: LifecycleStage;
+  writingNumbers?: Record<string, string>;
   isDemo?: boolean;
 }
 

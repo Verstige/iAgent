@@ -13,7 +13,7 @@ import {
   setSessionCookie,
   verifyPassword,
 } from './auth.mjs';
-import { createPool, getDownlineIds, initSchema, rowToUser } from './db.mjs';
+import { createPool, getDownlineIds, initSchema, rowToApplication, rowToUser } from './db.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,6 +72,13 @@ async function requireAuth(req, res, next) {
     console.error('[auth]', err);
     return res.status(500).json({ error: 'Authentication check failed' });
   }
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.user?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  next();
 }
 
 // Health check
@@ -137,6 +144,24 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
     let role = 'owner';
     let compLevel = 100;
     let finalAgency = agencyName;
+    let isAdmin = false;
+    let onboardingCompleted = false;
+    let lifecycleStage = 'onboarding';
+
+    // First user in the entire system becomes the Agency Admin (already onboarded)
+    const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM users');
+    if (countRes.rows[0].cnt === 0) {
+      isAdmin = true;
+      onboardingCompleted = true;
+      lifecycleStage = 'active';
+    } else if (
+      process.env.ADMIN_EMAIL &&
+      email === process.env.ADMIN_EMAIL.trim().toLowerCase()
+    ) {
+      isAdmin = true;
+      onboardingCompleted = true;
+      lifecycleStage = 'active';
+    }
 
     if (inviteCodeInput) {
       const inv = await pool.query(
@@ -158,11 +183,26 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
 
     const created = await pool.query(
       `
-      INSERT INTO users (id, email, password_hash, name, agency_name, phone, npn, role, comp_level, upline_id, invite_code, appearance)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'dark')
+      INSERT INTO users (
+        id, email, password_hash, name, agency_name, phone, npn,
+        role, comp_level, upline_id, invite_code, appearance,
+        is_admin, onboarding_completed, lifecycle_stage,
+        onboarding_progress
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'dark', $12, $13, $14, '{"checkedIds":[]}'::jsonb)
       RETURNING *
       `,
-      [userId, email, passwordHash, name, finalAgency, phone, npn, role, compLevel, uplineId, inviteCode]
+      [
+        userId, email, passwordHash, name, finalAgency, phone, npn,
+        role, compLevel, uplineId, inviteCode,
+        isAdmin, onboardingCompleted, lifecycleStage,
+      ]
+    );
+
+    // Automatically link any prior application matching this email
+    await pool.query(
+      `UPDATE applications SET linked_user_id = $1, status = 'converted', updated_at = NOW() WHERE LOWER(email) = $2 AND linked_user_id IS NULL`,
+      [userId, email]
     );
 
     const token = await createSession(pool, userId);
@@ -408,6 +448,249 @@ app.patch('/api/team/:id', requireDb, requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[patch team]', err);
     return res.status(500).json({ error: 'Could not update team member.' });
+  }
+});
+
+// Public New Agent Application Submission
+app.post('/api/applications', authRateLimit, requireDb, async (req, res) => {
+  const fullName = String(req.body?.fullName || '').trim();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const phone = String(req.body?.phone || '').trim();
+  const state = String(req.body?.state || '').trim().toUpperCase().slice(0, 2);
+  const licensedStatus = ['licensed', 'studying', 'unlicensed'].includes(req.body?.licensedStatus)
+    ? req.body.licensedStatus
+    : 'unlicensed';
+  const npn = String(req.body?.npn || '').trim();
+  const availability = req.body?.availability === 'part_time' ? 'part_time' : 'full_time';
+  const experience = String(req.body?.experience || '').trim();
+  const referredBy = String(req.body?.referredBy || '').trim();
+  const monthlyIncomeGoal = String(req.body?.monthlyIncomeGoal || '').trim();
+  const whyInsurance = String(req.body?.whyInsurance || '').trim();
+
+  if (!fullName || !email.includes('@') || !phone || !state) {
+    return res.status(400).json({ error: 'Name, valid email, phone, and state are required.' });
+  }
+
+  try {
+    const id = makeId('app');
+    const created = await pool.query(
+      `
+      INSERT INTO applications (
+        id, full_name, email, phone, state, licensed_status, npn,
+        availability, experience, referred_by, monthly_income_goal, why_insurance, status
+      )
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'new')
+      RETURNING *
+      `,
+      [
+        id, fullName, email, phone, state, licensedStatus, npn,
+        availability, experience, referredBy, monthlyIncomeGoal, whyInsurance,
+      ]
+    );
+    return res.status(201).json({ application: rowToApplication(created.rows[0]) });
+  } catch (err) {
+    console.error('[create application]', err);
+    return res.status(500).json({ error: 'Could not submit application.' });
+  }
+});
+
+// Save agent onboarding progress & completion gate
+app.put('/api/onboarding', requireDb, requireAuth, async (req, res) => {
+  const checkedIds = Array.isArray(req.body?.checkedIds)
+    ? Array.from(new Set(req.body.checkedIds.map((x) => String(x))))
+    : req.user.onboardingProgress?.checkedIds || [];
+  const alreadyLicensed = Boolean(req.body?.alreadyLicensed);
+  const notes =
+    req.body?.notes && typeof req.body.notes === 'object' ? req.body.notes : req.user.onboardingProgress?.notes || {};
+  const npn = req.body?.npn !== undefined ? String(req.body.npn).trim() : req.user.npn;
+  const licenseState =
+    req.body?.licenseState !== undefined ? String(req.body.licenseState).trim().toUpperCase().slice(0, 2) : req.user.licenseState;
+  const licensedStatus = ['licensed', 'studying', 'unlicensed'].includes(req.body?.licensedStatus)
+    ? req.body.licensedStatus
+    : alreadyLicensed
+    ? 'licensed'
+    : req.user.licensedStatus;
+  const writingNumbers =
+    req.body?.writingNumbers && typeof req.body.writingNumbers === 'object'
+      ? req.body.writingNumbers
+      : req.user.writingNumbers || {};
+  const markComplete = Boolean(req.body?.complete);
+
+  const progress = {
+    checkedIds,
+    alreadyLicensed,
+    notes,
+    updatedAt: new Date().toISOString(),
+  };
+
+  // Derive lifecycle stage cleanly unless admin paused or user already active
+  let lifecycleStage = req.user.lifecycleStage || 'onboarding';
+  if (markComplete || req.user.onboardingCompleted) {
+    lifecycleStage = lifecycleStage === 'paused' ? 'paused' : 'active';
+  } else if (checkedIds.some((id) => id.startsWith('nlc_') || id.startsWith('car_'))) {
+    lifecycleStage = 'contracting';
+  } else {
+    lifecycleStage = 'onboarding';
+  }
+
+  try {
+    const updated = await pool.query(
+      `
+      UPDATE users
+      SET onboarding_progress = $1::jsonb,
+          onboarding_completed = CASE WHEN $2 THEN TRUE ELSE onboarding_completed END,
+          onboarding_completed_at = CASE WHEN $2 AND onboarding_completed_at IS NULL THEN NOW() ELSE onboarding_completed_at END,
+          npn = $3,
+          license_state = $4,
+          licensed_status = $5,
+          writing_numbers = $6::jsonb,
+          lifecycle_stage = $7
+      WHERE id = $8
+      RETURNING *
+      `,
+      [
+        JSON.stringify(progress),
+        markComplete,
+        npn,
+        licenseState,
+        licensedStatus,
+        JSON.stringify(writingNumbers),
+        lifecycleStage,
+        req.user.id,
+      ]
+    );
+    return res.json({ user: rowToUser(updated.rows[0]) });
+  } catch (err) {
+    console.error('[put onboarding]', err);
+    return res.status(500).json({ error: 'Could not save onboarding progress.' });
+  }
+});
+
+// === ADMIN CONSOLE API ===
+app.get('/api/admin/overview', requireDb, requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const [appsRes, usersRes, clientsRes] = await Promise.all([
+      pool.query('SELECT * FROM applications ORDER BY created_at DESC'),
+      pool.query('SELECT * FROM users ORDER BY created_at DESC'),
+      pool.query('SELECT owner_id, data FROM clients'),
+    ]);
+
+    const statsByOwner = new Map();
+    for (const row of clientsRes.rows) {
+      const oid = row.owner_id;
+      const cur = statsByOwner.get(oid) || { clientCount: 0, issuedCount: 0, totalAP: 0 };
+      cur.clientCount += 1;
+      const mo = Number(row.data?.policy?.monthlyPremium || 0);
+      cur.totalAP += mo * 12;
+      if (row.data?.stage === 'issued' || row.data?.policy?.status === 'issued') cur.issuedCount += 1;
+      statsByOwner.set(oid, cur);
+    }
+
+    const users = usersRes.rows.map((r) => {
+      const u = rowToUser(r);
+      const st = statsByOwner.get(u.id) || { clientCount: 0, issuedCount: 0, totalAP: 0 };
+      return { ...u, stats: st };
+    });
+
+    return res.json({
+      applications: appsRes.rows.map(rowToApplication),
+      users,
+    });
+  } catch (err) {
+    console.error('[admin overview]', err);
+    return res.status(500).json({ error: 'Could not load admin overview.' });
+  }
+});
+
+app.patch('/api/admin/applications/:id', requireDb, requireAuth, requireAdmin, async (req, res) => {
+  const appId = String(req.params.id || '').trim();
+  const allowed = ['new', 'reviewing', 'interview', 'approved', 'rejected', 'converted'];
+  try {
+    const existing = await pool.query('SELECT * FROM applications WHERE id = $1', [appId]);
+    if (existing.rowCount === 0) return res.status(404).json({ error: 'Application not found' });
+    const row = existing.rows[0];
+    const status = allowed.includes(req.body?.status) ? req.body.status : row.status;
+    const adminNotes =
+      req.body?.adminNotes !== undefined ? String(req.body.adminNotes) : row.admin_notes;
+
+    const updated = await pool.query(
+      `UPDATE applications SET status = $1, admin_notes = $2, updated_at = NOW() WHERE id = $3 RETURNING *`,
+      [status, adminNotes, appId]
+    );
+    return res.json({ application: rowToApplication(updated.rows[0]) });
+  } catch (err) {
+    console.error('[admin patch app]', err);
+    return res.status(500).json({ error: 'Could not update application.' });
+  }
+});
+
+app.delete('/api/admin/applications/:id', requireDb, requireAuth, requireAdmin, async (req, res) => {
+  const appId = String(req.params.id || '').trim();
+  try {
+    await pool.query('DELETE FROM applications WHERE id = $1', [appId]);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[admin delete app]', err);
+    return res.status(500).json({ error: 'Could not delete application.' });
+  }
+});
+
+app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (req, res) => {
+  const targetId = String(req.params.id || '').trim();
+  try {
+    const existing = await pool.query('SELECT * FROM users WHERE id = $1', [targetId]);
+    if (existing.rowCount === 0) return res.status(404).json({ error: 'User not found' });
+    const row = existing.rows[0];
+
+    const lifecycleStages = ['applied', 'approved', 'onboarding', 'contracting', 'active', 'paused'];
+    const lifecycleStage = lifecycleStages.includes(req.body?.lifecycleStage)
+      ? req.body.lifecycleStage
+      : row.lifecycle_stage;
+    const role = ['owner', 'leader', 'agent'].includes(req.body?.role) ? req.body.role : row.role;
+    const compLevel =
+      req.body?.compLevel !== undefined
+        ? Math.max(50, Math.min(145, Number(req.body.compLevel) || row.comp_level))
+        : row.comp_level;
+    const active = req.body?.active !== undefined ? Boolean(req.body.active) : row.active;
+    const isAdmin = req.body?.isAdmin !== undefined ? Boolean(req.body.isAdmin) : row.is_admin;
+    const onboardingCompleted =
+      req.body?.onboardingCompleted !== undefined
+        ? Boolean(req.body.onboardingCompleted)
+        : row.onboarding_completed;
+    const writingNumbers =
+      req.body?.writingNumbers && typeof req.body.writingNumbers === 'object'
+        ? req.body.writingNumbers
+        : row.writing_numbers;
+
+    const updated = await pool.query(
+      `
+      UPDATE users
+      SET lifecycle_stage = $1,
+          role = $2,
+          comp_level = $3,
+          active = $4,
+          is_admin = $5,
+          onboarding_completed = $6,
+          onboarding_completed_at = CASE WHEN $6 AND onboarding_completed_at IS NULL THEN NOW() ELSE onboarding_completed_at END,
+          writing_numbers = $7::jsonb
+      WHERE id = $8
+      RETURNING *
+      `,
+      [
+        lifecycleStage,
+        role,
+        compLevel,
+        active,
+        isAdmin,
+        onboardingCompleted,
+        JSON.stringify(writingNumbers || {}),
+        targetId,
+      ]
+    );
+    return res.json({ user: rowToUser(updated.rows[0]) });
+  } catch (err) {
+    console.error('[admin patch user]', err);
+    return res.status(500).json({ error: 'Could not update user.' });
   }
 });
 

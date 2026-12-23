@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, type AuthUser } from '../services/api';
+import { ApplicationModal } from './ApplicationModal';
 import { GlassCard } from './GlassUI';
 
 export function LandingView({
@@ -34,6 +35,7 @@ export function LandingView({
     const params = new URLSearchParams(window.location.search);
     return params.get('invite') ? 'signup' : null;
   });
+  const [showApplyModal, setShowApplyModal] = useState(false);
 
   return (
     <div className="min-h-screen relative flex flex-col">
@@ -82,6 +84,13 @@ export function LandingView({
             </button>
             <button
               type="button"
+              onClick={() => setShowApplyModal(true)}
+              className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer hidden sm:inline-flex"
+            >
+              Apply to Join
+            </button>
+            <button
+              type="button"
               onClick={() => setAuthModal('login')}
               className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer"
             >
@@ -121,11 +130,18 @@ export function LandingView({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setAuthModal('signup')}
+                onClick={() => setShowApplyModal(true)}
                 className="primary-glass-btn rounded-full px-6 py-3 text-[14.5px] font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
-                Create Free Account
+                Apply to Become an Agent
                 <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthModal('signup')}
+                className="glass-btn rounded-full px-5 py-3 text-[14px] font-semibold cursor-pointer"
+              >
+                Create Account
               </button>
               <button
                 type="button"
@@ -330,6 +346,17 @@ export function LandingView({
       <footer className="relative z-10 border-t border-[var(--divider)] py-6 px-4 text-center text-[11.5px] text-[var(--text-muted)]">
         iAgent · Always confirm underwriting eligibility in each carrier’s current agent guide before submitting.
       </footer>
+
+      {showApplyModal ? (
+        <ApplicationModal
+          cloudAvailable={cloudAvailable}
+          onClose={() => setShowApplyModal(false)}
+          onOpenSignup={() => {
+            setShowApplyModal(false);
+            setAuthModal('signup');
+          }}
+        />
+      ) : null}
 
       {authModal ? (
         <AuthModal

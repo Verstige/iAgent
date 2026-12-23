@@ -1,4 +1,13 @@
-import type { CrmClient, CrmTask, TeamMember } from '../types';
+import type {
+  AgentApplication,
+  ApplicationStatus,
+  CrmClient,
+  CrmTask,
+  LifecycleStage,
+  LicensedStatus,
+  TeamMember,
+  TeamRole,
+} from '../types';
 
 export interface AuthUser extends TeamMember {
   agencyName: string;
@@ -6,11 +15,24 @@ export interface AuthUser extends TeamMember {
   defaultMode: 'agent' | 'diy';
 }
 
+export interface AdminUserRow extends AuthUser {
+  stats: {
+    clientCount: number;
+    issuedCount: number;
+    totalAP: number;
+  };
+}
+
 export interface WorkspacePayload {
   user: AuthUser;
   team: AuthUser[];
   clients: CrmClient[];
   tasks: CrmTask[];
+}
+
+export interface AdminOverviewPayload {
+  applications: AgentApplication[];
+  users: AdminUserRow[];
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -53,6 +75,21 @@ export const api = {
   async lookupInvite(code: string): Promise<{ valid: boolean; uplineName: string; agencyName: string }> {
     return request(`/api/invites/${encodeURIComponent(code.trim().toUpperCase())}`);
   },
+  async submitApplication(payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    state: string;
+    licensedStatus: LicensedStatus;
+    npn?: string;
+    availability: 'full_time' | 'part_time';
+    experience?: string;
+    referredBy?: string;
+    monthlyIncomeGoal?: string;
+    whyInsurance?: string;
+  }): Promise<{ application: AgentApplication }> {
+    return request('/api/applications', { method: 'POST', body: JSON.stringify(payload) });
+  },
   async signup(payload: {
     name: string;
     email: string;
@@ -73,8 +110,22 @@ export const api = {
   async getWorkspace(): Promise<WorkspacePayload> {
     return request('/api/workspace');
   },
-  async updateMe(patch: Partial<Pick<AuthUser, 'name' | 'agencyName' | 'phone' | 'npn' | 'appearance' | 'defaultMode'>>): Promise<{ user: AuthUser }> {
+  async updateMe(
+    patch: Partial<Pick<AuthUser, 'name' | 'agencyName' | 'phone' | 'npn' | 'appearance' | 'defaultMode'>>
+  ): Promise<{ user: AuthUser }> {
     return request('/api/me', { method: 'PATCH', body: JSON.stringify(patch) });
+  },
+  async saveOnboarding(payload: {
+    checkedIds: string[];
+    alreadyLicensed?: boolean;
+    notes?: Record<string, string>;
+    npn?: string;
+    licenseState?: string;
+    licensedStatus?: LicensedStatus;
+    writingNumbers?: Record<string, string>;
+    complete?: boolean;
+  }): Promise<{ user: AuthUser }> {
+    return request('/api/onboarding', { method: 'PUT', body: JSON.stringify(payload) });
   },
   async upsertClient(client: CrmClient): Promise<{ client: CrmClient }> {
     return request(`/api/clients/${encodeURIComponent(client.id)}`, {
@@ -98,6 +149,39 @@ export const api = {
     return request(`/api/team/${encodeURIComponent(memberId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ compLevel }),
+    });
+  },
+  // Admin Console
+  async getAdminOverview(): Promise<AdminOverviewPayload> {
+    return request('/api/admin/overview');
+  },
+  async updateApplication(
+    appId: string,
+    patch: { status?: ApplicationStatus; adminNotes?: string }
+  ): Promise<{ application: AgentApplication }> {
+    return request(`/api/admin/applications/${encodeURIComponent(appId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+  async deleteApplication(appId: string): Promise<{ ok: boolean }> {
+    return request(`/api/admin/applications/${encodeURIComponent(appId)}`, { method: 'DELETE' });
+  },
+  async updateAdminUser(
+    userId: string,
+    patch: Partial<{
+      lifecycleStage: LifecycleStage;
+      role: TeamRole;
+      compLevel: number;
+      active: boolean;
+      isAdmin: boolean;
+      onboardingCompleted: boolean;
+      writingNumbers: Record<string, string>;
+    }>
+  ): Promise<{ user: AuthUser }> {
+    return request(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
     });
   },
 };

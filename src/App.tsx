@@ -3,15 +3,18 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  ClipboardCheck,
   Compass,
   Home,
   LogOut,
   Moon,
   Settings,
   Shield,
+  ShieldCheck,
   Sun,
   Users,
 } from 'lucide-react';
+import { AdminView } from './components/AdminView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
 import { CrmView } from './components/CrmView';
@@ -19,6 +22,7 @@ import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
 import { LookupView } from './components/LookupView';
+import { OnboardingView } from './components/OnboardingView';
 import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
 import { WalkthroughView } from './components/WalkthroughView';
@@ -52,11 +56,12 @@ import {
 } from './utils/storage';
 import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwritingEngine';
 
-const NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
+const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'walkthrough', label: 'Walkthrough', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'business', label: 'Business', Icon: BarChart3 },
+  { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
   { id: 'lookup', label: 'Lookup', Icon: BookOpen },
   { id: 'tasks', label: 'Tasks', Icon: Bell },
 ];
@@ -518,6 +523,59 @@ export default function App() {
     }
   };
 
+  const handleSaveOnboarding = async (payload: {
+    checkedIds: string[];
+    alreadyLicensed?: boolean;
+    npn?: string;
+    licenseState?: string;
+    licensedStatus?: 'licensed' | 'studying' | 'unlicensed';
+    writingNumbers?: Record<string, string>;
+    complete?: boolean;
+  }) => {
+    const nextProgress = {
+      checkedIds: payload.checkedIds,
+      alreadyLicensed: payload.alreadyLicensed,
+      updatedAt: new Date().toISOString(),
+    };
+    setTeam((prev) =>
+      prev.map((m) =>
+        m.id === activeUser.id
+          ? {
+              ...m,
+              onboardingProgress: nextProgress,
+              onboardingCompleted: payload.complete ? true : m.onboardingCompleted,
+              npn: payload.npn !== undefined ? payload.npn : m.npn,
+              licenseState: payload.licenseState !== undefined ? payload.licenseState : m.licenseState,
+              licensedStatus: payload.licensedStatus || m.licensedStatus,
+              writingNumbers: payload.writingNumbers || m.writingNumbers,
+              lifecycleStage: payload.complete ? 'active' : m.lifecycleStage,
+            }
+          : m
+      )
+    );
+    if (isCloud) {
+      try {
+        const { user } = await api.saveOnboarding(payload);
+        setTeam((prev) => prev.map((m) => (m.id === user.id ? user : m)));
+        if (payload.complete) {
+          setTab('home');
+        }
+      } catch (err) {
+        pushToast('Save Error', err instanceof Error ? err.message : 'Could not sync onboarding.', 'danger');
+      }
+    } else if (payload.complete) {
+      setTab('home');
+    }
+  };
+
+  const navItems = useMemo(() => {
+    const items = [...BASE_NAV_ITEMS];
+    if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
+      items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
+    }
+    return items;
+  }, [activeUser.isAdmin, activeUser.role, isCloud]);
+
   // Initial loading splash
   if (authMode === 'checking') {
     return (
@@ -560,6 +618,32 @@ export default function App() {
     );
   }
 
+  // Mandatory Onboarding Gate: new cloud agents must finish onboarding before accessing the full portal
+  if (isCloud && !activeUser.onboardingCompleted && !activeUser.isAdmin) {
+    return (
+      <div className="min-h-screen relative">
+        <div className="ambient-canvas" aria-hidden="true">
+          <div className="ambient-orb ambient-orb-1" />
+          <div className="ambient-orb ambient-orb-2" />
+          <div className="ambient-orb ambient-orb-3" />
+        </div>
+        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10">
+          <OnboardingView
+            user={activeUser}
+            isGated={true}
+            onSaveProgress={handleSaveOnboarding}
+            onLogout={handleLogout}
+            onToast={pushToast}
+          />
+        </main>
+        <ToastHost
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen relative">
       {/* Ambient Liquid Glass Mesh Background */}
@@ -589,7 +673,7 @@ export default function App() {
 
               {/* Nav Items */}
               <nav className="flex flex-col gap-1">
-                {NAV_ITEMS.map(({ id, label, Icon }) => {
+                {navItems.map(({ id, label, Icon }) => {
                   const active = tab === id;
                   return (
                     <button
@@ -840,6 +924,23 @@ export default function App() {
             />
           ) : null}
 
+          {tab === 'onboarding' ? (
+            <OnboardingView
+              user={activeUser}
+              isGated={false}
+              onSaveProgress={handleSaveOnboarding}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'admin' ? (
+            <AdminView
+              inviteCode={activeUser.inviteCode}
+              isCloud={isCloud}
+              onToast={pushToast}
+            />
+          ) : null}
+
           {tab === 'lookup' ? <LookupView /> : null}
 
           {tab === 'tasks' ? (
@@ -859,10 +960,10 @@ export default function App() {
 
       {/* Mobile Floating iOS Liquid Glass Tab Bar */}
       <nav
-        className="md:hidden fixed bottom-3 left-3 right-3 z-50 tab-dock rounded-[28px] p-1.5 flex items-center justify-around safe-pb"
+        className="md:hidden fixed bottom-3 left-3 right-3 z-50 tab-dock rounded-[28px] p-1.5 flex items-center gap-0.5 overflow-x-auto safe-pb"
         aria-label="Primary navigation"
       >
-        {NAV_ITEMS.map(({ id, label, Icon }) => {
+        {navItems.map(({ id, label, Icon }) => {
           const active = tab === id;
           return (
             <button
