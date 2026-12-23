@@ -1,3 +1,4 @@
+import { SocialMediaView } from './components/SocialMediaView';
 import { WorkspaceView } from './components/WorkspaceView';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -10,6 +11,7 @@ import {
   ClipboardCheck,
   Compass,
   GraduationCap,
+  Camera,
   Home,
   LogOut,
   Moon,
@@ -75,6 +77,7 @@ import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwrit
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
+  { id: 'social', label: 'Social Media', Icon: Camera },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
@@ -1009,6 +1012,7 @@ export default function App() {
             </div>
           </header>
 
+          {tab === 'social' ? <SocialMediaView key={activeUser.id} user={activeUser} settings={settings} clients={clients} onOpenClient={handleOpenClient} /> : null}
           {tab === 'workspace' ? <WorkspaceView clients={clients} tasks={tasks} user={activeUser} team={team} cloud={isCloud} onUpdate={upsertClient} onTask={upsertTask} onOpen={handleOpenClient} onToggle={handleToggleTask} /> : null}
           {tab === 'home' ? (
             <HomeView

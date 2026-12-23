@@ -17,6 +17,7 @@ export type CoverageGoal =
   | 'iul_cash_value';
 
 export type AppTab =
+  | 'social'
   | 'workspace'
   | 'home'
   | 'walkthrough'
@@ -234,6 +235,7 @@ export interface ActivityItem {
 }
 
 export interface PolicyRecord {
+  issuedPaidDate?: string;
   carrierId: CarrierId;
   productName: string;
   policyNumber: string;

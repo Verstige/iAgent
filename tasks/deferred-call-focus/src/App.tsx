@@ -1,0 +1,1283 @@
+import { WorkspaceView } from './components/WorkspaceView';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  Banknote,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Briefcase,
+  ClipboardCheck,
+  Compass,
+  GraduationCap,
+  Home,
+  LogOut,
+  Moon,
+  PieChart,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Users,
+} from 'lucide-react';
+import { AdminView } from './components/AdminView';
+import { AssistantSheet } from './components/AssistantSheet';
+import { BusinessView } from './components/BusinessView';
+import { CarriersView } from './components/CarriersView';
+import { CrmView } from './components/CrmView';
+import { DemographicsView } from './components/DemographicsView';
+import { EducationView } from './components/EducationView';
+import { ToastHost } from './components/GlassUI';
+import { HomeView } from './components/HomeView';
+import { LandingView } from './components/LandingView';
+import { LookupView } from './components/LookupView';
+import { MobileNavDrawer } from './components/MobileNavDrawer';
+import { OnboardingView } from './components/OnboardingView';
+import { PaymentsView } from './components/PaymentsView';
+import { RankingsView } from './components/RankingsView';
+import { SettingsModal } from './components/SettingsModal';
+import { TasksView } from './components/TasksView';
+import { WalkthroughView } from './components/WalkthroughView';
+import { getAccentTheme } from './data/accentThemes';
+import { CLIENT_ARCHETYPES } from './data/carriers';
+import type { ClientProfilePreset } from './data/clientProfiles';
+import { CONDITION_MAP } from './data/conditions';
+import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from './data/seedData';
+import { api, type AuthUser } from './services/api';
+import type {
+  AgentSettings,
+  AppTab,
+  CarrierContact,
+  CarrierContractEntry,
+  CrmClient,
+  CrmTask,
+  TeamMember,
+  ToastMessage,
+  WalkthroughState,
+} from './types';
+import { computeBusinessMetrics } from './utils/assistantEngine';
+import { computeUserProduction } from './utils/productionMetrics';
+import {
+  exportJsonBackup,
+  formatCurrency,
+  loadClients,
+  loadSettings,
+  loadTasks,
+  loadTeam,
+  saveClients,
+  saveSettings,
+  saveTasks,
+  saveTeam,
+  todayISO,
+  uid,
+} from './utils/storage';
+import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwritingEngine';
+
+const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
+  { id: 'home', label: 'Home', Icon: Home },
+  { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
+  { id: 'walkthrough', label: 'New Contract', Icon: Compass },
+  { id: 'crm', label: 'CRM', Icon: Users },
+  { id: 'carriers', label: 'Carriers', Icon: Briefcase },
+  { id: 'payments', label: 'Payments', Icon: Banknote },
+  { id: 'rankings', label: 'Rankings', Icon: Award },
+  { id: 'demographics', label: 'Demographics', Icon: PieChart },
+  { id: 'business', label: 'Business', Icon: BarChart3 },
+  { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
+  { id: 'education', label: 'Education', Icon: GraduationCap },
+  { id: 'lookup', label: 'Lookup', Icon: BookOpen },
+  { id: 'tasks', label: 'Tasks', Icon: Bell },
+];
+
+type AuthMode = 'checking' | 'landing' | 'cloud' | 'demo';
+
+export default function App() {
+  const [authMode, setAuthMode] = useState<AuthMode>('checking');
+  const [cloudAvailable, setCloudAvailable] = useState(false);
+  const [settings, setSettings] = useState<AgentSettings>(() => loadSettings());
+  const [clients, setClients] = useState<CrmClient[]>(() => loadClients());
+  const [tasks, setTasks] = useState<CrmTask[]>(() => loadTasks());
+  const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
+  const [tab, setTab] = useState<AppTab>(() => new URLSearchParams(location.search).has('calendar') ? 'workspace' : 'home');
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [walkthrough, setWalkthrough] = useState<WalkthroughState>(() =>
+    createInitialWalkthrough(loadSettings().defaultMode)
+  );
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const isCloud = authMode === 'cloud';
+
+  // Apply appearance & personalized accent color theme
+  useEffect(() => {
+    const root = document.documentElement;
+    const isDark = settings.appearance === 'dark';
+    if (isDark) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    const theme = getAccentTheme(settings.accentTheme);
+    root.style.setProperty('--accent', theme.accent);
+    root.style.setProperty('--accent-strong', theme.strong);
+    root.style.setProperty('--accent-soft', isDark ? theme.softDark : theme.softLight);
+    root.style.setProperty('--accent-btn-top', theme.btnTop);
+    root.style.setProperty('--accent-btn-bottom', theme.btnBottom);
+    root.style.setProperty('--accent-glow', theme.glow);
+    root.style.setProperty('--orb-1-dark', theme.orb1);
+    root.style.setProperty('--orb-2-dark', theme.orb2);
+    if (isDark) {
+      root.style.setProperty('--glass-border-outer', theme.softDark);
+    } else {
+      root.style.removeProperty('--glass-border-outer');
+    }
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDark ? '#000000' : '#eef4ff');
+  }, [settings.appearance, settings.accentTheme]);
+
+  // Persist to localStorage only in Demo mode (Cloud mode persists directly to Postgres!)
+  useEffect(() => {
+    if (authMode === 'demo') saveClients(clients);
+  }, [clients, authMode]);
+  useEffect(() => {
+    if (authMode === 'demo') saveTasks(tasks);
+  }, [tasks, authMode]);
+  useEffect(() => {
+    if (authMode === 'demo') saveTeam(team);
+  }, [team, authMode]);
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
+
+  const hydrateCloudWorkspace = useCallback(async () => {
+    const ws = await api.getWorkspace();
+    setTeam(ws.team.length > 0 ? ws.team : [ws.user]);
+    setClients(ws.clients);
+    setTasks(ws.tasks);
+    setSettings((prev) => ({
+      ...prev,
+      agentName: ws.user.name,
+      agencyName: ws.user.agencyName,
+      npn: ws.user.npn,
+      phone: ws.user.phone || '',
+      email: ws.user.email,
+      activeUserId: ws.user.id,
+      appearance: ws.user.appearance || prev.appearance,
+      defaultMode: ws.user.defaultMode || prev.defaultMode,
+    }));
+    setAuthMode('cloud');
+  }, []);
+
+  // Boot check: probe backend health + existing session cookie
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const h = await api.health();
+        if (!active) return;
+        const dbReady = Boolean(h?.ok && h?.db);
+        setCloudAvailable(dbReady);
+        if (dbReady) {
+          try {
+            await hydrateCloudWorkspace();
+            return;
+          } catch {
+            // Not signed in yet — show landing page
+          }
+        }
+      } catch {
+        if (!active) return;
+        setCloudAvailable(false);
+      }
+      if (active) setAuthMode('landing');
+    })();
+    return () => {
+      active = false;
+    };
+  }, [hydrateCloudWorkspace]);
+
+  const activeUser = useMemo(
+    () => team.find((m) => m.id === settings.activeUserId) || team[0] || DEMO_TEAM[0],
+    [team, settings.activeUserId]
+  );
+
+  const businessMetrics = useMemo(
+    () => computeBusinessMetrics(activeUser.id, clients, team),
+    [activeUser.id, clients, team]
+  );
+
+  const result = useMemo(() => evaluateWalkthrough(walkthrough), [walkthrough]);
+
+  const openDueCount = useMemo(() => {
+    const today = todayISO();
+    return tasks.filter((t) => !t.completed && t.dueDate <= today).length;
+  }, [tasks]);
+
+  const pushToast = (
+    title: string,
+    subtitle?: string,
+    tone: ToastMessage['tone'] = 'info'
+  ) => {
+    const id = uid('toast');
+    setToasts((prev) => [...prev.slice(-3), { id, title, subtitle, tone }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
+  };
+
+  // Sync helpers (optimistic UI + live Postgres API when signed in)
+  const upsertClient = (client: CrmClient) => {
+    setClients((prev) => {
+      const exists = prev.some((c) => c.id === client.id);
+      return exists ? prev.map((c) => (c.id === client.id ? client : c)) : [client, ...prev];
+    });
+    if (isCloud) {
+      api.upsertClient(client).catch((err) => {
+        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not save client.', 'danger');
+      });
+    }
+  };
+
+  const removeClient = (id: string) => {
+    setClients((prev) => prev.filter((c) => c.id !== id));
+    if (isCloud) {
+      api.deleteClient(id).catch((err) => {
+        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not delete client.', 'danger');
+      });
+    }
+    pushToast('Client Removed', undefined, 'info');
+  };
+
+  const upsertTask = (task: CrmTask) => {
+    setTasks((prev) => {
+      const exists = prev.some((t) => t.id === task.id);
+      return exists ? prev.map((t) => (t.id === task.id ? task : t)) : [task, ...prev];
+    });
+    if (isCloud) {
+      api.upsertTask(task).catch((err) => {
+        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not save task.', 'danger');
+      });
+    }
+  };
+
+  const removeTask = (id: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+    if (isCloud) {
+      api.deleteTask(id).catch(() => {
+        // ignore
+      });
+    }
+  };
+
+  const handleUpdateSettings = (next: AgentSettings) => {
+    setSettings(next);
+    if (isCloud) {
+      api
+        .updateMe({
+          name: next.agentName,
+          agencyName: next.agencyName,
+          npn: next.npn,
+          phone: next.phone,
+          appearance: next.appearance,
+          defaultMode: next.defaultMode,
+        })
+        .catch(() => {
+          // ignore silent background settings errors
+        });
+    }
+  };
+
+  const handleToggleTask = (taskId: string) => {
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    upsertTask({ ...target, completed: !target.completed });
+  };
+
+  const handleSnoozeTask = (taskId: string, days: number) => {
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    const d = new Date(`${target.dueDate}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    upsertTask({ ...target, dueDate: d.toISOString().slice(0, 10) });
+    pushToast(`Snoozed +${days} day${days > 1 ? 's' : ''}`, undefined, 'info');
+  };
+
+  const handleSaveWalkthroughToCrm = (createTask: boolean) => {
+    const now = new Date().toISOString();
+    const displayName =
+      walkthrough.clientName.trim() || `Walkthrough Prospect (${walkthrough.state})`;
+    const healthSummary =
+      walkthrough.selectedConditions.length > 0
+        ? walkthrough.selectedConditions
+            .map((id) => CONDITION_MAP.get(id)?.name || id)
+            .join(', ')
+        : 'No conditions selected';
+    const medsList =
+      walkthrough.selectedMedications.length > 0
+        ? walkthrough.selectedMedications.join(', ')
+        : 'None';
+
+    let savedId = walkthrough.linkedClientId;
+    const existing = savedId ? clients.find((c) => c.id === savedId) : undefined;
+
+    if (existing) {
+      const updated: CrmClient = {
+        ...existing,
+        name: walkthrough.clientName.trim() || existing.name,
+        phone: walkthrough.clientPhone || existing.phone,
+        email: walkthrough.clientEmail || existing.email,
+        age: walkthrough.age,
+        gender: walkthrough.gender,
+        state: walkthrough.state,
+        tobacco: walkthrough.tobacco,
+        goal: walkthrough.goal,
+        coverageAmount: walkthrough.coverageAmount,
+        monthlyBudget: walkthrough.monthlyBudget,
+        conditions: walkthrough.selectedConditions,
+        followUpAnswers: walkthrough.followUpAnswers,
+        veteranProfile: walkthrough.veteranProfile,
+        medications: walkthrough.selectedMedications,
+        recommendedCarrierId: result.primaryPick.carrierId,
+        recommendedProduct: result.primaryPick.productTier,
+        backupCarrierId: result.backupPick?.carrierId,
+        pivotStep: result.pivotStep,
+        notes: walkthrough.notes || existing.notes,
+        tags: walkthrough.veteranProfile?.enabled ? [...new Set([...existing.tags, 'Veteran'])] : existing.tags.filter(t => t !== 'Veteran'),
+        contract: {
+          ...existing.contract,
+          fullName: walkthrough.clientName.trim() || existing.name,
+          age: String(walkthrough.age),
+          phone: walkthrough.clientPhone || existing.phone,
+          email: walkthrough.clientEmail || existing.email,
+          tobaccoStatus:
+            walkthrough.tobacco === 'non_smoker'
+              ? 'Non-smoker'
+              : walkthrough.tobacco === 'smoker'
+              ? 'Smoker'
+              : 'Recent quit',
+          healthSummary,
+          medicationsList: medsList,
+          recommendedCarrier: result.primaryPick.carrier.name,
+          recommendedProduct: result.primaryPick.productTier,
+          coverageAmount: formatCurrency(walkthrough.coverageAmount),
+        },
+        activity: [
+          {
+            id: uid('act'),
+            type: 'walkthrough',
+            text: `Re-ran walkthrough → ${result.primaryPick.carrier.name} (${result.primaryPick.productTier}, Pivot Step ${result.pivotStep}).`,
+            timestamp: now,
+          },
+          ...existing.activity,
+        ],
+        updatedAt: now,
+      };
+      upsertClient(updated);
+      pushToast('CRM Client Updated', `${result.primaryPick.carrier.name} packet saved.`, 'success');
+    } else {
+      const newClient: CrmClient = {
+        id: uid('client'),
+        ownerId: activeUser.id,
+        name: displayName,
+        phone: walkthrough.clientPhone,
+        email: walkthrough.clientEmail,
+        city: '',
+        state: walkthrough.state,
+        address: '',
+        dob: '',
+        age: walkthrough.age,
+        gender: walkthrough.gender,
+        tobacco: walkthrough.tobacco,
+        goal: walkthrough.goal,
+        stage: 'quoted',
+        source: walkthrough.veteranProfile?.enabled ? 'Veteran coverage review' : 'Guided Walkthrough',
+        tags: [...(walkthrough.veteranProfile?.enabled ? ['Veteran'] : []), ...(result.giTriggered ? ['GI Only'] : [walkthrough.goal.replace('_', ' ')])],
+        coverageAmount: walkthrough.coverageAmount,
+        monthlyBudget: walkthrough.monthlyBudget,
+        conditions: walkthrough.selectedConditions,
+        followUpAnswers: walkthrough.followUpAnswers,
+        veteranProfile: walkthrough.veteranProfile,
+        medications: walkthrough.selectedMedications,
+        recommendedCarrierId: result.primaryPick.carrierId,
+        recommendedProduct: result.primaryPick.productTier,
+        backupCarrierId: result.backupPick?.carrierId,
+        pivotStep: result.pivotStep,
+        contract: {
+          fullName: displayName,
+          age: String(walkthrough.age),
+          gender: walkthrough.gender,
+          phone: walkthrough.clientPhone,
+          email: walkthrough.clientEmail,
+          cityStateZip: walkthrough.state,
+          tobaccoStatus:
+            walkthrough.tobacco === 'non_smoker'
+              ? 'Non-smoker'
+              : walkthrough.tobacco === 'smoker'
+              ? 'Smoker'
+              : 'Recent quit',
+          healthSummary,
+          medicationsList: medsList,
+          recommendedCarrier: result.primaryPick.carrier.name,
+          recommendedProduct: result.primaryPick.productTier,
+          coverageAmount: formatCurrency(walkthrough.coverageAmount),
+          notes: walkthrough.notes,
+        },
+        notes: walkthrough.notes,
+        activity: [
+          {
+            id: uid('act'),
+            type: 'walkthrough',
+            text: `Matched via walkthrough → ${result.primaryPick.carrier.name} (${result.primaryPick.productTier}, Pivot Step ${result.pivotStep}).`,
+            timestamp: now,
+          },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+      savedId = newClient.id;
+      upsertClient(newClient);
+      setWalkthrough((prev) => ({ ...prev, linkedClientId: newClient.id }));
+      pushToast('Saved to CRM', `${displayName} → ${result.primaryPick.carrier.name}`, 'success');
+    }
+
+    if (savedId && walkthrough.veteranProfile?.enabled && walkthrough.veteranProfile.nextReviewDate) {
+      const veteranTaskId = `veteran-review-${savedId}`;
+      const previousTask = tasks.find(t => t.id === veteranTaskId);
+      upsertTask({ id: veteranTaskId, clientId: savedId, title: `Veteran coverage review: ${displayName}`,
+        dueDate: walkthrough.veteranProfile.nextReviewDate, priority: 'medium', category: 'follow_up',
+        completed: previousTask?.dueDate === walkthrough.veteranProfile.nextReviewDate ? previousTask.completed : false,
+        notes: 'Review existing VA/private coverage and family goals. Confirm permission before contacting.',
+        createdAt: previousTask?.createdAt || now });
+    }
+
+    if (createTask && savedId) {
+      upsertTask({
+        id: uid('task'),
+        title: `Follow up with ${displayName} (${result.primaryPick.carrier.shortName})`,
+        clientId: savedId,
+        dueDate: todayISO(),
+        dueTime: '15:00',
+        priority: 'high',
+        category: 'follow_up',
+        completed: false,
+        notes: `Present ${result.primaryPick.productTier}${
+          result.backupPick ? ` (backup: ${result.backupPick.carrier.name})` : ''
+        }.`,
+        createdAt: now,
+      });
+    }
+
+    setSelectedClientId(savedId || null);
+    setTab('crm');
+  };
+
+  const handleLaunchArchetype = (preset: (typeof CLIENT_ARCHETYPES)[number]) => {
+    setWalkthrough({
+      ...createInitialWalkthrough(settings.defaultMode),
+      goal: preset.goal,
+      age: preset.presetAge,
+      coverageAmount: preset.presetCoverage,
+      selectedConditions: preset.presetConditions,
+      step: 0,
+    });
+    setTab('walkthrough');
+    pushToast(`Preset Loaded: ${preset.title}`, preset.lead, 'info');
+  };
+
+  const handleLaunchProfile = (preset: ClientProfilePreset) => {
+    setWalkthrough({
+      ...createInitialWalkthrough(settings.defaultMode),
+      goal: preset.goal,
+      age: preset.age,
+      gender: preset.gender,
+      state: preset.state,
+      tobacco: preset.tobacco,
+      coverageAmount: preset.coverageAmount,
+      monthlyBudget: preset.monthlyBudget,
+      selectedConditions: [...preset.selectedConditions],
+      followUpAnswers: { ...(preset.followUpAnswers || {}) },
+      veteranProfile: preset.veteranProfile ? { ...preset.veteranProfile } : undefined,
+      selectedMedications: [...(preset.selectedMedications || [])],
+      notes: preset.notes || '',
+      step: 0,
+    });
+    setTab('walkthrough');
+    pushToast(
+      `Profile Loaded: ${preset.title}`,
+      `${preset.age}${preset.gender === 'female' ? 'F' : preset.gender === 'male' ? 'M' : ''} · $${preset.monthlyBudget}/mo · ${formatCurrency(preset.coverageAmount)}`,
+      'info'
+    );
+  };
+
+  const handleOpenWalkthroughForClient = (client: CrmClient) => {
+    setWalkthrough({
+      ...createInitialWalkthrough(settings.defaultMode),
+      linkedClientId: client.id,
+      clientName: client.name,
+      clientPhone: client.phone,
+      clientEmail: client.email,
+      age: client.age,
+      gender: client.gender,
+      state: client.state,
+      tobacco: client.tobacco,
+      goal: client.goal,
+      coverageAmount: client.coverageAmount,
+      monthlyBudget: client.monthlyBudget,
+      selectedConditions: client.conditions,
+      followUpAnswers: client.followUpAnswers,
+      veteranProfile: client.veteranProfile,
+      selectedMedications: client.medications,
+      notes: client.notes,
+      step: 0,
+    });
+    setSelectedClientId(null);
+    setTab('walkthrough');
+    pushToast(
+      `Converted to Deal: ${client.name}`,
+      'Client profile pre-filled inside New Contract.',
+      'success'
+    );
+  };
+
+  const handleOpenClient = (clientId: string) => {
+    setSelectedClientId(clientId);
+    setTab('crm');
+  };
+
+  const handleRequestBrowserAlerts = async () => {
+    if (!('Notification' in window)) {
+      pushToast('Not supported', 'This browser does not support desktop alerts.', 'warning');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      handleUpdateSettings({ ...settings, browserAlertsEnabled: true });
+      pushToast('Alerts Enabled', 'Task notifications are active.', 'success');
+    } else {
+      pushToast('Permission Declined', 'You can enable alerts in browser settings later.', 'warning');
+    }
+  };
+
+  const handleAuthenticated = async (user: AuthUser) => {
+    try {
+      await hydrateCloudWorkspace();
+      pushToast(`Welcome, ${user.name.split(' ')[0]}!`, 'Your cloud workspace is synced.', 'success');
+    } catch {
+      setTeam([user]);
+      setClients([]);
+      setTasks([]);
+      setAuthMode('cloud');
+    }
+  };
+
+  const handleEnterDemo = () => {
+    setTeam(loadTeam());
+    setClients(loadClients());
+    setTasks(loadTasks());
+    setSettings((prev) => ({
+      ...DEFAULT_SETTINGS,
+      appearance: prev.appearance,
+    }));
+    setAuthMode('demo');
+    setTab('home');
+    pushToast('Interactive Demo Mode', 'Explore freely with sample clients & team data.', 'info');
+  };
+
+  const handleLogout = async () => {
+    if (isCloud) {
+      await api.logout().catch(() => {});
+    }
+    setShowSettings(false);
+    setSelectedClientId(null);
+    setTab('home');
+    setAuthMode('landing');
+    pushToast(isCloud ? 'Signed out' : 'Exited demo', undefined, 'info');
+  };
+
+  const handleCopyInvite = async () => {
+    const url = `${window.location.origin}/?invite=${activeUser.inviteCode}`;
+    const text = `Join my iAgent team with invite code ${activeUser.inviteCode}: ${url}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      pushToast('Invite Copied', activeUser.inviteCode, 'success');
+    } catch {
+      pushToast('Invite Code', activeUser.inviteCode, 'info');
+    }
+  };
+
+  const handleSaveInviteCode = async (newCode: string): Promise<{ ok: boolean; error?: string }> => {
+    const cleaned = newCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (cleaned.length < 4 || cleaned.length > 24) {
+      return { ok: false, error: 'Invite code must be 4–24 characters.' };
+    }
+    if (!isCloud) {
+      setTeam((prev) =>
+        prev.map((m) => (m.id === activeUser.id ? { ...m, inviteCode: cleaned } : m))
+      );
+      pushToast('Invite Code Saved (Demo)', cleaned, 'success');
+      return { ok: true };
+    }
+    try {
+      const { user } = await api.updateMe({ inviteCode: cleaned });
+      setTeam((prev) => prev.map((m) => (m.id === user.id ? user : m)));
+      pushToast('Invite Code Saved', `Share ${user.inviteCode} to recruit under your upline.`, 'success');
+      return { ok: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save invite code.';
+      return { ok: false, error: msg };
+    }
+  };
+
+  const handleSaveOnboarding = async (payload: {
+    checkedIds: string[];
+    alreadyLicensed?: boolean;
+    npn?: string;
+    licenseState?: string;
+    licensedStatus?: 'licensed' | 'studying' | 'unlicensed';
+    writingNumbers?: Record<string, string>;
+    complete?: boolean;
+  }) => {
+    const nextProgress = {
+      checkedIds: payload.checkedIds,
+      alreadyLicensed: payload.alreadyLicensed,
+      updatedAt: new Date().toISOString(),
+    };
+    setTeam((prev) =>
+      prev.map((m) =>
+        m.id === activeUser.id
+          ? {
+              ...m,
+              onboardingProgress: nextProgress,
+              onboardingCompleted: payload.complete ? true : m.onboardingCompleted,
+              npn: payload.npn !== undefined ? payload.npn : m.npn,
+              licenseState: payload.licenseState !== undefined ? payload.licenseState : m.licenseState,
+              licensedStatus: payload.licensedStatus || m.licensedStatus,
+              writingNumbers: payload.writingNumbers || m.writingNumbers,
+              lifecycleStage: payload.complete ? 'active' : m.lifecycleStage,
+            }
+          : m
+      )
+    );
+    if (isCloud) {
+      try {
+        const { user } = await api.saveOnboarding(payload);
+        setTeam((prev) => prev.map((m) => (m.id === user.id ? user : m)));
+        if (payload.complete) {
+          setTab('home');
+        }
+      } catch (err) {
+        pushToast('Save Error', err instanceof Error ? err.message : 'Could not sync onboarding.', 'danger');
+      }
+    } else if (payload.complete) {
+      setTab('home');
+    }
+  };
+
+  const canSeeBusiness = Boolean(
+    activeUser.isLeader ||
+      activeUser.isAdmin ||
+      activeUser.role === 'owner' ||
+      activeUser.role === 'leader'
+  );
+
+  const navItems = useMemo(() => {
+    const items = BASE_NAV_ITEMS.filter((item) =>
+      item.id === 'business' ? canSeeBusiness : true
+    );
+    if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
+      items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
+    }
+    return items;
+  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness]);
+
+  // Initial loading splash
+  if (authMode === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center relative">
+        <div className="ambient-canvas" aria-hidden="true" />
+        <div className="relative z-10 glass-strong rounded-3xl px-6 py-5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
+            <img src="/brand/iagent-mark.png" alt="" className="w-7 h-7 object-contain animate-pulse" />
+          </div>
+          <div>
+            <p className="text-[15px] font-bold">iAgent</p>
+            <p className="text-[11.5px] text-[var(--text-muted)]">Loading workspace...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Landing Page (with Create Account & Log In)
+  if (authMode === 'landing') {
+    return (
+      <>
+        <LandingView
+          appearance={settings.appearance}
+          onToggleAppearance={() =>
+            setSettings((s) => ({
+              ...s,
+              appearance: s.appearance === 'light' ? 'dark' : 'light',
+            }))
+          }
+          cloudAvailable={cloudAvailable}
+          onAuthenticated={handleAuthenticated}
+          onEnterDemo={handleEnterDemo}
+        />
+        <ToastHost
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </>
+    );
+  }
+
+  const handleSaveStudyProgress = (nextStudy: NonNullable<TeamMember['studyProgress']>) => {
+    setTeam((prev) =>
+      prev.map((m) => (m.id === activeUser.id ? { ...m, studyProgress: nextStudy } : m))
+    );
+    if (isCloud) {
+      api.saveStudyProgress(nextStudy).catch(() => {
+        pushToast('Sync Error', 'Could not save study progress.', 'danger');
+      });
+    }
+  };
+
+  const handleSavePassport = async (payload: {
+    npn?: string;
+    licenseState?: string;
+    writingNumbers?: Record<string, string>;
+    carrierContacts?: CarrierContact[];
+    carrierConfig?: Record<string, CarrierContractEntry>;
+    avatarData?: string;
+    agencyLogo?: string;
+  }) => {
+    setTeam((prev) =>
+      prev.map((m) =>
+        m.id === activeUser.id
+          ? {
+              ...m,
+              npn: payload.npn !== undefined ? payload.npn : m.npn,
+              licenseState: payload.licenseState !== undefined ? payload.licenseState : m.licenseState,
+              writingNumbers: payload.writingNumbers !== undefined ? payload.writingNumbers : m.writingNumbers,
+              carrierContacts:
+                payload.carrierContacts !== undefined ? payload.carrierContacts : m.carrierContacts,
+              carrierConfig:
+                payload.carrierConfig !== undefined ? payload.carrierConfig : m.carrierConfig,
+              avatarData: payload.avatarData !== undefined ? payload.avatarData : m.avatarData,
+              agencyLogo: payload.agencyLogo !== undefined ? payload.agencyLogo : m.agencyLogo,
+            }
+          : m
+      )
+    );
+    if (payload.npn !== undefined) {
+      setSettings((s) => ({ ...s, npn: payload.npn || '' }));
+    }
+    if (isCloud) {
+      try {
+        const { user } = await api.savePassport(payload);
+        setTeam((prev) => prev.map((m) => (m.id === user.id ? user : m)));
+      } catch (err) {
+        pushToast('Save Error', err instanceof Error ? err.message : 'Could not save passport.', 'danger');
+      }
+    }
+  };
+
+  // Mandatory Onboarding Gate: includes full 90-Q Exam Prep right inside Phase 1 & tab switcher!
+  if (isCloud && !activeUser.onboardingCompleted && !activeUser.isAdmin) {
+    return (
+      <div className="min-h-screen relative">
+        <div className="ambient-canvas" aria-hidden="true">
+          <div className="ambient-orb ambient-orb-1" />
+          <div className="ambient-orb ambient-orb-2" />
+          <div className="ambient-orb ambient-orb-3" />
+        </div>
+        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10">
+          <OnboardingView
+            user={activeUser}
+            isGated={true}
+            onSaveProgress={handleSaveOnboarding}
+            onSaveStudyProgress={handleSaveStudyProgress}
+            onLogout={handleLogout}
+            onToast={pushToast}
+          />
+        </main>
+        <ToastHost
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen relative">
+      {/* Ambient Liquid Glass Mesh Background */}
+      <div className="ambient-canvas" aria-hidden="true">
+        <div className="ambient-orb ambient-orb-1" />
+        <div className="ambient-orb ambient-orb-2" />
+        <div className="ambient-orb ambient-orb-3" />
+      </div>
+
+      <div className="relative z-10 flex min-h-screen">
+        {/* Desktop Floating Glass Sidebar */}
+        <aside className="hidden md:flex flex-col w-[240px] shrink-0 p-4 sticky top-0 h-screen">
+          <div className="glass-strong rounded-[28px] p-4 flex flex-col h-full justify-between">
+            <div className="flex flex-col gap-5">
+              {/* Brand */}
+              <div className="flex items-center gap-2.5 px-1 pt-1">
+                <div className="w-10 h-10 rounded-2xl primary-glass-btn flex items-center justify-center shrink-0">
+                  {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full rounded-2xl object-cover" /> : <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[16px] font-bold tracking-tight leading-none truncate">{settings.agencyName || 'iAgent'}</p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
+                    {isCloud ? 'Cloud Synced' : 'Demo Mode'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Nav Items */}
+              <nav className="flex flex-col gap-1">
+                {navItems.map(({ id, label, Icon }) => {
+                  const active = tab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        if (id === 'onboarding') setOpenExamOnOnboarding(false);
+                        setTab(id);
+                      }}
+                      className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-[13.5px] font-semibold transition-all cursor-pointer ${
+                        active
+                          ? 'primary-glass-btn'
+                          : 'text-[var(--text-secondary)] hover:bg-white/45 dark:hover:bg-white/8 hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="w-4 h-4" />
+                        {label}
+                      </span>
+                      {id === 'tasks' && openDueCount > 0 ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                            active ? 'bg-white/25 text-white' : 'bg-rose-500 text-white'
+                          }`}
+                        >
+                          {openDueCount}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Bottom Controls */}
+            <div className="flex flex-col gap-2 pt-3 border-t border-[var(--divider)]">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUpdateSettings({
+                      ...settings,
+                      appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                    })
+                  }
+                  className="glass-btn flex-1 rounded-2xl py-2 px-3 text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {settings.appearance === 'light' ? (
+                    <>
+                      <Moon className="w-3.5 h-3.5" /> Dark
+                    </>
+                  ) : (
+                    <>
+                      <Sun className="w-3.5 h-3.5" /> Light
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(true)}
+                  className="glass-btn rounded-2xl p-2 cursor-pointer"
+                  aria-label="Open settings"
+                >
+                  <Settings className="w-4 h-4" />
+                </button>
+              </div>
+              {isCloud ? (
+                <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-[var(--text-muted)]">
+                  <div className="min-w-0 flex items-center gap-1.5">
+                    <span className="truncate font-medium">{activeUser.name}</span>
+                    {canSeeBusiness ? (
+                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+                        Leader
+                      </span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="hover:text-rose-500 cursor-pointer shrink-0"
+                    title="Log Out"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5 px-1">
+                  <select
+                    className="glass-input !py-1.5 !px-2.5 !text-[11.5px] font-semibold"
+                    value={activeUser.id}
+                    onChange={(e) => {
+                      const nextUser = team.find((m) => m.id === e.target.value);
+                      setSettings((s) => ({
+                        ...s,
+                        activeUserId: e.target.value,
+                        agentName: nextUser?.name || s.agentName,
+                      }));
+                    }}
+                    aria-label="Active demo account"
+                  >
+                    {team.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} ({m.role})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] text-center py-0.5 cursor-pointer"
+                  >
+                    Exit Demo → Sign In
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content Area */}
+        <main className="flex-1 min-w-0 px-4 pt-4 pb-28 md:px-6 md:py-5 lg:px-8 max-w-[1380px] mx-auto w-full">
+          {/* Mobile top header */}
+          <header className="md:hidden flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
+                {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full rounded-2xl object-cover" /> : <img src="/brand/iagent-mark.png" alt="" className="w-full h-full object-contain" />}
+              </div>
+              <div>
+                <p className="text-[15px] font-bold leading-none">{settings.agencyName || 'iAgent'}</p>
+                <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1">
+                  <span>{isCloud ? activeUser.name : 'Demo Mode'}</span>
+                  {canSeeBusiness && isCloud ? (
+                    <span className="text-[8.5px] font-bold uppercase px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                      Leader
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  handleUpdateSettings({
+                    ...settings,
+                    appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                  })
+                }
+                className="glass-btn rounded-full p-2 cursor-pointer"
+                aria-label="Toggle theme"
+              >
+                {settings.appearance === 'light' ? (
+                  <Moon className="w-4 h-4" />
+                ) : (
+                  <Sun className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSettings(true)}
+                className="glass-btn rounded-full p-2 cursor-pointer"
+                aria-label="Open settings"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </div>
+          </header>
+
+          {tab === 'workspace' ? <WorkspaceView clients={clients} tasks={tasks} user={activeUser} team={team} cloud={isCloud} onUpdate={upsertClient} onTask={upsertTask} onOpen={handleOpenClient} onToggle={handleToggleTask} /> : null}
+          {tab === 'home' ? (
+            <HomeView
+              settings={settings}
+              activeUser={activeUser}
+              clients={clients}
+              tasks={tasks}
+              onNavigate={setTab}
+              onLaunchArchetype={handleLaunchArchetype}
+              onLaunchProfile={handleLaunchProfile}
+              onOpenClient={handleOpenClient}
+              onToggleTask={handleToggleTask}
+              onSavePassport={handleSavePassport}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'walkthrough' ? (
+            <WalkthroughView
+              agentName={settings.agentName}
+              state={walkthrough}
+              result={result}
+              clients={clients}
+              onChange={setWalkthrough}
+              onReset={() => {
+                setWalkthrough(createInitialWalkthrough(settings.defaultMode));
+                pushToast('Contract Builder Reset', undefined, 'info');
+              }}
+              onSaveToCrm={handleSaveWalkthroughToCrm}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'crm' ? (
+            <CrmView
+              clients={clients}
+              tasks={tasks}
+              agentName={activeUser.name}
+              selectedClientId={selectedClientId}
+              onSelectClient={setSelectedClientId}
+              onAddClient={(c) => upsertClient({ ...c, ownerId: c.ownerId || activeUser.id })}
+              onUpdateClient={upsertClient}
+              onDeleteClient={removeClient}
+              onAddTask={upsertTask}
+              onToggleTask={handleToggleTask}
+              onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'carriers' ? (
+            <CarriersView
+              activeUser={activeUser}
+              onSaveCarriers={handleSavePassport}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'payments' ? (
+            <PaymentsView
+              activeUser={activeUser}
+              clients={clients}
+              overrideEst={businessMetrics.overrideEst}
+              onOpenRankings={() => setTab('rankings')}
+            />
+          ) : null}
+
+          {tab === 'rankings' ? (
+            <RankingsView
+              activeUser={activeUser}
+              issuedPaidAP={computeUserProduction(activeUser.id, clients).issuedPaidAP}
+            />
+          ) : null}
+
+          {tab === 'demographics' ? (
+            <DemographicsView
+              onLaunchProfile={handleLaunchProfile}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'business' && canSeeBusiness ? (
+            <BusinessView
+              clients={clients}
+              team={team}
+              activeUser={activeUser}
+              isCloud={isCloud}
+              onSwitchUser={(userId) => {
+                if (isCloud) {
+                  pushToast(
+                    'Cloud Account View',
+                    'In cloud mode, agents sign in with their own password. Share your invite code so they join your downline!',
+                    'info'
+                  );
+                  return;
+                }
+                const next = team.find((m) => m.id === userId);
+                setSettings((s) => ({
+                  ...s,
+                  activeUserId: userId,
+                  agentName: next?.name || s.agentName,
+                }));
+              }}
+              onAddMember={(m) => {
+                if (isCloud) {
+                  handleCopyInvite();
+                  return;
+                }
+                setTeam((prev) => [...prev, m]);
+              }}
+              onUpdateMember={(updated) => {
+                setTeam((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+                if (isCloud) {
+                  api.updateTeamMember(updated.id, updated.compLevel).catch(() => {
+                    pushToast('Sync Error', 'Could not update comp level.', 'danger');
+                  });
+                }
+              }}
+              onDeleteMember={(memberId) => {
+                if (isCloud) {
+                  pushToast('Cloud Mode', 'Team removal requires admin action.', 'info');
+                  return;
+                }
+                setClients((prev) =>
+                  prev.map((c) => (c.ownerId === memberId ? { ...c, ownerId: 'user-owner' } : c))
+                );
+                setTeam((prev) => prev.filter((m) => m.id !== memberId));
+                if (settings.activeUserId === memberId) {
+                  setSettings((s) => ({ ...s, activeUserId: 'user-owner' }));
+                }
+                pushToast('Team Member Removed', 'Their clients moved to the owner account.', 'info');
+              }}
+              onOpenClient={handleOpenClient}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'onboarding' ? (
+            <OnboardingView
+              key={openExamOnOnboarding ? 'onb-exam' : 'onb-list'}
+              user={activeUser}
+              isGated={false}
+              initialOpenExam={openExamOnOnboarding}
+              onSaveProgress={handleSaveOnboarding}
+              onSaveStudyProgress={handleSaveStudyProgress}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'education' ? (
+            <EducationView
+              onOpenExamPrep={() => {
+                setOpenExamOnOnboarding(true);
+                setTab('onboarding');
+              }}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'admin' ? (
+            <AdminView
+              inviteCode={activeUser.inviteCode}
+              isCloud={isCloud}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'lookup' ? <LookupView /> : null}
+
+          {tab === 'tasks' ? (
+            <TasksView
+              tasks={tasks}
+              clients={clients}
+              onAddTask={upsertTask}
+              onToggleTask={handleToggleTask}
+              onSnoozeTask={handleSnoozeTask}
+              onDeleteTask={removeTask}
+              onOpenClient={handleOpenClient}
+              onToast={pushToast}
+            />
+          ) : null}
+        </main>
+      </div>
+
+      {/* Mobile Minimizing Floating Dock + Frosted App Drawer */}
+      <MobileNavDrawer
+        navItems={navItems}
+        activeTab={tab}
+        openDueCount={openDueCount}
+        appearance={settings.appearance}
+        activeUser={activeUser}
+        onNavigate={(id) => {
+          if (id === 'onboarding') setOpenExamOnOnboarding(false);
+          setTab(id);
+        }}
+        onToggleAppearance={() =>
+          handleUpdateSettings({
+            ...settings,
+            appearance: settings.appearance === 'light' ? 'dark' : 'light',
+          })
+        }
+        onOpenSettings={() => setShowSettings(true)}
+      />
+
+      {/* Settings Modal */}
+      {showSettings ? (
+        <SettingsModal
+          settings={settings}
+          isCloud={isCloud}
+          isLeader={canSeeBusiness}
+          avatarData={activeUser.avatarData}
+          agencyLogo={activeUser.agencyLogo}
+          inviteCode={activeUser.inviteCode}
+          onSaveAvatar={async (avatarData) => {
+            await handleSavePassport({ avatarData });
+            pushToast(avatarData ? 'Profile Photo Updated' : 'Photo Removed', undefined, 'success');
+          }}
+          onSaveAgencyLogo={async (agencyLogo) => {
+            await handleSavePassport({ agencyLogo });
+            pushToast(agencyLogo ? 'Agency Logo Updated' : 'Agency Logo Removed', undefined, 'success');
+          }}
+          onChange={handleUpdateSettings}
+          onClose={() => setShowSettings(false)}
+          onExportJson={() => {
+            exportJsonBackup(clients, tasks, settings, team);
+            pushToast('Backup Exported', 'JSON snapshot downloaded.', 'success');
+          }}
+          onResetDemo={() => {
+            setClients(DEMO_CLIENTS);
+            setTasks(DEMO_TASKS);
+            setTeam(DEMO_TEAM);
+            setSettings((s) => ({ ...s, activeUserId: 'user-owner', agentName: DEMO_TEAM[0].name }));
+            setShowSettings(false);
+            pushToast('Demo Data Restored', '8 sample clients, 4 team members & tasks loaded.', 'success');
+          }}
+          onClearAll={() => {
+            if (window.confirm('Clear all clients and tasks? Consider exporting JSON first.')) {
+              setClients([]);
+              setTasks([]);
+              setSelectedClientId(null);
+              setShowSettings(false);
+              pushToast('Data Cleared', 'Workspace is now empty.', 'warning');
+            }
+          }}
+          onRequestBrowserAlerts={handleRequestBrowserAlerts}
+          onCopyInvite={handleCopyInvite}
+          onSaveInviteCode={handleSaveInviteCode}
+          onLogout={handleLogout}
+        />
+      ) : null}
+
+      <AssistantSheet
+        context={{
+          settings,
+          clients,
+          tasks,
+          team,
+          activeUser,
+          downlineIds: businessMetrics.scopeIds,
+        }}
+        onNavigate={setTab}
+        onOpenClient={handleOpenClient}
+        onToast={pushToast}
+      />
+
+      <ToastHost
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+    </div>
+  );
+}

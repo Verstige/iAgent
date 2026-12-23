@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+registerHooks({resolve(s,c,next){try{return next(s,c);}catch(e){if(s.startsWith('.')&&!/\.[a-z]+$/.test(s))return next(s+'.ts',c);throw e;}}});
+const {dailySocialProduction,localDateISO}=await import('../../src/utils/socialProduction.ts');
+const policy=(id,patch={})=>({id,ownerId:'a',policy:{status:'issued',issuedPaidDate:'2026-12-23',carrierId:'americo',productName:'Eagle Premier',monthlyPremium:62.55,...patch}});
+test('daily totals include only personal issued policies on the confirmed paid date',()=>{const rows=[policy('1'),policy('2',{monthlyPremium:100}),{...policy('foreign'),ownerId:'b'},policy('pending',{status:'approved'}),policy('lapsed',{status:'lapsed'}),policy('other-day',{issuedPaidDate:'2026-12-22'}),policy('undated',{issuedPaidDate:''})];const r=dailySocialProduction(rows,'a','2026-12-23');assert.equal(r.rows.length,2);assert.equal(r.monthly,162.55);assert.equal(r.annual,1950.6);assert.equal(r.missingDates.length,1);});
+test('non-positive and invalid premiums are excluded; exports omit client identity',()=>{const input=[{...policy('1'),name:'Private Client',email:'private@example.com',notes:'secret',conditions:['private']},policy('0',{monthlyPremium:0}),policy('negative',{monthlyPremium:-10}),policy('invalid',{monthlyPremium:NaN})];const r=dailySocialProduction(input,'a','2026-12-23');assert.equal(r.rows.length,1);assert.equal(r.rows[0].carrier,'Americo');for(const key of ['name','email','notes','conditions','policyNumber'])assert.equal(key in r.rows[0],false);});
+test('a stale issued pipeline stage cannot include a lapsed policy',()=>{const r=dailySocialProduction([{...policy('1',{status:'lapsed'}),stage:'issued'}],'a','2026-12-23');assert.equal(r.annual,0);});
+test('local production date does not depend on UTC rollover',()=>{const d=new Date(2026,11,23,23,59);assert.equal(localDateISO(d),'2026-12-23');});

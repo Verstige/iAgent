@@ -989,6 +989,12 @@ function ClientDetailDrawer({
                 </div>
               </GlassCard>
 
+              <GlassCard className="p-4">
+                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1" htmlFor="issued-paid-date">Issued &amp; paid date</label>
+                <input id="issued-paid-date" type="date" className="glass-input" value={policy.issuedPaidDate || ''} onChange={e => updatePolicy({ issuedPaidDate: e.target.value })} />
+                <p className="text-xs text-[var(--text-muted)] mt-2">Set this when issue and initial payment are confirmed. Social Media uses this date to calculate daily production for issued policies.</p>
+              </GlassCard>
+
               <GlassCard variant="strong" className="p-4 flex items-center justify-between">
                 <div>
                   <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
