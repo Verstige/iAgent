@@ -1,7 +1,7 @@
 import type { CarrierId, CoverageGoal } from '../types';
 
 export interface AgeBandAnalytics {
-  id: '40_49' | '50_54' | '55_59' | '60_64' | '65_74' | '75_plus';
+  id: '18_29' | '30_39' | '40_49' | '50_54' | '55_59' | '60_64' | '65_74' | '75_plus';
   label: string;
   generation: string;
   midpointAge: number;
@@ -112,6 +112,54 @@ export const FUNERAL_COST_TIERS = [
 ];
 
 export const AGE_BAND_ANALYTICS: AgeBandAnalytics[] = [
+  {
+    id: '18_29',
+    label: '18–29',
+    generation: 'Gen Z / Young Adults',
+    midpointAge: 24,
+    ownershipPct: 40,
+    needGapPct: 50,
+    avgDebt: 38000,
+    avgMortgage: 0,
+    hypertensionPct: 11,
+    diabetesPct: 2.5,
+    heartDiseasePct: 0.8,
+    avgMonthlyBudget: 55,
+    avgFaceAmount: 250000,
+    typicalGoal: 'fast_no_exam',
+    leadCarrierId: 'instabrain',
+    backupCarrierId: 'transamerica',
+    priceBenchmark10k: '$10–$16/mo',
+    priceBenchmark15k: '$14–$22/mo',
+    keyInsight: 'Lowest lifetime rates & peak insurability. Ideal for instant-decision term (minutes) or starting an early tax-advantaged IUL for long-term compounding.',
+    discoveryOpener: 'You’re at the youngest, healthiest age you’ll ever be — locking in protection or starting an IUL now costs pennies compared to waiting until 40.',
+    topObjection: '“I’m young and single, I don’t need life insurance yet.”',
+    rebuttal: 'Life insurance isn’t bought with money—it’s bought with health. Locking in your insurability now shields future family, co-signed loans, and retirement cash flow.',
+  },
+  {
+    id: '30_39',
+    label: '30–39',
+    generation: 'Millennial / Young Family',
+    midpointAge: 34,
+    ownershipPct: 50,
+    needGapPct: 52,
+    avgDebt: 142000,
+    avgMortgage: 278000,
+    hypertensionPct: 19,
+    diabetesPct: 5,
+    heartDiseasePct: 1.5,
+    avgMonthlyBudget: 78,
+    avgFaceAmount: 400000,
+    typicalGoal: 'mortgage_protection',
+    leadCarrierId: 'americo',
+    backupCarrierId: 'instabrain',
+    priceBenchmark10k: '$14–$21/mo',
+    priceBenchmark15k: '$19–$29/mo',
+    keyInsight: 'Peak first-home buying, new kids & childcare obligation decade. High need-gap — 3 in 4 overestimate term cost by 3–5×.',
+    discoveryOpener: 'Between your mortgage, career, and growing family, what happens to your household income if you’re no longer there to bring it home?',
+    topObjection: '“I think it’s going to be way too expensive on our budget.”',
+    rebuttal: 'Most families in their 30s guess 3–5× higher than actual rates. Let’s check an instant no-exam option built right inside your monthly comfort zone.',
+  },
   {
     id: '40_49',
     label: '40–49',

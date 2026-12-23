@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
+  Banknote,
   BarChart3,
   Bell,
   BookOpen,
@@ -28,6 +30,8 @@ import { LandingView } from './components/LandingView';
 import { LookupView } from './components/LookupView';
 import { MobileNavDrawer } from './components/MobileNavDrawer';
 import { OnboardingView } from './components/OnboardingView';
+import { PaymentsView } from './components/PaymentsView';
+import { RankingsView } from './components/RankingsView';
 import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
 import { WalkthroughView } from './components/WalkthroughView';
@@ -67,6 +71,8 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'walkthrough', label: 'Walkthrough', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
+  { id: 'payments', label: 'Payments', Icon: Banknote },
+  { id: 'rankings', label: 'Rankings', Icon: Award },
   { id: 'demographics', label: 'Demographics', Icon: PieChart },
   { id: 'business', label: 'Business', Icon: BarChart3 },
   { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
@@ -997,6 +1003,28 @@ export default function App() {
               onToggleTask={handleToggleTask}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
               onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'payments' ? (
+            <PaymentsView
+              activeUser={activeUser}
+              clients={clients}
+              overrideEst={businessMetrics.overrideEst}
+              onOpenRankings={() => setTab('rankings')}
+            />
+          ) : null}
+
+          {tab === 'rankings' ? (
+            <RankingsView
+              activeUser={activeUser}
+              issuedPaidAP={clients
+                .filter(
+                  (c) =>
+                    (c.ownerId === activeUser.id || !c.ownerId) &&
+                    (c.stage === 'issued' || c.policy?.status === 'issued')
+                )
+                .reduce((sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12, 0)}
             />
           ) : null}
 

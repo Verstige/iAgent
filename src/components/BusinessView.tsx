@@ -6,6 +6,7 @@ import {
   ClipboardCopy,
   DollarSign,
   FileText,
+  GitBranch,
   Info,
   Layers,
   ShieldCheck,
@@ -22,6 +23,7 @@ import type { AgentApplication, CrmClient, TeamMember, TeamRole } from '../types
 import { computeBusinessMetrics } from '../utils/assistantEngine';
 import { formatCurrency, todayISO, uid } from '../utils/storage';
 import { GlassCard, SegmentedControl } from './GlassUI';
+import { OverridesModal } from './OverridesModal';
 
 export function BusinessView({
   clients,
@@ -48,6 +50,7 @@ export function BusinessView({
 }) {
   const [scope, setScope] = useState<'team' | 'personal'>('team');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showOverridesModal, setShowOverridesModal] = useState(false);
   const [recruitedApps, setRecruitedApps] = useState<AgentApplication[]>([]);
 
   // Load applicants who picked this Leader (or anyone in their downline) under "Referred By"
@@ -191,6 +194,13 @@ export function BusinessView({
               { value: 'personal', label: 'My Personal Book' },
             ]}
           />
+          <button
+            type="button"
+            onClick={() => setShowOverridesModal(true)}
+            className="glass-btn rounded-full px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <GitBranch className="w-4 h-4 text-emerald-500" /> Overrides &amp; Analytics
+          </button>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
@@ -736,6 +746,25 @@ export function BusinessView({
           </p>
         </GlassCard>
       )}
+
+      {showOverridesModal ? (
+        <OverridesModal
+          activeUser={activeUser}
+          rows={leaderboard.map((row) => ({
+            member: row.member,
+            ap: row.ap,
+            issued: row.issued,
+            spreadFromActive:
+              row.member.id === activeUser.id
+                ? 0
+                : Math.max(0, activeUser.compLevel - row.member.compLevel),
+            overrideForActive: row.overrideForActive,
+          }))}
+          totalTeamAP={leaderboard.reduce((s, r) => s + r.ap, 0)}
+          overrideEst={metrics.overrideEst}
+          onClose={() => setShowOverridesModal(false)}
+        />
+      ) : null}
 
       {showAddModal ? (
         <AddMemberModal

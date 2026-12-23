@@ -86,6 +86,8 @@ export function HomeView({
         writtenCount={submittedOrPending}
         issuedCount={issuedClients.length}
         onSavePassport={onSavePassport}
+        onOpenRankings={() => onNavigate('rankings')}
+        onOpenPayments={() => onNavigate('payments')}
         onToast={onToast}
       />
 

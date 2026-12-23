@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  Award,
   Camera,
   Check,
   ChevronDown,
@@ -8,10 +9,12 @@ import {
   Edit3,
   Globe,
   Shield,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { US_STATES } from '../data/carriers';
+import { getBonusProgress, getCurrentRank, getNextRank } from '../data/compensationData';
 import { CARRIER_APPROVAL_TIMELINES } from '../data/onboardingSteps';
 import type { TeamMember } from '../types';
 import { formatCurrency } from '../utils/storage';
@@ -49,6 +52,8 @@ export function AgentPassportCard({
   writtenCount,
   issuedCount,
   onSavePassport,
+  onOpenRankings,
+  onOpenPayments,
   onToast,
 }: {
   user: TeamMember;
@@ -62,6 +67,8 @@ export function AgentPassportCard({
     writingNumbers?: Record<string, string>;
     avatarData?: string;
   }) => Promise<void> | void;
+  onOpenRankings?: () => void;
+  onOpenPayments?: () => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -143,6 +150,17 @@ export function AgentPassportCard({
   const savedCount = savedNums.filter((n) => n.value.trim().length > 0).length;
 
   const mrzName = (user.name || 'AGENT').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, '<');
+
+  const compLevel = Math.max(80, Math.min(145, user.compLevel || 80));
+  const currentRank = getCurrentRank(compLevel);
+  const nextRank = getNextRank(compLevel);
+  const nextTargetIP = nextRank?.producerIP || nextRank?.builderIP || 0;
+  const rankProgressPct = nextRank
+    ? Math.max(0, Math.min(100, (issuedPaidAP / Math.max(1, nextTargetIP)) * 100))
+    : 100;
+  const remainingForNextRank = nextRank ? Math.max(0, nextTargetIP - issuedPaidAP) : 0;
+  const careerScalePct = Math.max(4, Math.min(100, ((compLevel - 80) / (145 - 80)) * 100));
+  const bonusInfo = getBonusProgress(issuedPaidAP);
 
   return (
     <>
@@ -244,6 +262,24 @@ export function AgentPassportCard({
                     Admin
                   </span>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={onOpenRankings}
+                  className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 dark:bg-white/[0.07] border border-[var(--accent)]/40 text-[var(--accent)] backdrop-blur-md inline-flex items-center gap-1 hover:bg-[var(--accent-soft)] transition-colors cursor-pointer tabular-nums"
+                  title="Set by upline · Click to view full ranking structure"
+                >
+                  <Award className="w-3 h-3" /> {compLevel}% Comp
+                </button>
+                {bonusInfo.unlocked ? (
+                  <button
+                    type="button"
+                    onClick={onOpenPayments}
+                    className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 hover:bg-emerald-500/25 transition-colors cursor-pointer tabular-nums"
+                    title="View unlocked bonus inside Payments"
+                  >
+                    <Sparkles className="w-3 h-3" /> {formatCurrency(bonusInfo.unlocked.bonus)} Bonus
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -323,6 +359,70 @@ export function AgentPassportCard({
             <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
               {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'} · Paid IP
             </p>
+          </div>
+        </div>
+
+        {/* Transparent Commission Progression Bar (80% → 145% + Next Rank Goal) */}
+        <div className="relative flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-transparent border border-[var(--divider)] text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-primary)] tabular-nums">
+                {compLevel}% · {currentRank.title}
+              </span>
+              {nextRank ? (
+                <span className="text-[var(--text-muted)] text-[11.5px]">
+                  Next goal: <strong className="text-[var(--accent)] tabular-nums">{nextRank.level}%</strong>
+                </span>
+              ) : (
+                <span className="text-emerald-500 text-[11.5px] font-semibold">Top Partner Tier</span>
+              )}
+            </div>
+            <div className="flex items-center gap-3 text-[11.5px] font-semibold">
+              {onOpenPayments ? (
+                <button
+                  type="button"
+                  onClick={onOpenPayments}
+                  className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  Payments &amp; Bonuses →
+                </button>
+              ) : null}
+              {onOpenRankings ? (
+                <button
+                  type="button"
+                  onClick={onOpenRankings}
+                  className="text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Ranking Guide →
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* 80% → Next Rank visual progress meter */}
+          <div className="h-2.5 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden relative">
+            <div
+              className="h-full rounded-full transition-all duration-700 ease-out"
+              style={{
+                width: `${nextRank ? Math.max(4, rankProgressPct) : careerScalePct}%`,
+                background: 'linear-gradient(90deg, #0a84ff 0%, #38bdf8 55%, #10b981 100%)',
+                boxShadow: '0 0 12px rgba(10,132,255,0.45)',
+              }}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
+            <span>Start: 80%</span>
+            {nextRank ? (
+              <span>
+                {remainingForNextRank > 0
+                  ? `${formatCurrency(remainingForNextRank)} more IP for ${nextRank.level}% (${nextRank.producerIP ? `${formatCurrency(nextRank.producerIP)} Personal` : `${formatCurrency(nextRank.builderIP || 0)} Team`} × 2 consec. mos)`
+                  : `Target volume met! Hold 2 consecutive months for ${nextRank.level}%`}
+              </span>
+            ) : (
+              <span>Max 145% contract reached</span>
+            )}
+            <span>Max: 145%</span>
           </div>
         </div>
 

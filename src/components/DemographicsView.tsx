@@ -108,7 +108,8 @@ export function DemographicsView({
         ? 'term_mortgage'
         : 'final_expense';
     const matchingBand =
-      AGE_BAND_ANALYTICS.find((b) => age <= b.midpointAge + 4) || AGE_BAND_ANALYTICS[5];
+      AGE_BAND_ANALYTICS.find((b) => age <= b.midpointAge + 4) ||
+      AGE_BAND_ANALYTICS[AGE_BAND_ANALYTICS.length - 1];
 
     return {
       id: uid('prof'),
