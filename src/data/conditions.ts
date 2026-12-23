@@ -65,7 +65,7 @@ export const HEALTH_CONDITIONS: HealthCondition[] = [
     id: 'afib',
     name: 'Atrial fibrillation (A-fib)',
     category: 'Heart & Circulation',
-    keywords: ['afib', 'arrhythmia', 'irregular heartbeat', 'eliquis', 'xarelto', 'warfarin', 'coumadin'],
+    keywords: ['afib', 'a-fib', 'arrhythmia', 'irregular heartbeat', 'eliquis', 'xarelto', 'warfarin', 'coumadin'],
     rules: {
       americo: { status: 'depends', detail: 'Select 1 or 2 (Select 2 at best if smoker)' },
       mutual_of_omaha: { status: 'decline', detail: 'Decline if dx, treated or on meds in last 2 yrs' },

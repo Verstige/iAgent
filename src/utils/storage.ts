@@ -1,10 +1,11 @@
-import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS } from '../data/seedData';
-import type { AgentSettings, CrmClient, CrmTask } from '../types';
+import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from '../data/seedData';
+import type { AgentSettings, CrmClient, CrmTask, TeamMember } from '../types';
 
 const KEYS = {
   clients: 'iagent_clients_v1',
   tasks: 'iagent_tasks_v1',
   settings: 'iagent_settings_v1',
+  team: 'iagent_team_v1',
 };
 
 function safeParse<T>(raw: string | null, fallback: T): T {
@@ -19,7 +20,10 @@ function safeParse<T>(raw: string | null, fallback: T): T {
 export function loadClients(): CrmClient[] {
   const existing = localStorage.getItem(KEYS.clients);
   if (existing === null) return DEMO_CLIENTS;
-  return safeParse<CrmClient[]>(existing, DEMO_CLIENTS);
+  return safeParse<CrmClient[]>(existing, DEMO_CLIENTS).map((c) => ({
+    ...c,
+    ownerId: c.ownerId || 'user-owner',
+  }));
 }
 
 export function saveClients(clients: CrmClient[]) {
@@ -44,6 +48,21 @@ export function saveTasks(tasks: CrmTask[]) {
   }
 }
 
+export function loadTeam(): TeamMember[] {
+  const existing = localStorage.getItem(KEYS.team);
+  if (existing === null) return DEMO_TEAM;
+  const parsed = safeParse<TeamMember[]>(existing, DEMO_TEAM);
+  return parsed.length > 0 ? parsed : DEMO_TEAM;
+}
+
+export function saveTeam(team: TeamMember[]) {
+  try {
+    localStorage.setItem(KEYS.team, JSON.stringify(team));
+  } catch {
+    // ignore
+  }
+}
+
 export function loadSettings(): AgentSettings {
   const existing = localStorage.getItem(KEYS.settings);
   if (existing === null) return DEFAULT_SETTINGS;
@@ -58,12 +77,18 @@ export function saveSettings(settings: AgentSettings) {
   }
 }
 
-export function exportJsonBackup(clients: CrmClient[], tasks: CrmTask[], settings: AgentSettings) {
+export function exportJsonBackup(
+  clients: CrmClient[],
+  tasks: CrmTask[],
+  settings: AgentSettings,
+  team?: TeamMember[]
+) {
   const payload = {
     app: 'iAgent — FFL Carrier Guide & CRM',
     exportedAt: new Date().toISOString(),
     clients,
     tasks,
+    team,
     settings,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -75,8 +100,10 @@ export function exportJsonBackup(clients: CrmClient[], tasks: CrmTask[], setting
   URL.revokeObjectURL(url);
 }
 
-export function exportClientsCsv(clients: CrmClient[]) {
+export function exportClientsCsv(clients: CrmClient[], team?: TeamMember[]) {
+  const memberMap = new Map((team || []).map((m) => [m.id, m.name]));
   const headers = [
+    'Owner',
     'Name',
     'Stage',
     'Phone',
@@ -104,6 +131,7 @@ export function exportClientsCsv(clients: CrmClient[]) {
     const mo = c.policy?.monthlyPremium ?? '';
     const ap = typeof mo === 'number' ? mo * 12 : '';
     return [
+      memberMap.get(c.ownerId || '') || 'Owner',
       c.name,
       c.stage,
       c.phone,

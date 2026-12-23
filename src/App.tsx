@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   Bell,
   BookOpen,
   Compass,
@@ -10,6 +11,8 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
+import { AssistantSheet } from './components/AssistantSheet';
+import { BusinessView } from './components/BusinessView';
 import { CrmView } from './components/CrmView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
@@ -19,24 +22,28 @@ import { TasksView } from './components/TasksView';
 import { WalkthroughView } from './components/WalkthroughView';
 import { CLIENT_ARCHETYPES } from './data/carriers';
 import { CONDITION_MAP } from './data/conditions';
-import { DEMO_CLIENTS, DEMO_TASKS } from './data/seedData';
+import { DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from './data/seedData';
 import type {
   AgentSettings,
   AppTab,
   CrmClient,
   CrmTask,
+  TeamMember,
   ToastMessage,
   WalkthroughState,
 } from './types';
+import { computeBusinessMetrics } from './utils/assistantEngine';
 import {
   exportJsonBackup,
   formatCurrency,
   loadClients,
   loadSettings,
   loadTasks,
+  loadTeam,
   saveClients,
   saveSettings,
   saveTasks,
+  saveTeam,
   todayISO,
   uid,
 } from './utils/storage';
@@ -46,6 +53,7 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'walkthrough', label: 'Walkthrough', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
+  { id: 'business', label: 'Business', Icon: BarChart3 },
   { id: 'lookup', label: 'Lookup', Icon: BookOpen },
   { id: 'tasks', label: 'Tasks', Icon: Bell },
 ];
@@ -54,6 +62,7 @@ export default function App() {
   const [settings, setSettings] = useState<AgentSettings>(() => loadSettings());
   const [clients, setClients] = useState<CrmClient[]>(() => loadClients());
   const [tasks, setTasks] = useState<CrmTask[]>(() => loadTasks());
+  const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
   const [tab, setTab] = useState<AppTab>('home');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -77,7 +86,18 @@ export default function App() {
   // Persist to localStorage
   useEffect(() => saveClients(clients), [clients]);
   useEffect(() => saveTasks(tasks), [tasks]);
+  useEffect(() => saveTeam(team), [team]);
   useEffect(() => saveSettings(settings), [settings]);
+
+  const activeUser = useMemo(
+    () => team.find((m) => m.id === settings.activeUserId) || team[0],
+    [team, settings.activeUserId]
+  );
+
+  const businessMetrics = useMemo(
+    () => computeBusinessMetrics(activeUser.id, clients, team),
+    [activeUser.id, clients, team]
+  );
 
   const result = useMemo(() => evaluateWalkthrough(walkthrough), [walkthrough]);
 
@@ -191,6 +211,7 @@ export default function App() {
     } else {
       const newClient: CrmClient = {
         id: uid('client'),
+        ownerId: activeUser.id,
         name: displayName,
         phone: walkthrough.clientPhone,
         email: walkthrough.clientEmail,
@@ -425,8 +446,26 @@ export default function App() {
                   <Settings className="w-4 h-4" />
                 </button>
               </div>
-              <div className="px-2 py-1 text-[11px] text-[var(--text-muted)] truncate">
-                {settings.agentName} · NPN {settings.npn || '—'}
+              <div className="px-1 py-1 text-[11px] text-[var(--text-muted)]">
+                <select
+                  className="glass-input !py-1.5 !px-2.5 !text-[11.5px] font-semibold"
+                  value={activeUser.id}
+                  onChange={(e) => {
+                    const nextUser = team.find((m) => m.id === e.target.value);
+                    setSettings((s) => ({
+                      ...s,
+                      activeUserId: e.target.value,
+                      agentName: nextUser?.name || s.agentName,
+                    }));
+                  }}
+                  aria-label="Active account"
+                >
+                  {team.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>
@@ -505,7 +544,9 @@ export default function App() {
               tasks={tasks}
               selectedClientId={selectedClientId}
               onSelectClient={setSelectedClientId}
-              onAddClient={(c) => setClients((prev) => [c, ...prev])}
+              onAddClient={(c) =>
+                setClients((prev) => [{ ...c, ownerId: c.ownerId || activeUser.id }, ...prev])
+              }
               onUpdateClient={(updated) =>
                 setClients((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
               }
@@ -516,6 +557,38 @@ export default function App() {
               onAddTask={(t) => setTasks((prev) => [t, ...prev])}
               onToggleTask={handleToggleTask}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'business' ? (
+            <BusinessView
+              clients={clients}
+              team={team}
+              activeUser={activeUser}
+              onSwitchUser={(userId) => {
+                const next = team.find((m) => m.id === userId);
+                setSettings((s) => ({
+                  ...s,
+                  activeUserId: userId,
+                  agentName: next?.name || s.agentName,
+                }));
+              }}
+              onAddMember={(m) => setTeam((prev) => [...prev, m])}
+              onUpdateMember={(updated) =>
+                setTeam((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+              }
+              onDeleteMember={(memberId) => {
+                setClients((prev) =>
+                  prev.map((c) => (c.ownerId === memberId ? { ...c, ownerId: 'user-owner' } : c))
+                );
+                setTeam((prev) => prev.filter((m) => m.id !== memberId));
+                if (settings.activeUserId === memberId) {
+                  setSettings((s) => ({ ...s, activeUserId: 'user-owner' }));
+                }
+                pushToast('Team Member Removed', 'Their clients moved to the owner account.', 'info');
+              }}
+              onOpenClient={handleOpenClient}
               onToast={pushToast}
             />
           ) : null}
@@ -572,14 +645,16 @@ export default function App() {
           onChange={setSettings}
           onClose={() => setShowSettings(false)}
           onExportJson={() => {
-            exportJsonBackup(clients, tasks, settings);
+            exportJsonBackup(clients, tasks, settings, team);
             pushToast('Backup Exported', 'JSON snapshot downloaded.', 'success');
           }}
           onResetDemo={() => {
             setClients(DEMO_CLIENTS);
             setTasks(DEMO_TASKS);
+            setTeam(DEMO_TEAM);
+            setSettings((s) => ({ ...s, activeUserId: 'user-owner', agentName: DEMO_TEAM[0].name }));
             setShowSettings(false);
-            pushToast('Demo Data Restored', '6 sample clients & tasks loaded.', 'success');
+            pushToast('Demo Data Restored', '8 sample clients, 4 team members & tasks loaded.', 'success');
           }}
           onClearAll={() => {
             if (window.confirm('Clear all clients and tasks? Consider exporting JSON first.')) {
@@ -593,6 +668,20 @@ export default function App() {
           onRequestBrowserAlerts={handleRequestBrowserAlerts}
         />
       ) : null}
+
+      <AssistantSheet
+        context={{
+          settings,
+          clients,
+          tasks,
+          team,
+          activeUser,
+          downlineIds: businessMetrics.scopeIds,
+        }}
+        onNavigate={setTab}
+        onOpenClient={handleOpenClient}
+        onToast={pushToast}
+      />
 
       <ToastHost
         toasts={toasts}

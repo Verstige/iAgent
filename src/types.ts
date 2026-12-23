@@ -16,7 +16,7 @@ export type CoverageGoal =
   | 'fast_no_exam'
   | 'iul_cash_value';
 
-export type AppTab = 'home' | 'walkthrough' | 'crm' | 'lookup' | 'tasks';
+export type AppTab = 'home' | 'walkthrough' | 'crm' | 'business' | 'lookup' | 'tasks';
 
 export type AppearanceMode = 'light' | 'dark';
 
@@ -228,8 +228,26 @@ export interface ContractPacket {
   notes: string;
 }
 
+export type TeamRole = 'owner' | 'leader' | 'agent';
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  npn: string;
+  role: TeamRole;
+  compLevel: number; // e.g., 110, 95, 85 (%)
+  uplineId?: string;
+  inviteCode: string;
+  active: boolean;
+  joinedAt: string;
+  isDemo?: boolean;
+}
+
 export interface CrmClient {
   id: string;
+  ownerId?: string; // TeamMember.id — auto-tracks producer & upline roll-up
   name: string;
   phone: string;
   email: string;
@@ -281,6 +299,7 @@ export interface AgentSettings {
   npn: string;
   phone: string;
   email: string;
+  activeUserId: string;
   appearance: AppearanceMode;
   defaultMode: WalkthroughMode;
   browserAlertsEnabled: boolean;
