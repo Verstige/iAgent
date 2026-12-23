@@ -55,8 +55,7 @@ export function HomeView({
       {/* Hero Launch Card */}
       <GlassCard variant="strong" className="p-6 md:p-7 relative overflow-hidden">
         <div
-          className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-35 blur-3xl"
-          style={{ background: 'linear-gradient(135deg, #38bdf8, #818cf8, #34d399)' }}
+          className="hero-glow absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-35 blur-3xl"
         />
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">

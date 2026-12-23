@@ -71,7 +71,7 @@ export default function App() {
       root.classList.remove('dark');
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', settings.appearance === 'dark' ? '#070b14' : '#eef4ff');
+    if (meta) meta.setAttribute('content', settings.appearance === 'dark' ? '#000000' : '#eef4ff');
   }, [settings.appearance]);
 
   // Persist to localStorage
@@ -336,38 +336,9 @@ export default function App() {
     <div className="min-h-screen relative">
       {/* Ambient Liquid Glass Mesh Background */}
       <div className="ambient-canvas" aria-hidden="true">
-        <div
-          className="ambient-orb"
-          style={{
-            width: 460,
-            height: 460,
-            top: '-10%',
-            left: '-8%',
-            background: 'rgba(56, 189, 248, 0.36)',
-          }}
-        />
-        <div
-          className="ambient-orb"
-          style={{
-            width: 420,
-            height: 420,
-            top: '8%',
-            right: '-6%',
-            background: 'rgba(167, 139, 250, 0.32)',
-            animationDelay: '-6s',
-          }}
-        />
-        <div
-          className="ambient-orb"
-          style={{
-            width: 440,
-            height: 440,
-            bottom: '-12%',
-            right: '14%',
-            background: 'rgba(52, 211, 153, 0.28)',
-            animationDelay: '-12s',
-          }}
-        />
+        <div className="ambient-orb ambient-orb-1" />
+        <div className="ambient-orb ambient-orb-2" />
+        <div className="ambient-orb ambient-orb-3" />
       </div>
 
       <div className="relative z-10 flex min-h-screen">

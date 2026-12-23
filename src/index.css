@@ -32,28 +32,28 @@
 
 html.dark {
   color-scheme: dark;
-  --bg-base: #070b14;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --bg-base: #000000;
+  --text-primary: #f5f7fa;
+  --text-secondary: #c4cad4;
+  --text-muted: #8a93a2;
 
-  --glass-bg: rgba(19, 27, 46, 0.56);
-  --glass-bg-strong: rgba(23, 33, 56, 0.76);
-  --glass-bg-subtle: rgba(255, 255, 255, 0.06);
-  --glass-bg-elevated: rgba(20, 29, 49, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-border-outer: rgba(255, 255, 255, 0.08);
-  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.28);
-  --glass-shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.58), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --glass-bg: rgba(14, 14, 17, 0.72);
+  --glass-bg-strong: rgba(18, 18, 22, 0.84);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.055);
+  --glass-bg-elevated: rgba(16, 16, 20, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.13);
+  --glass-border-outer: rgba(10, 132, 255, 0.14);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.48);
+  --glass-shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.78), 0 4px 16px rgba(0, 0, 0, 0.55);
 
-  --accent: #38bdf8;
-  --accent-strong: #0ea5e9;
-  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent: #0a84ff;
+  --accent-strong: #0071e3;
+  --accent-soft: rgba(10, 132, 255, 0.18);
 
-  --input-bg: rgba(15, 23, 42, 0.58);
-  --input-border: rgba(255, 255, 255, 0.14);
-  --pill-bg: rgba(255, 255, 255, 0.09);
+  --input-bg: rgba(10, 10, 13, 0.82);
+  --input-border: rgba(255, 255, 255, 0.13);
+  --pill-bg: rgba(255, 255, 255, 0.08);
   --divider: rgba(255, 255, 255, 0.09);
 }
 
@@ -92,19 +92,68 @@ body,
 
 html.dark .ambient-canvas {
   background:
-    radial-gradient(58% 52% at 12% 10%, rgba(14, 165, 233, 0.25), transparent 64%),
-    radial-gradient(50% 48% at 88% 14%, rgba(139, 92, 246, 0.24), transparent 60%),
-    radial-gradient(52% 52% at 82% 88%, rgba(16, 185, 129, 0.18), transparent 62%),
-    radial-gradient(45% 45% at 18% 84%, rgba(244, 63, 94, 0.16), transparent 60%),
-    linear-gradient(155deg, #060a14 0%, #0a1020 50%, #0b1424 100%);
+    radial-gradient(50% 42% at 10% 6%, rgba(10, 132, 255, 0.14), transparent 62%),
+    radial-gradient(45% 40% at 90% 16%, rgba(0, 113, 227, 0.10), transparent 62%),
+    radial-gradient(46% 42% at 75% 92%, rgba(10, 132, 255, 0.09), transparent 64%),
+    #000000;
 }
 
 .ambient-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(72px);
+  filter: blur(80px);
   opacity: 0.65;
   animation: drift 22s ease-in-out infinite alternate;
+}
+
+.ambient-orb-1 {
+  width: 460px;
+  height: 460px;
+  top: -10%;
+  left: -8%;
+  background: rgba(56, 189, 248, 0.36);
+}
+
+.ambient-orb-2 {
+  width: 420px;
+  height: 420px;
+  top: 8%;
+  right: -6%;
+  background: rgba(167, 139, 250, 0.32);
+  animation-delay: -6s;
+}
+
+.ambient-orb-3 {
+  width: 440px;
+  height: 440px;
+  bottom: -12%;
+  right: 14%;
+  background: rgba(52, 211, 153, 0.28);
+  animation-delay: -12s;
+}
+
+html.dark .ambient-orb-1 {
+  background: rgba(10, 132, 255, 0.18);
+  opacity: 0.55;
+}
+
+html.dark .ambient-orb-2 {
+  background: rgba(0, 102, 255, 0.12);
+  opacity: 0.45;
+}
+
+html.dark .ambient-orb-3 {
+  background: rgba(56, 189, 248, 0.10);
+  opacity: 0.4;
+}
+
+.hero-glow {
+  background: linear-gradient(135deg, #38bdf8, #818cf8, #34d399);
+}
+
+html.dark .hero-glow {
+  background: linear-gradient(135deg, #0a84ff, #0055cc, #0ea5e9);
+  opacity: 0.22;
 }
 
 @keyframes drift {
