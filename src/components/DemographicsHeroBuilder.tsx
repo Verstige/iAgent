@@ -94,26 +94,28 @@ function lensFromGoal(goal: CoverageGoal): PolicyLens {
 }
 
 export function DemographicsHeroBuilder({
-  externalBand,
+  initialBand,
   onLaunchProfile,
   onToast,
 }: {
-  externalBand?: AgeBandAnalytics | null;
+  initialBand?: AgeBandAnalytics | null;
   onLaunchProfile: (preset: ClientProfilePreset) => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [mounted, setMounted] = useState(false);
   const [presetTitle, setPresetTitle] = useState('');
-  const [age, setAge] = useState(54);
+  const [age, setAge] = useState(initialBand?.midpointAge ?? 54);
   const [gender, setGender] = useState<'female' | 'male' | 'other'>('female');
   const [stateCode, setStateCode] = useState('TX');
   const [tobacco, setTobacco] = useState<'non_smoker' | 'smoker' | 'recent_quit'>('non_smoker');
-  const [goal, setGoal] = useState<CoverageGoal>('final_expense');
-  const [lens, setLens] = useState<PolicyLens>('whole_life');
+  const [goal, setGoal] = useState<CoverageGoal>(initialBand?.typicalGoal ?? 'final_expense');
+  const [lens, setLens] = useState<PolicyLens>(
+    initialBand ? lensFromGoal(initialBand.typicalGoal) : 'whole_life'
+  );
   const [horizon, setHorizon] = useState<10 | 20 | 30>(20);
   const [monthlyIncome, setMonthlyIncome] = useState(2100);
-  const [monthlyBudget, setMonthlyBudget] = useState(85);
-  const [coverageAmount, setCoverageAmount] = useState(25000);
+  const [monthlyBudget, setMonthlyBudget] = useState(initialBand?.avgMonthlyBudget ?? 85);
+  const [coverageAmount, setCoverageAmount] = useState(initialBand?.avgFaceAmount ?? 25000);
   const [birthDay, setBirthDay] = useState(14);
   const [legacySsi, setLegacySsi] = useState(false);
   const [focusYear, setFocusYear] = useState<number>(20);
@@ -122,16 +124,6 @@ export function DemographicsHeroBuilder({
     const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
   }, []);
-
-  // Sync smoothly if a cohort pill from below triggers "Sync to Builder"
-  useEffect(() => {
-    if (!externalBand) return;
-    setAge(externalBand.midpointAge);
-    setGoal(externalBand.typicalGoal);
-    setLens(lensFromGoal(externalBand.typicalGoal));
-    setCoverageAmount(externalBand.avgFaceAmount);
-    setMonthlyBudget(externalBand.avgMonthlyBudget);
-  }, [externalBand]);
 
   const applyBand = (b: AgeBandAnalytics) => {
     setAge(b.midpointAge);

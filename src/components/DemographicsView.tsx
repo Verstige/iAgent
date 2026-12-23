@@ -61,7 +61,8 @@ export function DemographicsView({
     <div className="flex flex-col gap-6 animate-in">
       {/* #1 FIRST HERO TOOL: Interactive Live Demographic Preset Builder + Animated Gradient Graph */}
       <DemographicsHeroBuilder
-        externalBand={syncedBand}
+        key={syncedBand ? `${syncedBand.id}-${syncedBand.midpointAge}` : 'default-hero'}
+        initialBand={syncedBand}
         onLaunchProfile={onLaunchProfile}
         onToast={onToast}
       />
