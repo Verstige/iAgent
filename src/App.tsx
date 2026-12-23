@@ -29,6 +29,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
 import { WalkthroughView } from './components/WalkthroughView';
 import { CLIENT_ARCHETYPES } from './data/carriers';
+import type { ClientProfilePreset } from './data/clientProfiles';
 import { CONDITION_MAP } from './data/conditions';
 import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from './data/seedData';
 import { api, type AuthUser } from './services/api';
@@ -436,6 +437,30 @@ export default function App() {
     });
     setTab('walkthrough');
     pushToast(`Preset Loaded: ${preset.title}`, preset.lead, 'info');
+  };
+
+  const handleLaunchProfile = (preset: ClientProfilePreset) => {
+    setWalkthrough({
+      ...createInitialWalkthrough(settings.defaultMode),
+      goal: preset.goal,
+      age: preset.age,
+      gender: preset.gender,
+      state: preset.state,
+      tobacco: preset.tobacco,
+      coverageAmount: preset.coverageAmount,
+      monthlyBudget: preset.monthlyBudget,
+      selectedConditions: [...preset.selectedConditions],
+      followUpAnswers: { ...(preset.followUpAnswers || {}) },
+      selectedMedications: [...(preset.selectedMedications || [])],
+      notes: preset.notes || '',
+      step: 0,
+    });
+    setTab('walkthrough');
+    pushToast(
+      `Profile Loaded: ${preset.title}`,
+      `${preset.age}${preset.gender === 'female' ? 'F' : preset.gender === 'male' ? 'M' : ''} · $${preset.monthlyBudget}/mo · ${formatCurrency(preset.coverageAmount)}`,
+      'info'
+    );
   };
 
   const handleOpenWalkthroughForClient = (client: CrmClient) => {
@@ -934,6 +959,7 @@ export default function App() {
               tasks={tasks}
               onNavigate={setTab}
               onLaunchArchetype={handleLaunchArchetype}
+              onLaunchProfile={handleLaunchProfile}
               onOpenClient={handleOpenClient}
               onToggleTask={handleToggleTask}
               onSavePassport={handleSavePassport}

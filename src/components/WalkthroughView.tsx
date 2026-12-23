@@ -31,6 +31,7 @@ import type {
   WalkthroughState,
 } from '../types';
 import { formatCurrency } from '../utils/storage';
+import { BestFitModal } from './BestFitModal';
 import { CarrierDot, GlassCard, SegmentedControl, StatusPill } from './GlassUI';
 import { LiveMatchRail } from './LiveMatchRail';
 
@@ -77,6 +78,7 @@ export function WalkthroughView({
   const [condCategory, setCondCategory] = useState<string>('All');
   const [medSearch, setMedSearch] = useState('');
   const [createFollowUpTask, setCreateFollowUpTask] = useState(true);
+  const [showBestFitModal, setShowBestFitModal] = useState(false);
 
   const isTermGoal =
     state.goal === 'mortgage_protection' ||
@@ -145,6 +147,11 @@ export function WalkthroughView({
   const goStep = (step: number) => {
     const clamped = Math.max(0, Math.min(3, step));
     setField('step', clamped);
+    if (clamped === 3) {
+      setShowBestFitModal(true);
+    } else {
+      setShowBestFitModal(false);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -881,6 +888,27 @@ export function WalkthroughView({
           {/* STEP 3: FULL RESULTS GAME PLAN */}
           {state.step === 3 ? (
             <div className="flex flex-col gap-5">
+              {/* Quick Re-open Live Quote Pop-Up Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 glass-subtle rounded-2xl px-4 py-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                  <p className="text-[13px] font-semibold truncate">
+                    Live Estimate: <span className="tabular-nums font-bold">${state.monthlyBudget}/mo</span> ·{' '}
+                    <span className="tabular-nums font-bold text-emerald-500 dark:text-emerald-400">
+                      {formatCurrency(state.monthlyBudget * 12)} AP
+                    </span>{' '}
+                    · <span className="tabular-nums">{formatCurrency(state.coverageAmount)}</span> face
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBestFitModal(true)}
+                  className="primary-glass-btn rounded-full px-4 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Adjust Quote Window
+                </button>
+              </div>
+
               {/* GI or Term Pivot Alert Banner */}
               {result.giTriggered ? (
                 <GlassCard className="p-5 border-amber-500/40 bg-amber-500/12 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -1193,6 +1221,19 @@ export function WalkthroughView({
           </div>
         ) : null}
       </div>
+
+      {/* Frosted Best-Fit Policy Pop-Up with Real-Time Monthly ↔ Annual ↔ Coverage Adjuster */}
+      {showBestFitModal ? (
+        <BestFitModal
+          state={state}
+          result={result}
+          onAdjustBudget={(monthlyBudget, coverageAmount) =>
+            onChange({ ...state, monthlyBudget, coverageAmount })
+          }
+          onSaveToCrm={onSaveToCrm}
+          onClose={() => setShowBestFitModal(false)}
+        />
+      ) : null}
     </div>
   );
 }

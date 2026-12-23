@@ -11,11 +11,13 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { CLIENT_ARCHETYPES, QUICK_RULES } from '../data/carriers';
+import { CLIENT_ARCHETYPES } from '../data/carriers';
+import type { ClientProfilePreset } from '../data/clientProfiles';
 import type { AgentSettings, AppTab, CarrierContact, CrmClient, CrmTask, TeamMember } from '../types';
 import { formatCurrency, todayISO } from '../utils/storage';
 import { AgentPassportCard } from './AgentPassportCard';
 import { CarrierContactsWidget } from './CarrierContactsWidget';
+import { ClientProfilesSection } from './ClientProfilesSection';
 import { CarrierChip, GlassCard } from './GlassUI';
 
 export function HomeView({
@@ -24,6 +26,7 @@ export function HomeView({
   tasks,
   onNavigate,
   onLaunchArchetype,
+  onLaunchProfile,
   onOpenClient,
   onToggleTask,
   onSavePassport,
@@ -35,6 +38,7 @@ export function HomeView({
   tasks: CrmTask[];
   onNavigate: (tab: AppTab) => void;
   onLaunchArchetype: (preset: (typeof CLIENT_ARCHETYPES)[number]) => void;
+  onLaunchProfile: (preset: ClientProfilePreset) => void;
   onOpenClient: (clientId: string) => void;
   onToggleTask: (taskId: string) => void;
   onSavePassport: (payload: {
@@ -309,24 +313,11 @@ export function HomeView({
         </GlassCard>
       </div>
 
-      {/* Quick Rules Cheat Sheet (p30) */}
-      <GlassCard className="p-5">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-[15px] font-bold flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-500" />
-            Quick Rules Cheat Sheet
-          </h2>
-          <span className="text-[11px] text-[var(--text-muted)]">From FFL Carrier Training Guide</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {QUICK_RULES.map((rule) => (
-            <div key={rule.label} className="glass-subtle rounded-2xl px-3.5 py-2.5">
-              <p className="text-[12px] font-bold text-[var(--text-primary)]">{rule.label}</p>
-              <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">{rule.answer}</p>
-            </div>
-          ))}
-        </div>
-      </GlassCard>
+      {/* Upgraded Demographic Client Profiles & Playbook (replaces static Quick Rules Cheat Sheet) */}
+      <ClientProfilesSection
+        onLaunchProfile={onLaunchProfile}
+        onToast={onToast}
+      />
     </div>
   );
 }
