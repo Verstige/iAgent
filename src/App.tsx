@@ -1084,7 +1084,10 @@ export default function App() {
             <button
               key={id}
               type="button"
-              onClick={() => setTab(id)}
+              onClick={() => {
+                if (id === 'onboarding') setOpenExamOnOnboarding(false);
+                setTab(id);
+              }}
               className={`relative flex-1 rounded-[22px] py-2 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
                 active ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)]'
               }`}
@@ -1107,7 +1110,12 @@ export default function App() {
           settings={settings}
           isCloud={isCloud}
           isLeader={canSeeBusiness}
+          avatarData={activeUser.avatarData}
           inviteCode={activeUser.inviteCode}
+          onSaveAvatar={async (avatarData) => {
+            await handleSavePassport({ avatarData });
+            pushToast(avatarData ? 'Profile Photo Updated' : 'Photo Removed', undefined, 'success');
+          }}
           onChange={handleUpdateSettings}
           onClose={() => setShowSettings(false)}
           onExportJson={() => {

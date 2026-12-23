@@ -12,6 +12,7 @@ import {
 import { US_STATES } from '../data/carriers';
 import { CARRIER_APPROVAL_TIMELINES } from '../data/onboardingSteps';
 import type { TeamMember } from '../types';
+import { formatCurrency } from '../utils/storage';
 import { GlassCard } from './GlassUI';
 
 function resizeImageToDataUrl(file: File, maxSize = 280): Promise<string> {
@@ -42,11 +43,19 @@ function resizeImageToDataUrl(file: File, maxSize = 280): Promise<string> {
 export function AgentPassportCard({
   user,
   agencyName,
+  writingAP,
+  issuedPaidAP,
+  writtenCount,
+  issuedCount,
   onSavePassport,
   onToast,
 }: {
   user: TeamMember;
   agencyName: string;
+  writingAP: number;
+  issuedPaidAP: number;
+  writtenCount: number;
+  issuedCount: number;
   onSavePassport: (payload: {
     npn?: string;
     licenseState?: string;
@@ -152,18 +161,23 @@ export function AgentPassportCard({
           aria-hidden="true"
         />
 
-        {/* Top Passport Header */}
-        <div className="relative flex items-center justify-between gap-2 border-b border-[var(--divider)] pb-3">
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[var(--accent)]" />
-            <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
-              Agent Passport · Producer ID
-            </span>
+        {/* Top Passport Header with Integrated Welcome Greeting */}
+        <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-[var(--divider)] pb-3">
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
+                Agent Passport · Producer ID
+              </span>
+            </div>
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight mt-0.5">
+              Welcome back, {user.name.split(' ')[0] || 'Agent'}
+            </h1>
           </div>
           <button
             type="button"
             onClick={openEdit}
-            className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Edit3 className="w-3 h-3" /> Edit Passport
           </button>
@@ -171,7 +185,7 @@ export function AgentPassportCard({
 
         {/* Identity Row */}
         <div className="relative flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="relative group shrink-0 w-fit">
+          <div className="relative shrink-0 w-fit">
             <div className="w-20 h-24 rounded-2xl overflow-hidden border-2 border-[var(--accent)]/45 shadow-lg bg-gradient-to-br from-[#0a84ff]/20 to-slate-900/40 flex items-center justify-center">
               {user.avatarData ? (
                 <img
@@ -185,15 +199,17 @@ export function AgentPassportCard({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full primary-glass-btn flex items-center justify-center cursor-pointer shadow-md"
-              title="Upload passport photo"
-              aria-label="Upload passport photo"
-            >
-              <Camera className="w-3.5 h-3.5" />
-            </button>
+            {!user.avatarData ? (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full primary-glass-btn flex items-center justify-center cursor-pointer shadow-md"
+                title="Upload passport photo"
+                aria-label="Upload passport photo"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
             <input
               ref={fileRef}
               type="file"
@@ -268,6 +284,40 @@ export function AgentPassportCard({
                 )}
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Live Production Strip: Current Writing & Issued Paid (IP) */}
+        <div className="relative grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                Current Writing (Pending)
+              </p>
+              <p className="text-2xl font-bold mt-0.5">{formatCurrency(writingAP)}</p>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                {writtenCount} submitted / pending app{writtenCount === 1 ? '' : 's'}
+              </p>
+            </div>
+            <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-white/60 dark:bg-black/40 text-[var(--accent)]">
+              AP
+            </span>
+          </div>
+          <div className="rounded-2xl p-3.5 bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Issued Paid (IP)
+              </p>
+              <p className="text-2xl font-bold mt-0.5 text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(issuedPaidAP)}
+              </p>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'}
+              </p>
+            </div>
+            <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+              IP
+            </span>
           </div>
         </div>
 

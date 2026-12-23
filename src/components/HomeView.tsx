@@ -49,9 +49,21 @@ export function HomeView({
 }) {
   const today = todayISO();
   const activeLeads = clients.filter((c) => c.stage !== 'issued').length;
-  const submittedOrPending = clients.filter(
+  const submittedOrPendingClients = clients.filter(
     (c) => c.stage === 'app_submitted' || c.stage === 'pending_uw'
-  ).length;
+  );
+  const submittedOrPending = submittedOrPendingClients.length;
+  const issuedClients = clients.filter(
+    (c) => c.stage === 'issued' || c.policy?.status === 'issued'
+  );
+  const writingAP = submittedOrPendingClients.reduce(
+    (sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12,
+    0
+  );
+  const issuedPaidAP = issuedClients.reduce(
+    (sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12,
+    0
+  );
   const totalAP = clients.reduce((sum, c) => {
     const mo = c.policy?.monthlyPremium || 0;
     return sum + mo * 12;
@@ -60,95 +72,87 @@ export function HomeView({
   const overdueCount = tasks.filter((t) => !t.completed && t.dueDate < today).length;
 
   const clientById = new Map(clients.map((c) => [c.id, c]));
-  const firstName = settings.agentName.split(' ')[0] || 'Agent';
-
-  const greeting = 'Welcome back';
 
   return (
     <div className="flex flex-col gap-5 animate-in">
-      {/* Hero Launch Card */}
-      <GlassCard variant="strong" className="p-6 md:p-7 relative overflow-hidden">
-        <div
-          className="hero-glow absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-35 blur-3xl"
-        />
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 glass-subtle text-[11px] font-semibold text-[var(--accent)]">
-              <Sparkles className="w-3.5 h-3.5" />
-              {settings.agencyName}
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-              {greeting}, {firstName}
-            </h1>
-            <p className="text-[14px] md:text-[15px] text-[var(--text-secondary)] leading-relaxed">
-              Launch the live call walkthrough to match clients against all 5 carriers, check knockout
-              medications in seconds, and drop a contract-ready packet straight into your CRM.
-            </p>
-            <div className="flex flex-wrap items-center gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => onNavigate('walkthrough')}
-                className="primary-glass-btn rounded-full px-5 py-2.5 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Compass className="w-4 h-4" />
-                Start Call Walkthrough
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('lookup')}
-                className="glass-btn rounded-full px-4 py-2.5 text-[13.5px] font-semibold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Zap className="w-4 h-4 text-amber-500" />
-                Rx &amp; Knockout Lookup
-              </button>
-            </div>
-          </div>
+      {/* #1 Hero Section: Agent Passport (includes Welcome back greeting, Photo, Writing AP & Issued Paid) */}
+      <AgentPassportCard
+        user={activeUser}
+        agencyName={settings.agencyName}
+        writingAP={writingAP}
+        issuedPaidAP={issuedPaidAP}
+        writtenCount={submittedOrPending}
+        issuedCount={issuedClients.length}
+        onSavePassport={onSavePassport}
+        onToast={onToast}
+      />
 
-          <div className="grid grid-cols-2 gap-3 shrink-0 lg:w-[300px]">
-            <div className="glass-subtle rounded-2xl p-3.5">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
-                <Users className="w-3.5 h-3.5" /> Active Leads
-              </p>
-              <p className="text-2xl font-bold mt-1">{activeLeads}</p>
-            </div>
-            <div className="glass-subtle rounded-2xl p-3.5">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
-                <ClipboardList className="w-3.5 h-3.5" /> Pending Apps
-              </p>
-              <p className="text-2xl font-bold mt-1">{submittedOrPending}</p>
-            </div>
-            <div className="glass-subtle rounded-2xl p-3.5">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
-                <Bell className="w-3.5 h-3.5" /> Due Today
-              </p>
-              <p className="text-2xl font-bold mt-1 flex items-baseline gap-1.5">
-                {openTasksToday.length}
-                {overdueCount > 0 ? (
-                  <span className="text-[11px] font-semibold text-rose-500">{overdueCount} late</span>
-                ) : null}
-              </p>
-            </div>
-            <div className="glass-subtle rounded-2xl p-3.5">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5" /> Tracked AP
-              </p>
-              <p className="text-xl font-bold mt-1.5 truncate">{formatCurrency(totalAP)}</p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* Clean Social-Widget Stats Strip right below the Passport */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5 text-[var(--accent)]" /> Active Leads
+          </p>
+          <p className="text-2xl font-bold mt-1">{activeLeads}</p>
+        </GlassCard>
+        <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+            <ClipboardList className="w-3.5 h-3.5 text-amber-500" /> Pending Apps
+          </p>
+          <p className="text-2xl font-bold mt-1">{submittedOrPending}</p>
+        </GlassCard>
+        <GlassCard onClick={() => onNavigate('tasks')} className="p-4 hover:scale-[1.01] transition-transform">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+            <Bell className="w-3.5 h-3.5 text-rose-500" /> Due Today
+          </p>
+          <p className="text-2xl font-bold mt-1 flex items-baseline gap-1.5">
+            {openTasksToday.length}
+            {overdueCount > 0 ? (
+              <span className="text-[11px] font-semibold text-rose-500">{overdueCount} late</span>
+            ) : null}
+          </p>
+        </GlassCard>
+        <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> Tracked AP
+          </p>
+          <p className="text-2xl font-bold mt-1 truncate">{formatCurrency(totalAP)}</p>
+        </GlassCard>
+      </div>
 
-      {/* Agent Passport & Carrier Customer Service Widget */}
+      {/* Action Launcher Bar + Carrier Customer Service Widget */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <div className="xl:col-span-7">
-          <AgentPassportCard
-            user={activeUser}
-            agencyName={settings.agencyName}
-            onSavePassport={onSavePassport}
-            onToast={onToast}
-          />
-        </div>
+        <GlassCard className="p-5 xl:col-span-7 flex flex-col justify-between gap-4">
+          <div className="space-y-1.5">
+            <h2 className="text-[17px] font-bold flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+              Ready for your next call?
+            </h2>
+            <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
+              Launch the live call walkthrough to match clients against all 5 carriers, screen
+              knockout medications in seconds, and drop a contract-ready packet into your CRM.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('walkthrough')}
+              className="primary-glass-btn rounded-full px-5 py-2.5 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Compass className="w-4 h-4" />
+              Start Call Walkthrough
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('lookup')}
+              className="glass-btn rounded-full px-4 py-2.5 text-[13.5px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Zap className="w-4 h-4 text-amber-500" />
+              Rx &amp; Knockout Lookup
+            </button>
+          </div>
+        </GlassCard>
         <div className="xl:col-span-5">
           <CarrierContactsWidget
             contacts={activeUser.carrierContacts || []}

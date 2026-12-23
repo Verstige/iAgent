@@ -1,12 +1,36 @@
-import { useState } from 'react';
-import { Bell, Check, ClipboardCopy, Download, LogOut, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Bell, Camera, Check, ClipboardCopy, Download, LogOut, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
 import type { AgentSettings } from '../types';
 import { GlassCard } from './GlassUI';
+
+function resizeAvatar(file: File, maxSize = 280): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas unavailable'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export function SettingsModal({
   settings,
   isCloud,
   isLeader,
+  avatarData,
   inviteCode,
   onChange,
   onClose,
@@ -16,11 +40,13 @@ export function SettingsModal({
   onRequestBrowserAlerts,
   onCopyInvite,
   onSaveInviteCode,
+  onSaveAvatar,
   onLogout,
 }: {
   settings: AgentSettings;
   isCloud?: boolean;
   isLeader?: boolean;
+  avatarData?: string;
   inviteCode?: string;
   onChange: (next: AgentSettings) => void;
   onClose: () => void;
@@ -30,11 +56,31 @@ export function SettingsModal({
   onRequestBrowserAlerts: () => void;
   onCopyInvite?: () => void;
   onSaveInviteCode?: (newCode: string) => Promise<{ ok: boolean; error?: string }>;
+  onSaveAvatar?: (dataUrl: string) => Promise<void> | void;
   onLogout?: () => void;
 }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [draftCode, setDraftCode] = useState(inviteCode || '');
   const [savingCode, setSavingCode] = useState(false);
   const [codeMsg, setCodeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const initials = (settings.agentName || 'AG')
+    .trim()
+    .split(/\s+/)
+    .map((s) => s[0]?.toUpperCase() || '')
+    .join('')
+    .slice(0, 2);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onSaveAvatar) return;
+    try {
+      const dataUrl = await resizeAvatar(file, 280);
+      await onSaveAvatar(dataUrl);
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
 
   const generateCode = () => {
     const initials = (settings.agentName || 'AG')
@@ -96,6 +142,51 @@ export function SettingsModal({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Profile Photo Uploader (always accessible here after camera badge hides on Passport) */}
+        <div className="glass-subtle rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-16 rounded-xl overflow-hidden border border-[var(--accent)]/40 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+              {avatarData ? (
+                <img src={avatarData} alt={settings.agentName} className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-base font-bold text-[var(--accent)]">{initials}</span>
+              )}
+            </div>
+            <div>
+              <p className="text-[12.5px] font-bold">Profile Photo</p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Displayed on your Agent Passport.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5" /> {avatarData ? 'Change' : 'Upload'}
+            </button>
+            {avatarData && onSaveAvatar ? (
+              <button
+                type="button"
+                onClick={() => onSaveAvatar('')}
+                className="rounded-full p-1.5 text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                title="Remove photo"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleAvatarUpload}
+            />
+          </div>
         </div>
 
         {/* Invite Code Viewer / Custom Creator */}
