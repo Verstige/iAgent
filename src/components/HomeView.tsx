@@ -19,7 +19,6 @@ import { CarrierContactsWidget } from './CarrierContactsWidget';
 import { CarrierChip, GlassCard } from './GlassUI';
 
 export function HomeView({
-  settings,
   activeUser,
   clients,
   tasks,
@@ -30,7 +29,7 @@ export function HomeView({
   onSavePassport,
   onToast,
 }: {
-  settings: AgentSettings;
+  settings?: AgentSettings;
   activeUser: TeamMember;
   clients: CrmClient[];
   tasks: CrmTask[];
@@ -75,10 +74,9 @@ export function HomeView({
 
   return (
     <div className="flex flex-col gap-5 animate-in">
-      {/* #1 Hero Section: Agent Passport (includes Welcome back greeting, Photo, Writing AP & Issued Paid) */}
+      {/* #1 Hero Section: Agent Passport (clean transparent display numbers, Welcome back inside) */}
       <AgentPassportCard
         user={activeUser}
-        agencyName={settings.agencyName}
         writingAP={writingAP}
         issuedPaidAP={issuedPaidAP}
         writtenCount={submittedOrPending}
@@ -90,22 +88,22 @@ export function HomeView({
       {/* Clean Social-Widget Stats Strip right below the Passport */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-[var(--accent)]" /> Active Leads
           </p>
-          <p className="text-2xl font-bold mt-1">{activeLeads}</p>
+          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5">{activeLeads}</p>
         </GlassCard>
         <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
             <ClipboardList className="w-3.5 h-3.5 text-amber-500" /> Pending Apps
           </p>
-          <p className="text-2xl font-bold mt-1">{submittedOrPending}</p>
+          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5">{submittedOrPending}</p>
         </GlassCard>
         <GlassCard onClick={() => onNavigate('tasks')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
             <Bell className="w-3.5 h-3.5 text-rose-500" /> Due Today
           </p>
-          <p className="text-2xl font-bold mt-1 flex items-baseline gap-1.5">
+          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5 flex items-baseline gap-1.5">
             {openTasksToday.length}
             {overdueCount > 0 ? (
               <span className="text-[11px] font-semibold text-rose-500">{overdueCount} late</span>
@@ -113,10 +111,10 @@ export function HomeView({
           </p>
         </GlassCard>
         <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> Tracked AP
           </p>
-          <p className="text-2xl font-bold mt-1 truncate">{formatCurrency(totalAP)}</p>
+          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5 truncate">{formatCurrency(totalAP)}</p>
         </GlassCard>
       </div>
 

@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardCopy,
   Edit3,
   Globe,
@@ -42,7 +44,6 @@ function resizeImageToDataUrl(file: File, maxSize = 280): Promise<string> {
 
 export function AgentPassportCard({
   user,
-  agencyName,
   writingAP,
   issuedPaidAP,
   writtenCount,
@@ -51,7 +52,6 @@ export function AgentPassportCard({
   onToast,
 }: {
   user: TeamMember;
-  agencyName: string;
   writingAP: number;
   issuedPaidAP: number;
   writtenCount: number;
@@ -65,6 +65,7 @@ export function AgentPassportCard({
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [showNumbers, setShowNumbers] = useState(false);
   const [npn, setNpn] = useState(user.npn || '');
   const [licenseState, setLicenseState] = useState(user.licenseState || 'MD');
   const [writingNumbers, setWritingNumbers] = useState<Record<string, string>>(user.writingNumbers || {});
@@ -145,48 +146,53 @@ export function AgentPassportCard({
 
   return (
     <>
-      <GlassCard variant="strong" className="p-5 md:p-6 relative overflow-hidden flex flex-col gap-4">
-        {/* Subtle passport guilloche dot/grid texture */}
+      <GlassCard variant="strong" className="p-6 md:p-8 relative overflow-hidden flex flex-col gap-6">
+        {/* Subtle ambient refraction glow — no busy dot grid */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-[0.07] dark:opacity-[0.12]"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 1px 1px, #0a84ff 1px, transparent 0)',
-            backgroundSize: '20px 20px',
-          }}
+          className="absolute -top-28 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-20 dark:opacity-[0.16] blur-3xl bg-[#0a84ff]"
           aria-hidden="true"
         />
         <div
-          className="hero-glow absolute -bottom-24 -right-20 w-64 h-64 rounded-full pointer-events-none opacity-25 blur-3xl"
+          className="absolute -bottom-28 -left-20 w-64 h-64 rounded-full pointer-events-none opacity-15 dark:opacity-[0.10] blur-3xl bg-emerald-400"
           aria-hidden="true"
         />
 
-        {/* Top Passport Header with Integrated Welcome Greeting */}
-        <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-[var(--divider)] pb-3">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
-                Agent Passport · Producer ID
-              </span>
-            </div>
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight mt-0.5">
-              Welcome back, {user.name.split(' ')[0] || 'Agent'}
-            </h1>
+        {/* Top Bar */}
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
+              Agent Passport · Producer ID
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={openEdit}
-            className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Edit3 className="w-3 h-3" /> Edit Passport
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNumbers((v) => !v)}
+              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Shield className="w-3 h-3 text-[var(--accent)]" />
+              Agent #s ({savedCount}/{savedNums.length})
+              {showNumbers ? (
+                <ChevronUp className="w-3 h-3 opacity-60" />
+              ) : (
+                <ChevronDown className="w-3 h-3 opacity-60" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={openEdit}
+              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Edit3 className="w-3 h-3" /> Edit
+            </button>
+          </div>
         </div>
 
         {/* Identity Row */}
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
           <div className="relative shrink-0 w-fit">
-            <div className="w-20 h-24 rounded-2xl overflow-hidden border-2 border-[var(--accent)]/45 shadow-lg bg-gradient-to-br from-[#0a84ff]/20 to-slate-900/40 flex items-center justify-center">
+            <div className="w-[74px] h-[88px] md:w-[82px] md:h-[98px] rounded-[20px] overflow-hidden ring-1 ring-white/25 dark:ring-white/15 shadow-xl bg-gradient-to-br from-[#0a84ff]/20 to-slate-900/40 flex items-center justify-center">
               {user.avatarData ? (
                 <img
                   src={user.avatarData}
@@ -219,161 +225,161 @@ export function AgentPassportCard({
             />
           </div>
 
-          <div className="min-w-0 flex-1 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5">
-            <div className="col-span-2 sm:col-span-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Full Name
+          <div className="min-w-0 flex-1 flex flex-col gap-2.5">
+            <div>
+              <p className="text-[12.5px] font-medium text-[var(--text-muted)]">
+                Welcome back, {user.name.split(' ')[0] || 'Agent'}
               </p>
               <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                <h2 className="text-lg md:text-xl font-bold tracking-tight truncate">{user.name}</h2>
+                <h1 className="text-2xl md:text-[28px] font-bold tracking-tight leading-tight truncate">
+                  {user.name}
+                </h1>
                 {user.isLeader || user.role === 'owner' || user.role === 'leader' ? (
-                  <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/35">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                     ★ Leader
                   </span>
                 ) : null}
                 {user.isAdmin ? (
-                  <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent)] text-white">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent)] text-white">
                     Admin
                   </span>
                 ) : null}
               </div>
-              <p className="text-[12px] text-[var(--text-secondary)] truncate">{agencyName}</p>
             </div>
 
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                NIPR / NPN
-              </p>
+            {/* Clean inline metadata row (transparent, zero box clutter) */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
               <button
                 type="button"
                 onClick={() => (user.npn ? copyText('npn', 'NPN', user.npn) : openEdit())}
-                className="text-[13.5px] font-bold inline-flex items-center gap-1 hover:text-[var(--accent)] cursor-pointer mt-0.5"
+                className="inline-flex items-center gap-1.5 text-left hover:text-[var(--accent)] transition-colors cursor-pointer"
               >
-                {user.npn || 'Add NPN'}
+                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  NPN
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {user.npn || 'Add'}
+                </span>
                 {user.npn ? (
                   copiedKey === 'npn' ? (
                     <Check className="w-3 h-3 text-emerald-500" />
                   ) : (
-                    <ClipboardCopy className="w-3 h-3 opacity-60" />
+                    <ClipboardCopy className="w-3 h-3 opacity-45" />
                   )
                 ) : null}
               </button>
-            </div>
 
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Resident State
-              </p>
-              <p className="text-[13.5px] font-bold mt-0.5">{user.licenseState || '—'}</p>
-            </div>
+              <div className="inline-flex items-center gap-1.5">
+                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  State
+                </span>
+                <span className="font-semibold">{user.licenseState || '—'}</span>
+              </div>
 
-            <div className="col-span-2 sm:col-span-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Invite Code
-              </p>
               <button
                 type="button"
                 onClick={() => copyText('invite', 'Invite Code', user.inviteCode)}
-                className="text-[12.5px] font-bold text-[var(--accent)] inline-flex items-center gap-1 cursor-pointer mt-0.5"
+                className="inline-flex items-center gap-1.5 text-left hover:opacity-80 transition-opacity cursor-pointer"
               >
-                {user.inviteCode}
+                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Code
+                </span>
+                <span className="font-semibold text-[var(--accent)] tracking-wide">
+                  {user.inviteCode}
+                </span>
                 {copiedKey === 'invite' ? (
                   <Check className="w-3 h-3 text-emerald-500" />
                 ) : (
-                  <ClipboardCopy className="w-3 h-3 opacity-60" />
+                  <ClipboardCopy className="w-3 h-3 opacity-45 text-[var(--accent)]" />
                 )}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Live Production Strip: Current Writing & Issued Paid (IP) */}
-        <div className="relative grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                Current Writing (Pending)
-              </p>
-              <p className="text-2xl font-bold mt-0.5">{formatCurrency(writingAP)}</p>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                {writtenCount} submitted / pending app{writtenCount === 1 ? '' : 's'}
-              </p>
-            </div>
-            <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-white/60 dark:bg-black/40 text-[var(--accent)]">
-              AP
-            </span>
-          </div>
-          <div className="rounded-2xl p-3.5 bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Issued Paid (IP)
-              </p>
-              <p className="text-2xl font-bold mt-0.5 text-emerald-600 dark:text-emerald-400">
-                {formatCurrency(issuedPaidAP)}
-              </p>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'}
-              </p>
-            </div>
-            <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-              IP
-            </span>
-          </div>
-        </div>
-
-        {/* Carrier Writing / Agent Numbers Grid */}
-        <div className="relative pt-1">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-[var(--accent)]" />
-              Carrier Writing / Agent Numbers ({savedCount}/{savedNums.length})
+        {/* Striking Transparent Production Hero — Big Display Numbers */}
+        <div className="relative grid grid-cols-1 sm:grid-cols-2 border-t border-b border-[var(--divider)] py-6 sm:py-7 gap-6 sm:gap-0 sm:divide-x divide-[var(--divider)] bg-transparent">
+          <div className="sm:pr-8 flex flex-col gap-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_#0a84ff]" />
+              Current Writing · Pending
             </p>
-            <button
-              type="button"
-              onClick={openEdit}
-              className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
-            >
-              {savedCount === 0 ? '+ Add Numbers' : 'Update'}
-            </button>
+            <p className="text-[44px] sm:text-[52px] md:text-[58px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
+              {formatCurrency(writingAP)}
+            </p>
+            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+              {writtenCount} pending app{writtenCount === 1 ? '' : 's'} · Annualized AP
+            </p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            {savedNums.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() =>
-                  c.value ? copyText(`wn-${c.key}`, `${c.name} Agent #`, c.value) : openEdit()
-                }
-                className="glass-subtle rounded-xl px-2.5 py-2 text-left hover:border-[var(--accent)]/40 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-bold text-[var(--text-muted)] truncate">
-                    {c.name}
-                  </span>
-                  {c.value ? (
-                    copiedKey === `wn-${c.key}` ? (
-                      <Check className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
-                    ) : (
-                      <ClipboardCopy className="w-2.5 h-2.5 opacity-45 shrink-0" />
-                    )
-                  ) : null}
-                </div>
-                <p
-                  className={`text-[12px] font-bold truncate mt-0.5 ${
-                    c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]/70 font-medium'
-                  }`}
-                >
-                  {c.value || 'Not added'}
-                </p>
-              </button>
-            ))}
+
+          <div className="sm:pl-8 flex flex-col gap-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+              Issued Paid
+            </p>
+            <p className="text-[44px] sm:text-[52px] md:text-[58px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
+              {formatCurrency(issuedPaidAP)}
+            </p>
+            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+              {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'} · Paid IP
+            </p>
           </div>
         </div>
 
-        {/* MRZ Passport Strip */}
-        <div className="relative rounded-xl bg-black/5 dark:bg-black/45 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[var(--text-muted)] truncate border border-[var(--glass-border-outer)]">
+        {/* Collapsible Carrier Writing / Agent Numbers Drawer (keeps Passport clean) */}
+        {showNumbers ? (
+          <div className="relative animate-in">
+            <div className="flex items-center justify-between mb-2.5">
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Saved Carrier Writing / Agent Numbers
+              </p>
+              <button
+                type="button"
+                onClick={openEdit}
+                className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                {savedCount === 0 ? '+ Add Numbers' : 'Update'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {savedNums.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() =>
+                    c.value ? copyText(`wn-${c.key}`, `${c.name} Agent #`, c.value) : openEdit()
+                  }
+                  className="glass-subtle rounded-xl px-3 py-2 text-left hover:border-[var(--accent)]/40 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] truncate">
+                      {c.name}
+                    </span>
+                    {c.value ? (
+                      copiedKey === `wn-${c.key}` ? (
+                        <Check className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <ClipboardCopy className="w-2.5 h-2.5 opacity-45 shrink-0" />
+                      )
+                    ) : null}
+                  </div>
+                  <p
+                    className={`text-[12px] font-bold truncate mt-0.5 tabular-nums ${
+                      c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]/60 font-medium'
+                    }`}
+                  >
+                    {c.value || 'Not added'}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Minimal Transparent MRZ Footer */}
+        <p className="relative font-mono text-[9.5px] tracking-[0.18em] text-[var(--text-muted)]/55 truncate -mt-2">
           P&lt;USA{mrzName}&lt;&lt;&lt;&lt;NPN{user.npn || '00000000'}&lt;&lt;{user.licenseState || 'US'}&lt;&lt;IAGENT
-        </div>
+        </p>
       </GlassCard>
 
       {/* Edit Passport Modal */}
