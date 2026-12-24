@@ -39,18 +39,40 @@ export function LandingView({
   const [showApplyModal, setShowApplyModal] = useState(false);
 
   return (
-    <div className="min-h-screen relative flex flex-col">
+    <div
+      className="min-h-screen relative flex flex-col bg-[#050d0a] text-slate-100"
+      style={
+        {
+          '--accent': '#10b981',
+          '--accent-soft': 'rgba(16, 185, 129, 0.18)',
+          '--text-primary': '#f1f5f9',
+          '--text-secondary': 'rgba(226, 232, 240, 0.72)',
+          '--text-muted': 'rgba(148, 163, 184, 0.75)',
+          backgroundImage:
+            'radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.22), transparent 42%), radial-gradient(circle at 82% 28%, rgba(5, 150, 105, 0.16), transparent 40%), linear-gradient(180deg, #050d0a 0%, #071410 50%, #040a08 100%)',
+        } as React.CSSProperties
+      }
+    >
       {/* Ambient Liquid Glass Mesh Background */}
-      <div className="ambient-canvas" aria-hidden="true">
-        <div className="ambient-orb ambient-orb-1" />
-        <div className="ambient-orb ambient-orb-2" />
-        <div className="ambient-orb ambient-orb-3" />
+      <div className="ambient-canvas opacity-60" aria-hidden="true">
+        <div className="ambient-orb ambient-orb-1" style={{ background: 'rgba(16,185,129,0.28)' }} />
+        <div className="ambient-orb ambient-orb-2" style={{ background: 'rgba(52,211,153,0.18)' }} />
+        <div className="ambient-orb ambient-orb-3" style={{ background: 'rgba(6,95,70,0.32)' }} />
       </div>
 
       {/* Floating Glass Navbar */}
       <header className="relative z-20 px-4 pt-4 md:px-8 max-w-[1240px] w-full mx-auto">
-        <div className="glass-strong rounded-full px-4 py-2.5 flex items-center justify-between gap-3">
-          <img src="/brand/iagent-logo.png" alt="iAgent" className="brand-wordmark w-[138px] sm:w-[174px] h-auto object-contain" />
+        <div className="glass-strong rounded-full px-4 py-2.5 flex items-center justify-between gap-3 border border-emerald-400/20 bg-slate-950/55">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/brand/iagent-mark-v4.svg"
+              alt="iAgent"
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl object-contain"
+            />
+            <span className="text-lg sm:text-xl font-bold tracking-tight text-white">
+              i<span className="text-emerald-400">Agent</span>
+            </span>
+          </div>
 
           <nav className="hidden md:flex items-center gap-6 text-[13px] font-semibold text-[var(--text-secondary)]">
             <a href="#features" className="hover:text-[var(--text-primary)] transition-colors">
