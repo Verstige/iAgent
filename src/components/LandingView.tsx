@@ -60,9 +60,12 @@ export function LandingView({
         <div className="ambient-orb ambient-orb-3" style={{ background: 'rgba(6,95,70,0.32)' }} />
       </div>
 
-      {/* Floating Glass Navbar */}
-      <header className="relative z-20 px-4 pt-4 md:px-8 max-w-[1240px] w-full mx-auto">
-        <div className="glass-strong rounded-full px-4 py-2.5 flex items-center justify-between gap-3 border border-emerald-400/20 bg-slate-950/55">
+      {/* Floating Glass Navbar flush at top */}
+      <header
+        className="sticky top-0 z-30 w-full border-b border-emerald-400/15 bg-black/90 backdrop-blur-xl"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
+        <div className="mx-auto flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-2.5">
             <img
               src="/brand/iagent-mark-v4.svg"
