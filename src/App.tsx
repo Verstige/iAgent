@@ -1229,6 +1229,21 @@ export default function App() {
             <AiOutreachView
               clients={clients}
               ownerName={activeUser.name}
+              onAddCalendarCallback={({ clientId, clientName, clientPhone, notes }) => {
+                const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+                upsertTask({
+                  id: uid('task'),
+                  clientId: clientId || undefined,
+                  title: `AI Callback: ${clientName}`,
+                  dueDate: `${tomorrow}T10:00:00`,
+                  completed: false,
+                  priority: 'high',
+                  category: 'call',
+                  notes: `${clientPhone ? `Phone: ${clientPhone} · ` : ''}${notes}`,
+                  createdAt: new Date().toISOString(),
+                });
+                pushToast(`Scheduled AI Callback for ${clientName} on ${tomorrow}`);
+              }}
               onSyncCallToCrm={({ clientId, clientName, clientPhone, summary, sentiment, durationSec, nextAction, transcript }) => {
                 const digits = String(clientPhone || '').replace(/\D/g, '').slice(-10);
                 const match = clients.find(

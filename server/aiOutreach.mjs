@@ -19,7 +19,7 @@ export async function initAiOutreachSchema(pool) {
       owner_id TEXT PRIMARY KEY,
       enabled BOOLEAN NOT NULL DEFAULT FALSE,
       auto_dial_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-      auto_sms_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      auto_sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
       trigger_stage TEXT NOT NULL DEFAULT 'new_lead',
       fallback_stage TEXT NOT NULL DEFAULT 'follow_up',
       openai_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
@@ -243,12 +243,18 @@ async function summarizeTranscript({ model, clientName, transcript }) {
     }
   }
 
-  // Local fallback summary when OPENAI_API_KEY is not configured yet
+  // Smart local summary when OPENAI_API_KEY is not configured yet
+  const clientTurns = (Array.isArray(transcript) ? transcript : []).filter((t) => t.role === 'client');
+  const firstClientLine = clientTurns[0]?.text ? ` Client opened with: "${clientTurns[0].text.slice(0, 90)}".` : '';
+  const lastClientLine =
+    clientTurns.length > 1 && clientTurns[clientTurns.length - 1]?.text
+      ? ` Final response: "${clientTurns[clientTurns.length - 1].text.slice(0, 90)}".`
+      : '';
   return {
-    summary: `Preview summary for ${clientName}: Call completed (${transcript.length} turns). Connect OPENAI_API_KEY for live GPT call summaries and extraction.`,
+    summary: `Call completed with ${clientName} (${transcript.length} turns).${firstClientLine}${lastClientLine}`.trim(),
     sentiment: 'positive',
-    nextAction: 'Send follow-up SMS with booking link and confirm best time to review quotes.',
-    extractedData: { turnsCaptured: transcript.length, mode: 'preview' },
+    nextAction: 'Review the recording & transcript, then follow up to confirm the best callback time.',
+    extractedData: { turnsCaptured: transcript.length, mode: 'local_summary' },
   };
 }
 

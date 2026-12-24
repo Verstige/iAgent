@@ -23,6 +23,12 @@ import { GlassCard } from './GlassUI';
 interface AiOutreachViewProps {
   clients: CrmClient[];
   ownerName: string;
+  onAddCalendarCallback?: (payload: {
+    clientId?: string | null;
+    clientName: string;
+    clientPhone: string;
+    notes: string;
+  }) => void;
   onSyncCallToCrm?: (payload: {
     clientId?: string | null;
     clientName: string;
@@ -269,7 +275,7 @@ interface AdminCustomerRow {
   remaining: number;
 }
 
-export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncCallToCrm }) => {
+export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncCallToCrm, onAddCalendarCallback }) => {
   const [subTab, setSubTab] = useState<SubTab>('queue');
   const [providers, setProviders] = useState<ProviderStatus>({
     openai: false,
@@ -1054,6 +1060,23 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <GlassBadge tone={statusTone(selectedCall.sentiment)}>{selectedCall.sentiment}</GlassBadge>
+                    {onAddCalendarCallback && (
+                      <GlassButton
+                        variant="secondary"
+                        onClick={() => {
+                          onAddCalendarCallback({
+                            clientId: selectedCall.clientId,
+                            clientName: selectedCall.clientName,
+                            clientPhone: selectedCall.clientPhone,
+                            notes: selectedCall.nextAction || selectedCall.summary || 'AI-booked callback',
+                          });
+                          showNotice('ok', `Added callback for ${selectedCall.clientName} to Calendar & Tasks!`);
+                        }}
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        Add to Calendar
+                      </GlassButton>
+                    )}
                     {onSyncCallToCrm && (
                       <GlassButton
                         variant="secondary"
