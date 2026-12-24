@@ -1218,7 +1218,33 @@ export default function App() {
           ) : null}
 
           {tab === 'ai_outreach' && canSeeAiOutreach ? (
-            <AiOutreachView clients={clients} ownerName={activeUser.name} />
+            <AiOutreachView
+              clients={clients}
+              ownerName={activeUser.name}
+              onSyncCallToCrm={({ clientId, clientName, clientPhone, summary, sentiment, durationSec, nextAction }) => {
+                const digits = String(clientPhone || '').replace(/\D/g, '').slice(-10);
+                const match = clients.find(
+                  (c) =>
+                    (clientId && c.id === clientId) ||
+                    (digits && String(c.phone || '').replace(/\D/g, '').slice(-10) === digits) ||
+                    c.name.toLowerCase() === clientName.toLowerCase()
+                );
+                if (!match) {
+                  pushToast(`No matching CRM client found for ${clientName}.`);
+                  return;
+                }
+                const stamp = new Date().toLocaleString();
+                const entry = `[AI Call · ${stamp} · ${durationSec}s · ${sentiment}]\n${summary}${
+                  nextAction ? `\nNext Action: ${nextAction}` : ''
+                }`;
+                upsertClient({
+                  ...match,
+                  notes: match.notes ? `${entry}\n\n${match.notes}` : entry,
+                  updatedAt: new Date().toISOString(),
+                });
+                pushToast(`Synced AI call summary to ${match.name}'s CRM notes.`);
+              }}
+            />
           ) : null}
 
           {tab === 'admin' ? (

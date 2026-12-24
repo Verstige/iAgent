@@ -23,6 +23,15 @@ import { GlassCard } from './GlassUI';
 interface AiOutreachViewProps {
   clients: CrmClient[];
   ownerName: string;
+  onSyncCallToCrm?: (payload: {
+    clientId?: string | null;
+    clientName: string;
+    clientPhone: string;
+    summary: string;
+    sentiment: string;
+    durationSec: number;
+    nextAction?: string;
+  }) => void;
 }
 
 const TONE_CLASSES: Record<string, string> = {
@@ -212,7 +221,30 @@ interface BillingState {
   limitReached: boolean;
 }
 
-export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
+interface VoiceOption {
+  id: string;
+  name: string;
+  gender: string;
+  accent: string;
+  description: string;
+}
+
+interface AdminCustomerRow {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  agencyName: string;
+  planId: string;
+  planName: string;
+  status: string;
+  monthlyCredits: number;
+  creditsUsed: number;
+  addonCredits: number;
+  remaining: number;
+}
+
+export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncCallToCrm }) => {
   const [subTab, setSubTab] = useState<SubTab>('queue');
   const [providers, setProviders] = useState<ProviderStatus>({
     openai: false,
@@ -227,6 +259,14 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [plans, setPlans] = useState<BillingPlan[]>([]);
   const [packs, setPacks] = useState<CreditPack[]>([]);
+  const [twilioBalance, setTwilioBalance] = useState<{ balance: number | null; currency: string }>({
+    balance: null,
+    currency: 'USD',
+  });
+  const [voices, setVoices] = useState<VoiceOption[]>([]);
+  const [voiceSpeed, setVoiceSpeed] = useState(0.94);
+  const [voiceStability, setVoiceStability] = useState(0.42);
+  const [customers, setCustomers] = useState<AdminCustomerRow[]>([]);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
   const [smsPhone, setSmsPhone] = useState('');
   const [smsName, setSmsName] = useState('');
@@ -256,12 +296,18 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
   const refreshAll = async () => {
     setLoading(true);
     try {
-      const [statusRes, queueRes, callsRes, smsRes, billingRes] = await Promise.all([
+      const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes] = await Promise.all([
         api<{ providers: ProviderStatus; settings: OutreachSettings }>('/api/ai-outreach/status'),
         api<{ items: QueueItem[] }>('/api/ai-outreach/queue'),
         api<{ calls: CallRecord[] }>('/api/ai-outreach/calls'),
         api<{ messages: SmsMessage[] }>('/api/ai-outreach/messages'),
         api<{ billing: BillingState; plans: BillingPlan[]; packs: CreditPack[] }>('/api/billing/me'),
+        api<{ balance: number | null; currency: string }>('/api/ai-outreach/twilio-balance').catch(() => ({
+          balance: null,
+          currency: 'USD',
+        })),
+        api<{ voices: VoiceOption[] }>('/api/ai-outreach/voices').catch(() => ({ voices: [] })),
+        api<{ customers: AdminCustomerRow[] }>('/api/billing/admin/customers').catch(() => ({ customers: [] })),
       ]);
       setProviders(statusRes.providers);
       setSettings(statusRes.settings);
@@ -271,6 +317,9 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
       setBilling(billingRes.billing);
       setPlans(billingRes.plans);
       setPacks(billingRes.packs);
+      setTwilioBalance(balRes);
+      setVoices(voicesRes.voices);
+      setCustomers(custRes.customers);
       if (!selectedCallId && callsRes.calls[0]) setSelectedCallId(callsRes.calls[0].id);
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Could not load AI Outreach.');
@@ -454,6 +503,43 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
     }
   };
 
+  const handleApplyVoice = async () => {
+    if (!settings.elevenlabsVoiceId) return;
+    setBusy('voice');
+    try {
+      await api('/api/ai-outreach/agent/voice', {
+        method: 'POST',
+        body: JSON.stringify({
+          agentId: settings.elevenlabsAgentId,
+          voiceId: settings.elevenlabsVoiceId,
+          speed: voiceSpeed,
+          stability: voiceStability,
+        }),
+      });
+      showNotice('ok', 'Live ElevenLabs voice updated!');
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not update voice.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleAdjustCustomer = async (userId: string, body: { planId?: string; addCredits?: number; resetCycle?: boolean }) => {
+    setBusy(`cust_${userId}`);
+    try {
+      await api('/api/billing/admin/adjust', {
+        method: 'POST',
+        body: JSON.stringify({ userId, ...body }),
+      });
+      showNotice('ok', 'Customer billing updated.');
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not update customer.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleSaveSettings = async () => {
     setBusy('save');
     try {
@@ -594,6 +680,16 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
                 Est. Credits Burned
               </div>
               <div className="text-sm font-bold">{liveUsage.estCreditsUsed}</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                Twilio Balance
+              </div>
+              <div className="text-sm font-bold">
+                {twilioBalance.balance !== null
+                  ? `$${twilioBalance.balance.toFixed(2)} ${twilioBalance.currency}`
+                  : '—'}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -839,8 +935,28 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
                       {selectedCall.clientPhone} · {selectedCall.provider} · {selectedCall.durationSec}s
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <GlassBadge tone={statusTone(selectedCall.sentiment)}>{selectedCall.sentiment}</GlassBadge>
+                    {onSyncCallToCrm && (
+                      <GlassButton
+                        variant="secondary"
+                        onClick={() => {
+                          onSyncCallToCrm({
+                            clientId: selectedCall.clientId,
+                            clientName: selectedCall.clientName,
+                            clientPhone: selectedCall.clientPhone,
+                            summary: selectedCall.summary || 'AI call completed.',
+                            sentiment: selectedCall.sentiment,
+                            durationSec: selectedCall.durationSec,
+                            nextAction: selectedCall.nextAction,
+                          });
+                          showNotice('ok', `Synced call summary to CRM for ${selectedCall.clientName}.`);
+                        }}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Sync to CRM
+                      </GlassButton>
+                    )}
                     <GlassButton
                       variant="secondary"
                       onClick={() => void handleResummarize(selectedCall.id)}
@@ -852,8 +968,18 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
                   </div>
                 </div>
 
-                {selectedCall.recordingUrl && (
-                  <audio controls src={selectedCall.recordingUrl} className="w-full" />
+                {selectedCall.provider === 'elevenlabs' && selectedCall.status === 'completed' && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide opacity-60">
+                      Call Recording
+                    </div>
+                    <audio
+                      controls
+                      preload="none"
+                      src={selectedCall.recordingUrl || `/api/ai-outreach/calls/${selectedCall.id}/audio`}
+                      className="w-full"
+                    />
+                  </div>
                 )}
 
                 <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4">
@@ -1083,6 +1209,63 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
               ))}
             </div>
           </GlassCard>
+
+          {customers.length > 0 && (
+            <GlassCard className="space-y-3 p-5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-semibold uppercase tracking-wide opacity-60">
+                  Owner Panel · Subscribed Agents ({customers.length})
+                </div>
+                <GlassBadge tone="violet">Admin</GlassBadge>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-black/10 opacity-60 dark:border-white/10">
+                      <th className="py-2 pr-3">Agent</th>
+                      <th className="py-2 pr-3">Plan</th>
+                      <th className="py-2 pr-3">Used / Monthly</th>
+                      <th className="py-2 pr-3">Remaining</th>
+                      <th className="py-2 text-right">Quick Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customers.map((c) => (
+                      <tr key={c.userId} className="border-b border-black/5 dark:border-white/5">
+                        <td className="py-2 pr-3">
+                          <div className="font-semibold">{c.name}</div>
+                          <div className="text-[11px] opacity-60">{c.email}</div>
+                        </td>
+                        <td className="py-2 pr-3">{c.planName}</td>
+                        <td className="py-2 pr-3">
+                          {c.creditsUsed} / {c.monthlyCredits}
+                        </td>
+                        <td className="py-2 pr-3 font-semibold">{c.remaining}</td>
+                        <td className="py-2 text-right">
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              onClick={() => void handleAdjustCustomer(c.userId, { addCredits: 250 })}
+                              disabled={busy === `cust_${c.userId}`}
+                              className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                            >
+                              +250
+                            </button>
+                            <button
+                              onClick={() => void handleAdjustCustomer(c.userId, { resetCycle: true })}
+                              disabled={busy === `cust_${c.userId}`}
+                              className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </GlassCard>
+          )}
         </div>
       )}
 
@@ -1206,6 +1389,67 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
               onChange={(e) => setSettings((s) => ({ ...s, smsTemplateFirstTouch: e.target.value }))}
               className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
             />
+          </div>
+
+          <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <Volume2 className="h-4 w-4 text-sky-500" />
+                Live Voice Picker &amp; Human Inflection Tuning
+              </div>
+              <GlassButton
+                variant="secondary"
+                onClick={() => void handleApplyVoice()}
+                disabled={busy === 'voice' || !settings.elevenlabsVoiceId}
+              >
+                {busy === 'voice' ? 'Applying…' : 'Apply Voice Live'}
+              </GlassButton>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">Voice</label>
+                <select
+                  value={settings.elevenlabsVoiceId}
+                  onChange={(e) => setSettings((s) => ({ ...s, elevenlabsVoiceId: e.target.value }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                >
+                  <option value="">Select a voice…</option>
+                  {voices.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} {v.gender ? `(${v.gender})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">
+                  Speed: {voiceSpeed.toFixed(2)}x
+                </label>
+                <input
+                  type="range"
+                  min={0.8}
+                  max={1.1}
+                  step={0.01}
+                  value={voiceSpeed}
+                  onChange={(e) => setVoiceSpeed(Number(e.target.value))}
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">
+                  Stability: {voiceStability.toFixed(2)} (lower = more expressive)
+                </label>
+                <input
+                  type="range"
+                  min={0.3}
+                  max={0.8}
+                  step={0.02}
+                  value={voiceStability}
+                  onChange={(e) => setVoiceStability(Number(e.target.value))}
+                  className="w-full"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end">

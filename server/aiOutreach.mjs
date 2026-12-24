@@ -853,6 +853,118 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
+  app.get('/api/ai-outreach/twilio-balance', ...guard, async (_req, res) => {
+    try {
+      const sid = process.env.TWILIO_ACCOUNT_SID;
+      const token = process.env.TWILIO_AUTH_TOKEN;
+      if (!sid || !token) return res.json({ configured: false, balance: null, currency: 'USD' });
+      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Balance.json`, {
+        headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` },
+      });
+      if (!r.ok) return res.json({ configured: true, balance: null, currency: 'USD' });
+      const d = await r.json();
+      return res.json({
+        configured: true,
+        balance: Number(d.balance ?? 0),
+        currency: d.currency || 'USD',
+      });
+    } catch (err) {
+      console.error('[ai-outreach/twilio-balance]', err.message);
+      return res.json({ configured: true, balance: null, currency: 'USD' });
+    }
+  });
+
+  app.get('/api/ai-outreach/voices', ...guard, async (_req, res) => {
+    try {
+      const apiKey = process.env.ELEVENLABS_API_KEY;
+      if (!apiKey) return res.json({ voices: [] });
+      const r = await fetch('https://api.elevenlabs.io/v1/voices', {
+        headers: { 'xi-api-key': apiKey },
+      });
+      if (!r.ok) return res.json({ voices: [] });
+      const d = await r.json();
+      return res.json({
+        voices: (d.voices || []).map((v) => ({
+          id: v.voice_id,
+          name: v.name,
+          gender: v.labels?.gender || '',
+          accent: v.labels?.accent || '',
+          description: v.labels?.description || '',
+        })),
+      });
+    } catch (err) {
+      console.error('[ai-outreach/voices]', err.message);
+      return res.json({ voices: [] });
+    }
+  });
+
+  app.post('/api/ai-outreach/agent/voice', ...guard, async (req, res) => {
+    try {
+      const apiKey = process.env.ELEVENLABS_API_KEY;
+      const settings = await loadSettings(req.user.id);
+      const agentId = String(req.body?.agentId || settings.elevenlabsAgentId || process.env.ELEVENLABS_AGENT_ID || '').trim();
+      const voiceId = String(req.body?.voiceId || '').trim();
+      const speed = Math.max(0.7, Math.min(1.2, Number(req.body?.speed) || 0.94));
+      const stability = Math.max(0.2, Math.min(0.9, Number(req.body?.stability) || 0.42));
+      if (!apiKey || !agentId || !voiceId) {
+        return res.status(400).json({ error: 'ELEVENLABS_API_KEY, agentId, and voiceId are required.' });
+      }
+      const r = await fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(agentId)}`, {
+        method: 'PATCH',
+        headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversation_config: {
+            tts: {
+              voice_id: voiceId,
+              stability,
+              similarity_boost: 0.78,
+              speed,
+            },
+          },
+        }),
+      });
+      if (!r.ok) {
+        const txt = await r.text().catch(() => '');
+        return res.status(502).json({ error: `ElevenLabs update failed (${r.status}): ${txt.slice(0, 160)}` });
+      }
+      await pool.query(
+        `UPDATE ai_outreach_settings SET elevenlabs_voice_id = $1, updated_at = NOW() WHERE owner_id = $2`,
+        [voiceId, req.user.id]
+      );
+      return res.json({ ok: true, voiceId, speed, stability });
+    } catch (err) {
+      console.error('[ai-outreach/agent/voice]', err.message);
+      return res.status(500).json({ error: 'Could not update ElevenLabs voice.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/calls/:id/audio', ...guard, async (req, res) => {
+    try {
+      const apiKey = process.env.ELEVENLABS_API_KEY;
+      const q = await pool.query(
+        `SELECT external_call_id, provider FROM ai_outreach_calls WHERE id = $1 AND owner_id = $2 LIMIT 1`,
+        [req.params.id, req.user.id]
+      );
+      if (!q.rowCount || q.rows[0].provider !== 'elevenlabs' || !q.rows[0].external_call_id || !apiKey) {
+        return res.status(404).json({ error: 'Recording not available.' });
+      }
+      const convId = q.rows[0].external_call_id;
+      const r = await fetch(
+        `https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(convId)}/audio`,
+        { headers: { 'xi-api-key': apiKey } }
+      );
+      if (!r.ok) return res.status(404).json({ error: 'Recording not ready yet.' });
+      const contentType = r.headers.get('content-type') || 'audio/mpeg';
+      const buf = Buffer.from(await r.arrayBuffer());
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.send(buf);
+    } catch (err) {
+      console.error('[ai-outreach/calls/audio]', err.message);
+      return res.status(500).json({ error: 'Could not stream recording.' });
+    }
+  });
+
   app.post('/api/ai-outreach/calls/:id/summarize', ...guard, async (req, res) => {
     try {
       const settings = await loadSettings(req.user.id);

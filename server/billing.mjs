@@ -299,6 +299,49 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
     }
   });
 
+  // Owner-only: list all users and their live billing / credit balances
+  app.get('/api/billing/admin/customers', requireDb, requireAuth, async (req, res) => {
+    if (!isOwnerUser(req.user)) {
+      return res.status(403).json({ error: 'Owner access required.' });
+    }
+    try {
+      const q = await pool.query(`
+        SELECT u.id, u.name, u.email, u.role, u.agency_name,
+               b.plan_id, b.status, b.monthly_credits, b.credits_used, b.addon_credits, b.cycle_ends_at
+        FROM users u
+        LEFT JOIN user_billing b ON b.user_id = u.id
+        ORDER BY u.created_at DESC
+        LIMIT 200
+      `);
+      return res.json({
+        customers: q.rows.map((r) => {
+          const plan = getPlanById(r.plan_id || 'starter');
+          const monthlyCredits = Number(r.monthly_credits ?? plan.monthlyCredits);
+          const creditsUsed = Number(r.credits_used ?? 0);
+          const addonCredits = Number(r.addon_credits ?? 0);
+          return {
+            userId: r.id,
+            name: r.name,
+            email: r.email,
+            role: r.role,
+            agencyName: r.agency_name,
+            planId: plan.id,
+            planName: plan.name,
+            status: r.status || 'active',
+            monthlyCredits,
+            creditsUsed,
+            addonCredits,
+            remaining: Math.max(0, monthlyCredits - creditsUsed) + addonCredits,
+            cycleEndsAt: r.cycle_ends_at,
+          };
+        }),
+      });
+    } catch (err) {
+      console.error('[billing/admin/customers]', err);
+      return res.status(500).json({ error: 'Could not load customers.' });
+    }
+  });
+
   // Owner-only: adjust a user's plan or add-on credits
   app.post('/api/billing/admin/adjust', requireDb, requireAuth, async (req, res) => {
     if (!isOwnerUser(req.user)) {
