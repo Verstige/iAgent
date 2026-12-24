@@ -60,11 +60,8 @@ export function LandingView({
         <div className="ambient-orb ambient-orb-3" style={{ background: 'rgba(6,95,70,0.32)' }} />
       </div>
 
-      {/* Floating Glass Navbar flush at top */}
-      <header
-        className="sticky top-0 z-30 w-full border-b border-emerald-400/15 bg-black/90 backdrop-blur-xl"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
-      >
+      {/* Fixed Black Navbar flush at very top (zero gap) */}
+      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-emerald-400/15 bg-black/95 backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-2.5">
             <img
@@ -124,7 +121,7 @@ export function LandingView({
       </header>
 
       {/* Hero Section */}
-      <main className="relative z-10 flex-1 max-w-[1240px] w-full mx-auto px-4 md:px-8 pt-12 md:pt-20 pb-20 flex flex-col gap-20">
+      <main className="relative z-10 flex-1 max-w-[1240px] w-full mx-auto px-4 md:px-8 pt-24 md:pt-28 pb-20 flex flex-col gap-20">
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 flex flex-col gap-5 animate-in">
             <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 glass-subtle w-fit text-[11.5px] font-semibold text-[var(--accent)]">
@@ -216,7 +213,7 @@ export function LandingView({
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-lg font-bold text-white">Transamerica Select · EZ FEX</p>
+                    <p className="text-lg font-bold text-white">Transamerica Select · Final Expense</p>
                     <p className="text-[12.5px] text-[var(--text-secondary)]">
                       Immediate coverage · Auto-synced to CRM Follow Up
                     </p>
@@ -276,7 +273,7 @@ export function LandingView({
             { value: '35+', label: 'Health Conditions Screened', sub: 'Real-time carrier knockouts' },
             { value: '226', label: 'Medications Mapped', sub: 'Instant Rx eligibility lookup' },
             { value: '24/7', label: 'AI Voice & SMS Outreach', sub: 'ElevenLabs + Twilio live calls' },
-            { value: '10-Step', label: 'Split-Screen Call Script', sub: 'EZ Financial FEX side-by-side' },
+            { value: '10-Step', label: 'Split-Screen Call Script', sub: 'Guided side-by-side flow' },
           ].map((stat) => (
             <GlassCard
               key={stat.label}
@@ -288,6 +285,9 @@ export function LandingView({
             </GlassCard>
           ))}
         </section>
+
+        {/* Animated Back-Office Sneak-Peek Slideshow */}
+        <BackOfficeSlideshow />
 
         {/* Features Grid */}
         <section id="features" className="flex flex-col gap-6">
@@ -744,5 +744,122 @@ function AuthModal({
         </div>
       </form>
     </div>
+  );
+}
+
+const SLIDES = [
+  {
+    id: 'ai',
+    label: 'AI Call Center',
+    badge: 'Live Voice · ElevenLabs + Twilio',
+    title: 'Automated Outbound Calling & Real-Time Transcripts',
+    desc: 'Place natural voice calls from your pipeline column, watch live answered status & ticking call timers, replay recordings, and sync full transcripts straight into CRM profiles.',
+    metrics: [
+      { k: 'Avg Call', v: '3m 42s' },
+      { k: 'Positive Rate', v: '68%' },
+      { k: 'Auto-Sync', v: 'CRM Notes' },
+    ],
+  },
+  {
+    id: 'script',
+    label: 'Split-Screen Script',
+    badge: '10-Step Guided Flow',
+    title: 'Follow Your Script Side-by-Side With Every Contract',
+    desc: 'Translucent blurred dock with smooth step transitions, live client token fill-in, quick health checklist, keyboard shortcuts, and adjustable reading font size.',
+    metrics: [
+      { k: 'Stages', v: '10 Steps' },
+      { k: 'Shortcuts', v: '← / → / Esc' },
+      { k: 'Tokens', v: 'Live Fill' },
+    ],
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar & Tasks',
+    badge: 'Monthly View + Modal',
+    title: 'Every Callback Booked Straight Onto Your Schedule',
+    desc: 'Full monthly calendar grid with a right-side day agenda panel, pop-up appointment scheduler, and one-click AI callback booking linked directly to Tasks.',
+    metrics: [
+      { k: 'View', v: 'Monthly' },
+      { k: 'Sync', v: 'Tasks Hub' },
+      { k: 'Booking', v: '1-Click' },
+    ],
+  },
+  {
+    id: 'rx',
+    label: '5-Carrier Rx Engine',
+    badge: 'Instant Eligibility',
+    title: 'Screen 35 Conditions & 226 Medications Live on the Call',
+    desc: 'Compare Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain in real time with Pivot Ladder placement and one-click e-App Copy Sheets.',
+    metrics: [
+      { k: 'Conditions', v: '35+' },
+      { k: 'Medications', v: '226' },
+      { k: 'Carriers', v: '5 Live' },
+    ],
+  },
+];
+
+function BackOfficeSlideshow() {
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setIdx((n) => (n + 1) % SLIDES.length), 4500);
+    return () => window.clearInterval(t);
+  }, []);
+  const slide = SLIDES[idx];
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            Inside the Back Office
+          </span>
+          <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
+            Sneak peek of your command center
+          </h2>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {SLIDES.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setIdx(i)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                i === idx
+                  ? 'bg-emerald-500 text-slate-950 shadow'
+                  : 'border border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <GlassCard
+        key={slide.id}
+        className="p-6 sm:p-8 border border-emerald-400/20 bg-slate-950/65 animate-[fadeSlide_280ms_ease-out]"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-3">
+            <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300">
+              {slide.badge}
+            </span>
+            <h3 className="text-xl sm:text-2xl font-bold text-white">{slide.title}</h3>
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{slide.desc}</p>
+          </div>
+          <div className="lg:col-span-5 grid grid-cols-3 gap-3">
+            {slide.metrics.map((m) => (
+              <div
+                key={m.k}
+                className="rounded-2xl border border-emerald-400/20 bg-black/40 p-3.5 text-center"
+              >
+                <div className="text-lg font-extrabold text-emerald-400">{m.v}</div>
+                <div className="mt-0.5 text-[11px] text-white/65">{m.k}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </GlassCard>
+    </section>
   );
 }

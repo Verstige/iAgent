@@ -13,7 +13,7 @@ export interface CallScriptStage {
   checklist?: string[];
 }
 
-export const EZ_FEX_SCRIPT: CallScriptStage[] = [
+export const CALL_SCRIPT: CallScriptStage[] = [
   {
     id: 'opener',
     step: 1,

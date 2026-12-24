@@ -7,7 +7,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { EZ_FEX_SCRIPT } from '../data/callScript';
+import { CALL_SCRIPT } from '../data/callScript';
 
 interface CallScriptDrawerProps {
   open: boolean;
@@ -34,10 +34,10 @@ export function CallScriptDrawer({
   const [fontSize, setFontSize] = useState(14);
   const [animKey, setAnimKey] = useState(0);
 
-  const stage = EZ_FEX_SCRIPT[index];
+  const stage = CALL_SCRIPT[index];
 
   const goTo = (nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(EZ_FEX_SCRIPT.length - 1, nextIdx));
+    const clamped = Math.max(0, Math.min(CALL_SCRIPT.length - 1, nextIdx));
     if (clamped === index) return;
     setIndex(clamped);
     setAnimKey((k) => k + 1);
@@ -67,7 +67,7 @@ export function CallScriptDrawer({
       .replace(/\{\{agentName\}\}/g, agentName)
       .replace(/\{\{license\}\}/g, licenseNumber);
 
-  const pct = Math.round(((index + 1) / EZ_FEX_SCRIPT.length) * 100);
+  const pct = Math.round(((index + 1) / CALL_SCRIPT.length) * 100);
 
   return (
     <aside
@@ -81,9 +81,9 @@ export function CallScriptDrawer({
             <FileText className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-xs font-bold tracking-tight">EZ Financial FEX Script</div>
+            <div className="text-xs font-bold tracking-tight">Guided Call Script</div>
             <div className="text-[10px] text-white/60">
-              Step {stage.step} of {EZ_FEX_SCRIPT.length} · Split-Screen Mode
+              Step {stage.step} of {CALL_SCRIPT.length} · Split-Screen Mode
             </div>
           </div>
         </div>
@@ -125,7 +125,7 @@ export function CallScriptDrawer({
 
       {/* Stage pills */}
       <div className="flex gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2 scrollbar-none">
-        {EZ_FEX_SCRIPT.map((s, i) => (
+        {CALL_SCRIPT.map((s, i) => (
           <button
             key={s.id}
             type="button"
@@ -221,7 +221,7 @@ export function CallScriptDrawer({
         <button
           type="button"
           onClick={() => goTo(index + 1)}
-          disabled={index === EZ_FEX_SCRIPT.length - 1}
+          disabled={index === CALL_SCRIPT.length - 1}
           className="inline-flex items-center gap-1 rounded-full bg-sky-500 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-sky-400 disabled:opacity-40"
         >
           Next
