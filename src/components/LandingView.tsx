@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BarChart3,
   Bot,
-  CheckCircle2,
   Compass,
   Lock,
   Moon,
@@ -120,148 +119,160 @@ export function LandingView({
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* Hero Section — Centered Enterprise Command Center */}
       <main className="relative z-10 flex-1 max-w-[1240px] w-full mx-auto px-4 md:px-8 pt-24 md:pt-28 pb-20 flex flex-col gap-20">
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 flex flex-col gap-5 animate-in">
-            <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 glass-subtle w-fit text-[11.5px] font-semibold text-[var(--accent)]">
-              <Sparkles className="w-3.5 h-3.5" />
-              Built for Modern Family First Life Agents
-            </div>
-            <h1 className="text-4xl sm:text-5xl md:text-[56px] font-bold tracking-tight leading-[1.06]">
-              Close smarter.
-              <br />
-              Track your entire
-              <br />
-              <span className="text-[var(--accent)]">insurance business.</span>
-            </h1>
-            <p className="text-[15.5px] md:text-[17px] text-[var(--text-secondary)] leading-relaxed max-w-[540px]">
-              An iOS Liquid Glass copilot that guides every client call, screens 35 conditions and
-              226 medications live, manages your CRM &amp; contract sheets, answers questions with a
-              built-in local AI assistant, and auto-tracks downline team sales.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowApplyModal(true)}
-                className="primary-glass-btn rounded-full px-6 py-3 text-[14.5px] font-semibold inline-flex items-center gap-2 cursor-pointer"
-              >
-                Apply to Become an Agent
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthModal('signup')}
-                className="glass-btn rounded-full px-5 py-3 text-[14px] font-semibold cursor-pointer"
-              >
-                Create Account
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthModal('login')}
-                className="glass-btn rounded-full px-5 py-3 text-[14px] font-semibold cursor-pointer"
-              >
-                Log In
-              </button>
-              <button
-                type="button"
-                onClick={onEnterDemo}
-                className="text-[13px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)] px-2 py-2 cursor-pointer transition-colors"
-              >
-                Explore Demo →
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-muted)] pt-2">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> AI Voice &amp; SMS Call Center
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Split-Screen Call Script
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Monthly Calendar &amp; Tasks
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> 5-Carrier Rx Engine
-              </span>
-            </div>
+        <section className="relative flex flex-col items-center text-center gap-6">
+          {/* Architectural emerald micro-grid backdrop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-[520px] w-[100vw] opacity-35"
+            style={{
+              backgroundImage:
+                'linear-gradient(rgba(16,185,129,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.16) 1px, transparent 1px)',
+              backgroundSize: '48px 48px',
+              maskImage: 'radial-gradient(ellipse 60% 65% at 50% 25%, #000 15%, transparent 75%)',
+              WebkitMaskImage: 'radial-gradient(ellipse 60% 65% at 50% 25%, #000 15%, transparent 75%)',
+            }}
+          />
+
+          <div className="relative inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-[11.5px] font-semibold text-emerald-300 backdrop-blur-md">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
+            iAgent Command Center · Built for Top-Producing Agencies
           </div>
 
-          {/* Interactive-style Glass Showcase Stack with smooth float animation */}
-          <div className="lg:col-span-6 relative animate-[floatSlow_7s_ease-in-out_infinite]">
+          <h1 className="relative max-w-4xl text-4xl sm:text-6xl md:text-[68px] font-extrabold tracking-tight leading-[1.03] text-white">
+            The AI operating system for{' '}
+            <span className="bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+              modern life agencies.
+            </span>
+          </h1>
+
+          <p className="relative max-w-2xl text-[15.5px] md:text-[18px] text-[var(--text-secondary)] leading-relaxed">
+            Automate outbound AI voice calls &amp; SMS, screen 35+ health conditions and 226
+            medications live, follow a split-screen call script, and sync every transcript,
+            callback, and policy inside one dark-glass workspace.
+          </p>
+
+          <div className="relative flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowApplyModal(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-7 py-3.5 text-[14.5px] font-bold text-slate-950 shadow-[0_0_40px_rgba(16,185,129,0.4)] hover:bg-emerald-400 transition cursor-pointer"
+            >
+              Apply to Join
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthModal('login')}
+              className="rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-[14px] font-semibold text-white hover:bg-white/10 transition cursor-pointer backdrop-blur-md"
+            >
+              Agent Sign In
+            </button>
+            <button
+              type="button"
+              onClick={onEnterDemo}
+              className="rounded-full px-4 py-3.5 text-[13.5px] font-semibold text-emerald-300 hover:text-emerald-200 transition cursor-pointer"
+            >
+              Try Interactive Demo →
+            </button>
+          </div>
+
+          {/* Full-width Floating Enterprise App Window Preview */}
+          <div className="relative mt-6 w-full max-w-5xl animate-[floatSlow_7s_ease-in-out_infinite]">
             <div
-              className="absolute -inset-8 rounded-full blur-3xl opacity-40 pointer-events-none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-4 rounded-[36px] opacity-40 blur-3xl"
               style={{
                 background:
-                  'radial-gradient(circle, rgba(16,185,129,0.45) 0%, rgba(5,150,105,0.2) 45%, transparent 72%)',
+                  'radial-gradient(ellipse at 50% 40%, rgba(16,185,129,0.45), rgba(5,150,105,0.12) 55%, transparent 80%)',
               }}
-              aria-hidden="true"
             />
-            <div className="relative flex flex-col gap-3.5">
-              <GlassCard variant="strong" className="p-5 flex flex-col gap-3 border border-emerald-400/25">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                    </span>
-                    AI Call Center · Live · Answered
-                  </span>
-                  <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">
-                    Bella · 1:42
+            <div className="relative overflow-hidden rounded-[26px] border border-emerald-400/25 bg-[#06110d]/90 shadow-[0_24px_90px_rgba(0,0,0,0.65)] backdrop-blur-2xl text-left">
+              {/* Mock Window Titlebar */}
+              <div className="flex items-center justify-between border-b border-white/10 bg-black/50 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500/70" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
+                  <span className="ml-2 text-[11px] font-medium text-white/50">
+                    iagent · command center · live
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-lg font-bold text-white">Transamerica Select · Final Expense</p>
-                    <p className="text-[12.5px] text-[var(--text-secondary)]">
-                      Immediate coverage · Auto-synced to CRM Follow Up
-                    </p>
-                  </div>
-                  <div className="rounded-2xl px-3 py-2 bg-emerald-500/15 border border-emerald-400/25 text-right shrink-0">
-                    <p className="text-[10px] font-bold uppercase text-emerald-400">Sentiment</p>
-                    <p className="text-[12px] font-bold text-white">Positive</p>
-                  </div>
-                </div>
-                <p className="text-[12px] italic text-emerald-100/80 border-t border-white/10 pt-2.5">
-                  “That’s a fair question — I’m an AI assistant helping Julylan book your 3-option review.”
-                </p>
-              </GlassCard>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Synced to Cloud
+                </span>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <GlassCard className="p-4 flex flex-col gap-2">
+              {/* 3-Column Live Snapshot */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5">
+                <div className="rounded-2xl border border-emerald-400/25 bg-black/45 p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                      Team Roll-Up AP
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                      AI Call Center · Live
                     </span>
-                    <BarChart3 className="w-4 h-4 text-[var(--accent)]" />
+                    <span className="text-[10px] font-semibold text-white/60">Bella · 1:42</span>
                   </div>
-                  <p className="text-2xl font-bold">$148,200</p>
-                  <div className="flex items-end gap-1.5 h-10 pt-1">
+                  <p className="text-sm font-bold text-white">Active Call · Answered</p>
+                  <p className="text-xs leading-relaxed text-white/65">
+                    Real-time recording, sentiment analysis, and full transcript synced straight to CRM Follow Up.
+                  </p>
+                  <div className="flex gap-1 pt-1">
+                    {[30, 55, 40, 80, 65, 95, 50, 75, 45, 60].map((h, i) => (
+                      <div
+                        key={i}
+                        className="flex-1 rounded-full bg-emerald-400/75"
+                        style={{ height: `${Math.round(h * 0.28)}px` }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300">
+                      5-Carrier Rx Engine
+                    </span>
+                    <BarChart3 className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                  <p className="text-sm font-bold text-white">Transamerica Select</p>
+                  <p className="text-xs leading-relaxed text-white/65">
+                    Immediate Level · 35 conditions &amp; 226 Rx meds screened with instant backup pivot.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      Day-One
+                    </span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/75">
+                      Living Benefits
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      Monthly Calendar &amp; AP
+                    </span>
+                    <Bot className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-white">$148,200</p>
+                  <p className="text-xs text-white/65">
+                    Team Roll-Up AP · 12 AI-booked callbacks synced directly to Tasks.
+                  </p>
+                  <div className="flex items-end gap-1 h-7 pt-1">
                     {[35, 50, 42, 68, 78, 96].map((h, i) => (
                       <div
                         key={i}
-                        className="flex-1 rounded-t-md bg-[var(--accent)]/80"
+                        className="flex-1 rounded-t-sm bg-emerald-400/80"
                         style={{ height: `${h}%` }}
                       />
                     ))}
                   </div>
-                </GlassCard>
-
-                <GlassCard className="p-4 flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                      iAgent AI Assistant
-                    </span>
-                    <Bot className="w-4 h-4 text-emerald-500" />
-                  </div>
-                  <p className="text-[12px] font-semibold leading-snug">
-                    “Client says I need to think about it”
-                  </p>
-                  <p className="text-[11.5px] text-[var(--text-secondary)] leading-snug">
-                    Use the A.C.E. method to isolate budget vs. clarity and lock in health eligibility.
-                  </p>
-                </GlassCard>
+                </div>
               </div>
             </div>
           </div>
