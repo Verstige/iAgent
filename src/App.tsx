@@ -81,12 +81,12 @@ import {
 import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwritingEngine';
 
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
-  { id: 'calendar', label: 'Calendar', Icon: Calendar },
-  { id: 'tasks', label: 'Tasks', Icon: Bell },
   { id: 'home', label: 'Home', Icon: Home },
-  { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
+  { id: 'calendar', label: 'Calendar', Icon: Calendar },
+  { id: 'tasks', label: 'Tasks', Icon: Bell },
+  { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
   { id: 'payments', label: 'Payments', Icon: Banknote },
   { id: 'rankings', label: 'Rankings', Icon: Award },
@@ -712,7 +712,12 @@ export default function App() {
       item.id === 'business' ? canSeeBusiness : true
     );
     if (canSeeAiOutreach) {
-      items.unshift({ id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
+      const tasksIdx = items.findIndex((i) => i.id === 'tasks');
+      if (tasksIdx >= 0) {
+        items.splice(tasksIdx + 1, 0, { id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
+      } else {
+        items.push({ id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
+      }
     }
     if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });

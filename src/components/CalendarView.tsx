@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, Clock, Phone, Plus, Trash2, User } from 'lucide-react';
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Phone,
+  Plus,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import type { CrmClient, CrmTask } from '../types';
 import { GlassCard } from './GlassUI';
 
@@ -11,47 +21,68 @@ interface CalendarViewProps {
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast }: CalendarViewProps) {
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
-  const [selectedDate, setSelectedDate] = useState(today);
+  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
+  const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
+  const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
+  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [showModal, setShowModal] = useState(false);
+
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(todayIso);
   const [time, setTime] = useState('10:00');
   const [notes, setNotes] = useState('');
 
-  const upcoming = useMemo(() => {
-    return [...tasks]
-      .filter((t) => t.dueDate && !t.completed)
-      .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
-  }, [tasks]);
-
   const byDate = useMemo(() => {
     const map = new Map<string, CrmTask[]>();
-    for (const t of upcoming) {
-      const d = (t.dueDate || '').slice(0, 10);
-      if (!d) continue;
+    for (const t of tasks) {
+      if (!t.dueDate || t.completed) continue;
+      const d = t.dueDate.slice(0, 10);
       map.set(d, [...(map.get(d) || []), t]);
     }
     return map;
-  }, [upcoming]);
+  }, [tasks]);
+
+  const monthLabel = useMemo(
+    () => new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    [viewYear, viewMonth]
+  );
+
+  const calendarCells = useMemo(() => {
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cells: Array<{ iso: string | null; day: number | null }> = [];
+    for (let i = 0; i < firstDay; i += 1) cells.push({ iso: null, day: null });
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const mm = String(viewMonth + 1).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      cells.push({ iso: `${viewYear}-${mm}-${dd}`, day: d });
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
 
   const dayEvents = useMemo(() => byDate.get(selectedDate) || [], [byDate, selectedDate]);
 
-  const [next14Days] = useState(() => {
-    const days: { iso: string; weekday: string; day: number; month: string }[] = [];
-    const base = new Date();
-    for (let i = 0; i < 14; i += 1) {
-      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-      days.push({
-        iso: d.toISOString().slice(0, 10),
-        weekday: d.toLocaleDateString('en-US', { weekday: 'short' }),
-        day: d.getDate(),
-        month: d.toLocaleDateString('en-US', { month: 'short' }),
-      });
+  const goPrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
     }
-    return days;
-  });
+  };
+
+  const goNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
 
   const handleSchedule = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,19 +92,13 @@ export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast 
     const match = clients.find(
       (c) => c.name.toLowerCase() === name.toLowerCase() || (clientPhone && c.phone === clientPhone)
     );
-    const id = `appt-${Date.now()}`;
     const newTask: CrmTask = {
-      id,
+      id: `appt-${Date.now()}`,
       clientId: match?.id,
       title: `Appointment: ${name}${time ? ` at ${time}` : ''}`,
       dueDate: `${date}T${time || '09:00'}:00`,
       completed: false,
-      notes: [
-        clientPhone ? `Phone: ${clientPhone}` : '',
-        notes.trim(),
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      notes: [clientPhone ? `Phone: ${clientPhone}` : '', notes.trim()].filter(Boolean).join(' · '),
       priority: 'high',
       category: 'call',
       createdAt: new Date().toISOString(),
@@ -83,149 +108,152 @@ export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast 
     setClientName('');
     setClientPhone('');
     setNotes('');
+    setShowModal(false);
     onToast?.('Appointment scheduled', `Added to Calendar & Tasks for ${name} (${date})`, 'success');
   };
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Calendar &amp; Appointments</h1>
-        <p className="mt-1 text-sm opacity-70">
-          Schedule meetings and AI-booked callbacks — every appointment automatically creates a linked task in your Tasks queue.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Calendar</h1>
+          <p className="mt-1 text-sm opacity-70">
+            Click any day to view appointments and scheduled tasks.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setDate(selectedDate);
+            setShowModal(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full bg-sky-500 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-sky-400 cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          Schedule Appointment
+        </button>
       </div>
 
-      {/* 14-day quick strip */}
-      <GlassCard className="p-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {next14Days.map((d) => {
-            const count = (byDate.get(d.iso) || []).length;
-            const active = selectedDate === d.iso;
-            return (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Monthly Calendar Grid */}
+        <GlassCard className="p-4 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold">{monthLabel}</h2>
+            <div className="flex items-center gap-1.5">
               <button
-                key={d.iso}
+                type="button"
+                onClick={goPrevMonth}
+                className="rounded-xl border border-black/10 bg-white/50 p-1.5 hover:bg-white/80 dark:border-white/10 dark:bg-white/5"
+                title="Previous month"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
                 type="button"
                 onClick={() => {
-                  setSelectedDate(d.iso);
-                  setDate(d.iso);
+                  const now = new Date();
+                  setViewYear(now.getFullYear());
+                  setViewMonth(now.getMonth());
+                  setSelectedDate(todayIso);
                 }}
-                className={`flex min-w-[66px] shrink-0 flex-col items-center rounded-2xl border px-3 py-2 text-xs transition cursor-pointer ${
-                  active
-                    ? 'border-sky-500 bg-sky-500 text-white shadow'
-                    : 'border-black/10 bg-white/50 hover:bg-white/80 dark:border-white/10 dark:bg-white/5'
-                }`}
+                className="rounded-xl border border-black/10 bg-white/50 px-3 py-1 text-xs font-semibold hover:bg-white/80 dark:border-white/10 dark:bg-white/5"
               >
-                <span className="text-[10px] uppercase opacity-75">{d.weekday}</span>
-                <span className="text-lg font-bold">{d.day}</span>
-                <span className="text-[10px] opacity-75">{d.month}</span>
-                {count > 0 && (
-                  <span className={`mt-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${active ? 'bg-white/25' : 'bg-sky-500/20 text-sky-600 dark:text-sky-300'}`}>
-                    {count}
-                  </span>
-                )}
+                Today
               </button>
-            );
-          })}
-        </div>
-      </GlassCard>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Quick Schedule Form */}
-        <GlassCard className="p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-bold">
-            <Plus className="h-4 w-4 text-sky-500" />
-            Schedule Appointment
+              <button
+                type="button"
+                onClick={goNextMonth}
+                className="rounded-xl border border-black/10 bg-white/50 p-1.5 hover:bg-white/80 dark:border-white/10 dark:bg-white/5"
+                title="Next month"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-          <form onSubmit={handleSchedule} className="space-y-3">
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold opacity-70">Client Name</label>
-              <input
-                required
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                placeholder="Jane Doe"
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold opacity-70">Phone Number</label>
-              <input
-                value={clientPhone}
-                onChange={(e) => setClientPhone(e.target.value)}
-                placeholder="(443) 555-1234"
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Date</label>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2.5 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-                />
+
+          <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase opacity-55">
+            {WEEKDAYS.map((w) => (
+              <div key={w} className="py-1">
+                {w}
               </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Time</label>
-                <input
-                  type="time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2.5 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold opacity-70">Meeting / Call Notes</label>
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Coverage goal, best option to review..."
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow hover:bg-slate-800 dark:bg-white dark:text-slate-900"
-            >
-              Add to Calendar &amp; Tasks
-            </button>
-          </form>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {calendarCells.map((cell, idx) => {
+              if (!cell.iso || !cell.day) {
+                return <div key={`empty-${idx}`} className="min-h-[68px]" />;
+              }
+              const count = (byDate.get(cell.iso) || []).length;
+              const isSelected = cell.iso === selectedDate;
+              const isToday = cell.iso === todayIso;
+              return (
+                <button
+                  key={cell.iso}
+                  type="button"
+                  onClick={() => setSelectedDate(cell.iso!)}
+                  className={`flex min-h-[68px] flex-col items-start justify-between rounded-2xl border p-2 text-left transition cursor-pointer ${
+                    isSelected
+                      ? 'border-sky-500 bg-sky-500/20 shadow-sm'
+                      : isToday
+                      ? 'border-emerald-500/50 bg-emerald-500/10'
+                      : 'border-black/5 bg-white/40 hover:bg-white/75 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span className={`text-xs font-bold ${isToday ? 'text-emerald-500' : ''}`}>
+                    {cell.day}
+                  </span>
+                  {count > 0 && (
+                    <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-600 dark:text-sky-300">
+                      {count} {count === 1 ? 'item' : 'items'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </GlassCard>
 
-        {/* Agenda for Selected Day + Upcoming */}
-        <GlassCard className="space-y-4 p-5 lg:col-span-2">
-          <div className="flex items-center justify-between">
+        {/* Right-Side Day Window */}
+        <GlassCard className="flex flex-col gap-3 p-5">
+          <div className="flex items-center justify-between border-b border-black/10 pb-3 dark:border-white/10">
             <div className="flex items-center gap-2 text-sm font-bold">
               <CalendarIcon className="h-4 w-4 text-sky-500" />
-              Schedule for {selectedDate}
+              {selectedDate}
             </div>
-            <span className="text-xs opacity-60">{dayEvents.length} event(s)</span>
+            <span className="text-xs opacity-60">{dayEvents.length} scheduled</span>
           </div>
 
           {dayEvents.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-black/15 p-6 text-center text-xs opacity-65 dark:border-white/15">
-              No appointments scheduled for {selectedDate}.
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-black/15 p-6 text-center text-xs opacity-65 dark:border-white/15">
+              No appointments or tasks for this day.
+              <button
+                type="button"
+                onClick={() => {
+                  setDate(selectedDate);
+                  setShowModal(true);
+                }}
+                className="mt-3 rounded-full bg-sky-500/20 px-3 py-1.5 text-[11px] font-semibold text-sky-600 hover:bg-sky-500/30 dark:text-sky-300"
+              >
+                + Add for {selectedDate}
+              </button>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 overflow-y-auto">
               {dayEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-black/10 bg-white/50 p-3.5 text-xs dark:border-white/10 dark:bg-white/5"
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-black/10 bg-white/50 p-3 text-xs dark:border-white/10 dark:bg-white/5"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 font-bold">
+                    <div className="flex items-center gap-1.5 font-bold">
                       <User className="h-3.5 w-3.5 text-sky-500" />
                       {ev.title}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 opacity-70">
+                    <div className="flex flex-wrap items-center gap-2 opacity-70">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {(ev.dueDate || '').slice(11, 16) || 'Scheduled'}
+                        {(ev.dueDate || '').slice(11, 16) || 'All day'}
                       </span>
                       {ev.notes && (
                         <span className="inline-flex items-center gap-1">
@@ -240,7 +268,7 @@ export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast 
                       type="button"
                       onClick={() => onDeleteTask(ev.id)}
                       className="rounded-lg bg-rose-500/15 p-1.5 text-rose-600 hover:bg-rose-500/25 dark:text-rose-300"
-                      title="Delete appointment"
+                      title="Delete"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -249,27 +277,93 @@ export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast 
               ))}
             </div>
           )}
-
-          {upcoming.length > 0 && (
-            <div className="pt-2">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide opacity-60">
-                All Upcoming ({upcoming.length})
-              </div>
-              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {upcoming.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="flex items-center justify-between rounded-xl border border-black/5 bg-white/35 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/5"
-                  >
-                    <span className="font-medium">{ev.title}</span>
-                    <span className="opacity-65">{(ev.dueDate || '').slice(0, 10)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </GlassCard>
       </div>
+
+      {/* Pop-up Schedule Appointment Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-3xl border border-white/20 bg-white/90 p-5 shadow-2xl dark:bg-slate-900/95">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-base font-bold">Schedule Appointment</h3>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="rounded-full bg-black/5 p-1.5 hover:bg-black/10 dark:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSchedule} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">Client Name</label>
+                <input
+                  required
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="Jane Doe"
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">Phone Number</label>
+                <input
+                  value={clientPhone}
+                  onChange={(e) => setClientPhone(e.target.value)}
+                  placeholder="(443) 555-1234"
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold opacity-70">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full rounded-xl border border-black/10 bg-white/70 px-2.5 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold opacity-70">Time</label>
+                  <input
+                    type="time"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className="w-full rounded-xl border border-black/10 bg-white/70 px-2.5 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">Meeting / Call Notes</label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Coverage goal, best option to review..."
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="rounded-full border border-black/10 px-4 py-2 text-xs font-semibold hover:bg-black/5 dark:border-white/15"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-sky-500 px-5 py-2 text-xs font-semibold text-white shadow hover:bg-sky-400"
+                >
+                  Save Appointment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
