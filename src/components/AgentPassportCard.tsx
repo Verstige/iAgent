@@ -170,7 +170,7 @@ export function AgentPassportCard({
 
   return (
     <>
-      <GlassCard variant="strong" className="p-6 sm:p-7 md:p-8 relative overflow-hidden flex flex-col gap-6">
+      <GlassCard variant="strong" className="p-5 sm:p-6 md:p-7 relative overflow-hidden flex flex-col gap-4 sm:gap-5">
         {/* Subtle ambient refraction glow — no busy dot grid */}
         <div
           className="absolute -top-28 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-22 dark:opacity-[0.18] blur-3xl bg-[#0a84ff]"
@@ -346,31 +346,31 @@ export function AgentPassportCard({
           </div>
         </div>
 
-        {/* Striking Transparent Production Hero — Big Centered Numbers on Mobile */}
-        <div className="relative grid grid-cols-1 sm:grid-cols-2 border-t border-b border-[var(--divider)] py-6 sm:py-7 divide-y sm:divide-y-0 sm:divide-x divide-[var(--divider)] bg-transparent">
-          <div className="pb-6 sm:pb-0 sm:pr-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[var(--accent)] shadow-[0_0_10px_#0a84ff]" />
-              Current Writing · Pending
+        {/* Striking Transparent Production Hero — Side-by-Side Left & Right on Mobile & Desktop */}
+        <div className="relative grid grid-cols-2 border-t border-b border-[var(--divider)] py-4 sm:py-6 divide-x divide-[var(--divider)] bg-transparent">
+          <div className="pr-3 sm:pr-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1">
+            <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-1.5 sm:gap-2">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] shadow-[0_0_10px_#0a84ff] shrink-0" />
+              <span className="truncate">Current Writing</span>
             </p>
-            <p className="text-[52px] sm:text-[54px] md:text-[60px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
+            <p className="text-[32px] sm:text-[50px] md:text-[56px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
               {formatCurrency(writingAP)}
             </p>
-            <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
-              {writtenCount} pending app{writtenCount === 1 ? '' : 's'} · Annualized AP
+            <p className="text-[11.5px] sm:text-[13px] text-[var(--text-muted)] mt-0.5">
+              {writtenCount} pending app{writtenCount === 1 ? '' : 's'}
             </p>
           </div>
 
-          <div className="pt-6 sm:pt-0 sm:pl-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]" />
-              Issued Paid
+          <div className="pl-3 sm:pl-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1">
+            <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-1.5 sm:gap-2">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981] shrink-0" />
+              <span className="truncate">Issued Paid</span>
             </p>
-            <p className="text-[52px] sm:text-[54px] md:text-[60px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
+            <p className="text-[32px] sm:text-[50px] md:text-[56px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
               {formatCurrency(issuedPaidAP)}
             </p>
-            <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
-              {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'} · Paid IP
+            <p className="text-[11.5px] sm:text-[13px] text-[var(--text-muted)] mt-0.5">
+              {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'}
             </p>
           </div>
         </div>

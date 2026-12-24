@@ -67,9 +67,6 @@ export function HomeView({
 
   return (
     <div className="flex flex-col gap-5 animate-in">
-      <button type="button" onClick={() => onNavigate('workspace')} className="glass-strong p-4 rounded-2xl text-left flex items-center justify-between gap-3">
-        <div><p className="font-bold">Open your agent workspace</p><p className="text-xs text-[var(--text-muted)] mt-1">Daily priorities, cases, Google Calendar, and client intake</p></div><ArrowRight className="w-5 h-5 shrink-0" />
-      </button>
       {/* #1 Hero Section: Agent Passport (clean transparent display numbers, Welcome back inside) */}
       <AgentPassportCard
         user={activeUser}
