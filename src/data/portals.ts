@@ -54,6 +54,13 @@ export const CORE_AGENT_PORTALS: PortalLink[] = [
     hint: 'PW: wintheday',
   },
   {
+    id: 'diligence_submit',
+    label: 'Submit Policy (Diligence)',
+    subtitle: 'Post AP to Agency Discord',
+    url: 'https://submit.ffldiligence.com/',
+    accent: '#5865F2',
+  },
+  {
     id: 'americo_demo',
     label: 'Americo Demo e-App',
     subtitle: 'Practice Applications',
