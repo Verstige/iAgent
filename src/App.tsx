@@ -9,6 +9,7 @@ import {
   BookOpen,
   Bot,
   Briefcase,
+  Calendar,
   ClipboardCheck,
   Compass,
   GraduationCap,
@@ -26,6 +27,7 @@ import { AdminView } from './components/AdminView';
 import { AiOutreachView } from './components/AiOutreachView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
+import { CalendarView } from './components/CalendarView';
 import { CarriersView } from './components/CarriersView';
 import { CrmView } from './components/CrmView';
 import { DemographicsView } from './components/DemographicsView';
@@ -79,9 +81,10 @@ import {
 import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwritingEngine';
 
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
+  { id: 'calendar', label: 'Calendar', Icon: Calendar },
+  { id: 'tasks', label: 'Tasks', Icon: Bell },
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
-  { id: 'social', label: 'Social Media', Icon: Camera },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
@@ -92,7 +95,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
   { id: 'education', label: 'Education', Icon: GraduationCap },
   { id: 'lookup', label: 'Lookup', Icon: BookOpen },
-  { id: 'tasks', label: 'Tasks', Icon: Bell },
+  { id: 'social', label: 'Social Media', Icon: Camera },
 ];
 
 type AuthMode = 'checking' | 'landing' | 'cloud' | 'demo';
@@ -709,7 +712,7 @@ export default function App() {
       item.id === 'business' ? canSeeBusiness : true
     );
     if (canSeeAiOutreach) {
-      items.push({ id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
+      items.unshift({ id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
     }
     if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
@@ -1256,6 +1259,15 @@ export default function App() {
           ) : null}
 
           {tab === 'lookup' ? <LookupView /> : null}
+
+          {tab === 'calendar' ? (
+            <CalendarView
+              tasks={tasks}
+              clients={clients}
+              onAddTask={upsertTask}
+              onToast={pushToast}
+            />
+          ) : null}
 
           {tab === 'tasks' ? (
             <TasksView
