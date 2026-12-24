@@ -1,0 +1,1134 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bot,
+  CheckCircle2,
+  Clock,
+  Lock,
+  MessageSquare,
+  Pause,
+  Phone,
+  PhoneCall,
+  Play,
+  RefreshCw,
+  Send,
+  Settings,
+  Sparkles,
+  Trash2,
+  Volume2,
+  AlertCircle,
+} from 'lucide-react';
+import type { CrmClient, PipelineStage } from '../types';
+import { GlassCard } from './GlassUI';
+
+interface AiOutreachViewProps {
+  clients: CrmClient[];
+  ownerName: string;
+}
+
+const TONE_CLASSES: Record<string, string> = {
+  green: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  amber: 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  red: 'border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  blue: 'border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  violet: 'border-violet-500/30 bg-violet-500/15 text-violet-700 dark:text-violet-300',
+};
+
+const GlassBadge: React.FC<{ tone?: string; children: React.ReactNode }> = ({
+  tone = 'blue',
+  children,
+}) => (
+  <span
+    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+      TONE_CLASSES[tone] || TONE_CLASSES.blue
+    }`}
+  >
+    {children}
+  </span>
+);
+
+const GlassButton: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' }
+> = ({ variant = 'secondary', className = '', ...props }) => (
+  <button
+    type="button"
+    {...props}
+    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+      variant === 'primary'
+        ? 'bg-slate-900 text-white shadow hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-white/90'
+        : 'border border-black/10 bg-white/60 text-slate-800 hover:bg-white/85 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15'
+    } ${className}`}
+  />
+);
+
+const SectionHeader: React.FC<{ title: string; subtitle: string }> = ({ title, subtitle }) => (
+  <div>
+    <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+    <p className="mt-1 max-w-2xl text-sm opacity-70">{subtitle}</p>
+  </div>
+);
+
+interface ProviderStatus {
+  openai: boolean;
+  elevenlabs: boolean;
+  twilio: boolean;
+  webhookSecret: boolean;
+}
+
+interface OutreachSettings {
+  enabled: boolean;
+  autoDialEnabled: boolean;
+  autoSmsEnabled: boolean;
+  triggerStage: string;
+  fallbackStage: string;
+  openaiModel: string;
+  elevenlabsAgentId: string;
+  elevenlabsPhoneNumberId: string;
+  elevenlabsVoiceId: string;
+  twilioFromNumber: string;
+  agentName: string;
+  agentPersona: string;
+  smsTemplateFirstTouch: string;
+  callingHoursStart: string;
+  callingHoursEnd: string;
+  timezone: string;
+  maxDailyCalls: number;
+  maxAttemptsPerLead: number;
+  recordCalls: boolean;
+}
+
+interface QueueItem {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientPhone: string;
+  clientEmail: string;
+  pipelineStage: string;
+  status: string;
+  attempts: number;
+  lastAttemptAt?: string | null;
+  lastError?: string;
+}
+
+interface TranscriptTurn {
+  role: 'agent' | 'client';
+  text: string;
+  ts?: string;
+}
+
+interface CallRecord {
+  id: string;
+  clientId?: string | null;
+  clientName: string;
+  clientPhone: string;
+  provider: string;
+  status: string;
+  durationSec: number;
+  recordingUrl?: string;
+  transcript: TranscriptTurn[];
+  summary: string;
+  sentiment: string;
+  nextAction: string;
+  createdAt: string;
+}
+
+interface SmsMessage {
+  id: string;
+  clientId?: string | null;
+  clientName: string;
+  clientPhone: string;
+  direction: 'inbound' | 'outbound';
+  body: string;
+  aiGenerated: boolean;
+  status: string;
+  createdAt: string;
+}
+
+const PIPELINE_STAGES: { value: PipelineStage; label: string }[] = [
+  { value: 'new_lead', label: 'New Lead' },
+  { value: 'follow_up', label: 'Follow Up' },
+  { value: 'quoted', label: 'Quoted' },
+  { value: 'app_submitted', label: 'App Submitted' },
+  { value: 'pending_uw', label: 'Pending UW' },
+  { value: 'issued', label: 'Issued' },
+];
+
+const DEFAULT_SETTINGS: OutreachSettings = {
+  enabled: false,
+  autoDialEnabled: false,
+  autoSmsEnabled: true,
+  triggerStage: 'new_lead',
+  fallbackStage: 'follow_up',
+  openaiModel: 'gpt-4o-mini',
+  elevenlabsAgentId: '',
+  elevenlabsPhoneNumberId: '',
+  elevenlabsVoiceId: '',
+  twilioFromNumber: '',
+  agentName: 'Alex',
+  agentPersona:
+    'You are a warm, professional, licensed insurance concierge calling on behalf of Family First Life.',
+  smsTemplateFirstTouch:
+    'Hi {{firstName}}, this is {{agentName}} with Family First Life following up on your insurance request. Do you have 5 minutes today or tomorrow? Reply STOP to opt out.',
+  callingHoursStart: '09:00',
+  callingHoursEnd: '19:00',
+  timezone: 'America/New_York',
+  maxDailyCalls: 25,
+  maxAttemptsPerLead: 3,
+  recordCalls: true,
+};
+
+type SubTab = 'queue' | 'calls' | 'sms' | 'billing' | 'settings';
+
+interface BillingPlan {
+  id: string;
+  name: string;
+  priceMonthly: number;
+  monthlyCredits: number;
+  estimatedCallMinutes: number;
+  badge: string;
+  features: string[];
+  checkoutUrl?: string;
+}
+
+interface CreditPack {
+  id: string;
+  name: string;
+  credits: number;
+  price: number;
+  checkoutUrl?: string;
+}
+
+interface BillingState {
+  planId: string;
+  planName: string;
+  priceMonthly: number;
+  status: string;
+  unlimited: boolean;
+  monthlyCredits: number;
+  creditsUsed: number;
+  monthlyRemaining: number;
+  addonCredits: number;
+  totalRemaining: number;
+  cycleEndsAt: string;
+  limitReached: boolean;
+}
+
+export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
+  const [subTab, setSubTab] = useState<SubTab>('queue');
+  const [providers, setProviders] = useState<ProviderStatus>({
+    openai: false,
+    elevenlabs: false,
+    twilio: false,
+    webhookSecret: false,
+  });
+  const [settings, setSettings] = useState<OutreachSettings>(DEFAULT_SETTINGS);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [calls, setCalls] = useState<CallRecord[]>([]);
+  const [messages, setMessages] = useState<SmsMessage[]>([]);
+  const [billing, setBilling] = useState<BillingState | null>(null);
+  const [plans, setPlans] = useState<BillingPlan[]>([]);
+  const [packs, setPacks] = useState<CreditPack[]>([]);
+  const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
+  const [smsPhone, setSmsPhone] = useState('');
+  const [smsName, setSmsName] = useState('');
+  const [smsDraft, setSmsDraft] = useState('');
+  const [testCallName, setTestCallName] = useState('Julylan');
+  const [testCallPhone, setTestCallPhone] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const showNotice = (type: 'ok' | 'err', text: string) => {
+    setNotice({ type, text });
+    window.setTimeout(() => setNotice(null), 5000);
+  };
+
+  async function api<T>(url: string, opts?: RequestInit): Promise<T> {
+    const res = await fetch(url, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(opts?.headers || {}) },
+      ...opts,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data as T;
+  }
+
+  const refreshAll = async () => {
+    setLoading(true);
+    try {
+      const [statusRes, queueRes, callsRes, smsRes, billingRes] = await Promise.all([
+        api<{ providers: ProviderStatus; settings: OutreachSettings }>('/api/ai-outreach/status'),
+        api<{ items: QueueItem[] }>('/api/ai-outreach/queue'),
+        api<{ calls: CallRecord[] }>('/api/ai-outreach/calls'),
+        api<{ messages: SmsMessage[] }>('/api/ai-outreach/messages'),
+        api<{ billing: BillingState; plans: BillingPlan[]; packs: CreditPack[] }>('/api/billing/me'),
+      ]);
+      setProviders(statusRes.providers);
+      setSettings(statusRes.settings);
+      setQueue(queueRes.items);
+      setCalls(callsRes.calls);
+      setMessages(smsRes.messages);
+      setBilling(billingRes.billing);
+      setPlans(billingRes.plans);
+      setPacks(billingRes.packs);
+      if (!selectedCallId && callsRes.calls[0]) setSelectedCallId(callsRes.calls[0].id);
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not load AI Outreach.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const leadsInTriggerColumn = useMemo(
+    () => clients.filter((c) => c.stage === settings.triggerStage),
+    [clients, settings.triggerStage]
+  );
+
+  const selectedCall = useMemo(
+    () => calls.find((c) => c.id === selectedCallId) || calls[0] || null,
+    [calls, selectedCallId]
+  );
+
+  const handleSyncColumn = async () => {
+    setBusy('sync');
+    try {
+      const payload = {
+        triggerStage: settings.triggerStage,
+        leads: clients.map((c) => ({
+          id: c.id,
+          name: c.name,
+          phone: c.phone || '',
+          email: c.email || '',
+          stage: c.stage,
+        })),
+      };
+      const res = await api<{ added: number; triggerStage: string }>('/api/ai-outreach/queue/sync', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      showNotice('ok', `Synced ${res.added} new lead(s) from "${res.triggerStage.replace('_', ' ')}".`);
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Sync failed.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleRunNext = async () => {
+    setBusy('run_next');
+    try {
+      const res = await api<{ call: CallRecord | null; message?: string }>('/api/ai-outreach/queue/run-next', {
+        method: 'POST',
+      });
+      if (!res.call) {
+        showNotice('ok', res.message || 'Queue is clear.');
+      } else {
+        showNotice('ok', `AI call ${res.call.status} for ${res.call.clientName} (${res.call.provider}).`);
+        setSelectedCallId(res.call.id);
+        setSubTab('calls');
+      }
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Call failed.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleCallLead = async (item: { clientId?: string; clientName: string; clientPhone: string }) => {
+    setBusy(`call_${item.clientId || item.clientPhone}`);
+    try {
+      const res = await api<{ call: CallRecord }>('/api/ai-outreach/calls/outbound', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+      showNotice('ok', `AI call started for ${item.clientName} (${res.call.provider}).`);
+      setSelectedCallId(res.call.id);
+      setSubTab('calls');
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not place call.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleResummarize = async (callId: string) => {
+    setBusy(`sum_${callId}`);
+    try {
+      await api(`/api/ai-outreach/calls/${callId}/summarize`, { method: 'POST' });
+      showNotice('ok', 'AI call summary updated.');
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Summary failed.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleQueueStatus = async (id: string, status: string) => {
+    try {
+      await api(`/api/ai-outreach/queue/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Update failed.');
+    }
+  };
+
+  const handleDeleteQueue = async (id: string) => {
+    try {
+      await api(`/api/ai-outreach/queue/${id}`, { method: 'DELETE' });
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Delete failed.');
+    }
+  };
+
+  const handleDraftSms = async () => {
+    setBusy('draft_sms');
+    try {
+      const res = await api<{ draft: string }>('/api/ai-outreach/messages/draft', {
+        method: 'POST',
+        body: JSON.stringify({ clientPhone: smsPhone, clientName: smsName || 'there' }),
+      });
+      setSmsDraft(res.draft);
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not draft SMS.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSendSms = async () => {
+    if (!smsPhone.trim() || !smsDraft.trim()) return;
+    setBusy('send_sms');
+    try {
+      await api('/api/ai-outreach/messages/send', {
+        method: 'POST',
+        body: JSON.stringify({
+          clientPhone: smsPhone.trim(),
+          clientName: smsName.trim(),
+          body: smsDraft.trim(),
+          aiGenerated: true,
+        }),
+      });
+      setSmsDraft('');
+      showNotice('ok', 'SMS dispatched.');
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Send failed.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setBusy('save');
+    try {
+      await api('/api/ai-outreach/settings', {
+        method: 'PUT',
+        body: JSON.stringify(settings),
+      });
+      showNotice('ok', 'AI Outreach settings saved.');
+      await refreshAll();
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not save settings.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const statusTone = (status: string) => {
+    if (status === 'completed' || status === 'positive') return 'green';
+    if (status === 'pending' || status === 'ringing' || status === 'calling') return 'blue';
+    if (status === 'failed' || status === 'negative' || status === 'opted_out') return 'red';
+    return 'amber';
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="mb-1.5 flex items-center gap-2">
+            <GlassBadge tone="violet">
+              <Lock className="mr-1 inline h-3 w-3" /> Owner Only · Private Beta
+            </GlassBadge>
+            <GlassBadge tone={settings.enabled ? 'green' : 'amber'}>
+              {settings.enabled ? 'Automation Armed' : 'Preview / Safe Mode'}
+            </GlassBadge>
+          </div>
+          <SectionHeader
+            title="AI Voice & SMS Outreach"
+            subtitle="Automated outbound calling (ElevenLabs), real-time recording & GPT summaries (OpenAI), and natural two-way SMS follow-ups triggered directly from your CRM pipeline column."
+          />
+        </div>
+        <GlassButton variant="secondary" onClick={() => void refreshAll()} disabled={loading}>
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </GlassButton>
+      </div>
+
+      {notice && (
+        <div
+          className={`flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm ${
+            notice.type === 'ok'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          }`}
+        >
+          {notice.type === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      {/* Provider readiness strip */}
+      <GlassCard className="p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="flex items-center justify-between rounded-xl border border-black/5 bg-white/40 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="h-4 w-4 text-violet-500" />
+              <div>
+                <div className="text-xs font-semibold">OpenAI API</div>
+                <div className="text-[11px] opacity-65">Summaries & SMS Brain</div>
+              </div>
+            </div>
+            <GlassBadge tone={providers.openai ? 'green' : 'amber'}>
+              {providers.openai ? 'Connected' : 'Simulation'}
+            </GlassBadge>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-black/5 bg-white/40 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
+            <div className="flex items-center gap-2.5">
+              <Volume2 className="h-4 w-4 text-sky-500" />
+              <div>
+                <div className="text-xs font-semibold">ElevenLabs Voice</div>
+                <div className="text-[11px] opacity-65">Real-Time Outbound AI</div>
+              </div>
+            </div>
+            <GlassBadge tone={providers.elevenlabs ? 'green' : 'amber'}>
+              {providers.elevenlabs ? 'Connected' : 'Simulation'}
+            </GlassBadge>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-black/5 bg-white/40 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
+            <div className="flex items-center gap-2.5">
+              <MessageSquare className="h-4 w-4 text-emerald-500" />
+              <div>
+                <div className="text-xs font-semibold">Twilio SMS</div>
+                <div className="text-[11px] opacity-65">Two-Way Texting</div>
+              </div>
+            </div>
+            <GlassBadge tone={providers.twilio ? 'green' : 'amber'}>
+              {providers.twilio ? 'Connected' : 'Simulation'}
+            </GlassBadge>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* Sub-navigation */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: 'queue', label: `Pipeline Queue (${queue.length})`, icon: PhoneCall },
+            { id: 'calls', label: `Calls & Summaries (${calls.length})`, icon: Phone },
+            { id: 'sms', label: `SMS Threads (${messages.length})`, icon: MessageSquare },
+            { id: 'billing', label: 'Plans & Credits', icon: Sparkles },
+            { id: 'settings', label: 'Agent Settings', icon: Settings },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setSubTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+                active
+                  ? 'bg-slate-900 text-white shadow dark:bg-white dark:text-slate-900'
+                  : 'border border-black/10 bg-white/55 text-slate-700 hover:bg-white/80 dark:border-white/15 dark:bg-white/5 dark:text-white/80'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* QUEUE TAB */}
+      {subTab === 'queue' && (
+        <div className="space-y-4">
+          <GlassCard className="flex flex-wrap items-end gap-3 p-4">
+            <div className="min-w-[140px] flex-1">
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
+                Quick Test Call — Name
+              </label>
+              <input
+                value={testCallName}
+                onChange={(e) => setTestCallName(e.target.value)}
+                placeholder="Julylan"
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+            </div>
+            <div className="min-w-[180px] flex-1">
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
+                Phone Number to Call
+              </label>
+              <input
+                value={testCallPhone}
+                onChange={(e) => setTestCallPhone(e.target.value)}
+                placeholder="+14435551234"
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+            </div>
+            <GlassButton
+              variant="primary"
+              disabled={!testCallPhone.trim() || Boolean(busy)}
+              onClick={() =>
+                void handleCallLead({
+                  clientName: testCallName.trim() || 'Test Lead',
+                  clientPhone: testCallPhone.trim(),
+                })
+              }
+            >
+              <PhoneCall className="h-3.5 w-3.5" />
+              Place Live AI Call
+            </GlassButton>
+          </GlassCard>
+
+          <GlassCard className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="text-xs font-semibold opacity-75">Trigger Column:</label>
+              <select
+                value={settings.triggerStage}
+                onChange={(e) => setSettings((s) => ({ ...s, triggerStage: e.target.value }))}
+                className="rounded-xl border border-black/10 bg-white/70 px-3 py-1.5 text-xs font-medium dark:border-white/15 dark:bg-white/10"
+              >
+                {PIPELINE_STAGES.map((st) => (
+                  <option key={st.value} value={st.value}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs opacity-65">
+                {leadsInTriggerColumn.length} lead(s) currently in this column
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <GlassButton variant="secondary" onClick={() => void handleSyncColumn()} disabled={busy === 'sync'}>
+                <RefreshCw className={`h-3.5 w-3.5 ${busy === 'sync' ? 'animate-spin' : ''}`} />
+                Sync Column
+              </GlassButton>
+              <GlassButton variant="primary" onClick={() => void handleRunNext()} disabled={busy === 'run_next'}>
+                <Play className="h-3.5 w-3.5" />
+                {busy === 'run_next' ? 'Calling…' : 'Call Next Lead'}
+              </GlassButton>
+            </div>
+          </div>
+
+          {queue.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-black/15 p-8 text-center text-sm opacity-70 dark:border-white/15">
+              No leads in the AI Outreach queue yet. Click <strong>Sync Column</strong> to pull leads from your
+              selected pipeline stage.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-black/10 opacity-60 dark:border-white/10">
+                    <th className="py-2 pr-3">Lead</th>
+                    <th className="py-2 pr-3">Phone</th>
+                    <th className="py-2 pr-3">Stage</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Attempts</th>
+                    <th className="py-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {queue.map((item) => (
+                    <tr key={item.id} className="border-b border-black/5 dark:border-white/5">
+                      <td className="py-2.5 pr-3 font-semibold">{item.clientName}</td>
+                      <td className="py-2.5 pr-3 opacity-75">{item.clientPhone || '—'}</td>
+                      <td className="py-2.5 pr-3 capitalize opacity-75">{item.pipelineStage.replace('_', ' ')}</td>
+                      <td className="py-2.5 pr-3">
+                        <GlassBadge tone={statusTone(item.status)}>{item.status}</GlassBadge>
+                      </td>
+                      <td className="py-2.5 pr-3">{item.attempts}</td>
+                      <td className="py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() =>
+                              void handleCallLead({
+                                clientId: item.clientId,
+                                clientName: item.clientName,
+                                clientPhone: item.clientPhone,
+                              })
+                            }
+                            disabled={!item.clientPhone}
+                            className="rounded-lg bg-sky-500/15 p-1.5 text-sky-600 hover:bg-sky-500/25 disabled:opacity-40 dark:text-sky-300"
+                            title="Call now with AI"
+                          >
+                            <PhoneCall className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() =>
+                              void handleQueueStatus(item.id, item.status === 'paused' ? 'pending' : 'paused')
+                            }
+                            className="rounded-lg bg-amber-500/15 p-1.5 text-amber-600 hover:bg-amber-500/25 dark:text-amber-300"
+                            title={item.status === 'paused' ? 'Resume' : 'Pause'}
+                          >
+                            <Pause className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => void handleDeleteQueue(item.id)}
+                            className="rounded-lg bg-rose-500/15 p-1.5 text-rose-600 hover:bg-rose-500/25 dark:text-rose-300"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </GlassCard>
+        </div>
+      )}
+
+      {/* CALLS & SUMMARIES TAB */}
+      {subTab === 'calls' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <GlassCard className="space-y-2 p-4 lg:col-span-1">
+            <div className="text-xs font-semibold uppercase tracking-wide opacity-60">Recent Calls</div>
+            {calls.length === 0 ? (
+              <div className="py-6 text-center text-xs opacity-65">No AI calls recorded yet.</div>
+            ) : (
+              calls.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setSelectedCallId(c.id)}
+                  className={`w-full rounded-xl border p-3 text-left transition ${
+                    selectedCall?.id === c.id
+                      ? 'border-sky-500/50 bg-sky-500/10'
+                      : 'border-black/5 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold">{c.clientName}</span>
+                    <GlassBadge tone={statusTone(c.status)}>{c.status}</GlassBadge>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 text-[11px] opacity-65">
+                    <span>{c.provider}</span>
+                    <span>•</span>
+                    <Clock className="h-3 w-3" />
+                    <span>{c.durationSec}s</span>
+                  </div>
+                </button>
+              ))
+            )}
+          </GlassCard>
+
+          <GlassCard className="space-y-4 p-5 lg:col-span-2">
+            {!selectedCall ? (
+              <div className="py-12 text-center text-sm opacity-65">
+                Select a call to view its recording, live transcript, and AI summary.
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-base font-semibold">{selectedCall.clientName}</div>
+                    <div className="text-xs opacity-65">
+                      {selectedCall.clientPhone} · {selectedCall.provider} · {selectedCall.durationSec}s
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <GlassBadge tone={statusTone(selectedCall.sentiment)}>{selectedCall.sentiment}</GlassBadge>
+                    <GlassButton
+                      variant="secondary"
+                      onClick={() => void handleResummarize(selectedCall.id)}
+                      disabled={busy === `sum_${selectedCall.id}`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Re-summarize
+                    </GlassButton>
+                  </div>
+                </div>
+
+                {selectedCall.recordingUrl && (
+                  <audio controls src={selectedCall.recordingUrl} className="w-full" />
+                )}
+
+                <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4">
+                  <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
+                    <Bot className="h-4 w-4" /> AI Call Summary
+                  </div>
+                  <p className="text-sm">{selectedCall.summary || 'Waiting for transcript…'}</p>
+                  {selectedCall.nextAction && (
+                    <div className="mt-2 text-xs font-medium opacity-80">
+                      Next Action: {selectedCall.nextAction}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide opacity-60">Transcript</div>
+                  {selectedCall.transcript.length === 0 ? (
+                    <div className="text-xs opacity-65">No transcript lines yet.</div>
+                  ) : (
+                    <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                      {selectedCall.transcript.map((turn, idx) => (
+                        <div
+                          key={idx}
+                          className={`rounded-xl px-3.5 py-2 text-xs ${
+                            turn.role === 'agent'
+                              ? 'bg-sky-500/10 text-slate-900 dark:text-white'
+                              : 'bg-black/5 text-slate-800 dark:bg-white/10 dark:text-white/90'
+                          }`}
+                        >
+                          <div className="mb-0.5 text-[10px] font-semibold uppercase opacity-60">
+                            {turn.role === 'agent' ? 'AI Agent' : 'Client'}
+                          </div>
+                          {turn.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </GlassCard>
+        </div>
+      )}
+
+      {/* SMS TAB */}
+      {subTab === 'sms' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <GlassCard className="space-y-3 p-4">
+            <div className="text-xs font-semibold uppercase tracking-wide opacity-60">Send / Draft AI Text</div>
+            <input
+              value={smsName}
+              onChange={(e) => setSmsName(e.target.value)}
+              placeholder="Client name"
+              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+            />
+            <input
+              value={smsPhone}
+              onChange={(e) => setSmsPhone(e.target.value)}
+              placeholder="+1 (555) 123-4567"
+              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+            />
+            <textarea
+              value={smsDraft}
+              onChange={(e) => setSmsDraft(e.target.value)}
+              rows={4}
+              placeholder="Write a message or click AI Draft…"
+              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+            />
+            <div className="flex gap-2">
+              <GlassButton variant="secondary" onClick={() => void handleDraftSms()} disabled={busy === 'draft_sms'}>
+                <Sparkles className="h-3.5 w-3.5" />
+                AI Draft
+              </GlassButton>
+              <GlassButton variant="primary" onClick={() => void handleSendSms()} disabled={busy === 'send_sms'}>
+                <Send className="h-3.5 w-3.5" />
+                Send SMS
+              </GlassButton>
+            </div>
+          </GlassCard>
+
+          <GlassCard className="space-y-2.5 p-4 lg:col-span-2">
+            <div className="text-xs font-semibold uppercase tracking-wide opacity-60">SMS Activity</div>
+            {messages.length === 0 ? (
+              <div className="py-10 text-center text-xs opacity-65">No SMS messages yet.</div>
+            ) : (
+              <div className="max-h-96 space-y-2 overflow-y-auto">
+                {messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                      m.direction === 'outbound'
+                        ? 'border-emerald-500/25 bg-emerald-500/10'
+                        : 'border-black/10 bg-white/50 dark:border-white/10 dark:bg-white/5'
+                    }`}
+                  >
+                    <div className="mb-1 flex items-center justify-between text-[11px] opacity-70">
+                      <span className="font-semibold">
+                        {m.direction === 'outbound' ? 'AI Outbound' : 'Client Inbound'} · {m.clientName || m.clientPhone}
+                      </span>
+                      <GlassBadge tone={m.aiGenerated ? 'violet' : 'blue'}>{m.status}</GlassBadge>
+                    </div>
+                    <div>{m.body}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </GlassCard>
+        </div>
+      )}
+
+      {/* BILLING & WHOP PLANS TAB */}
+      {subTab === 'billing' && (
+        <div className="space-y-4">
+          {billing && (
+            <GlassCard className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide opacity-60">Current Cycle</div>
+                  <div className="mt-0.5 text-xl font-bold">
+                    {billing.planName} Plan{' '}
+                    <span className="text-sm font-normal opacity-65">(${billing.priceMonthly}/mo)</span>
+                  </div>
+                  <div className="mt-1 text-xs opacity-65">
+                    {billing.unlimited
+                      ? 'Owner Unlimited — usage is tracked for analytics only.'
+                      : `${billing.totalRemaining.toLocaleString()} credits remaining · Resets ${new Date(billing.cycleEndsAt).toLocaleDateString()}`}
+                  </div>
+                </div>
+                <GlassBadge tone={billing.unlimited ? 'violet' : billing.limitReached ? 'red' : 'green'}>
+                  {billing.unlimited ? 'Owner Unlimited' : billing.limitReached ? 'Limit Reached' : 'Active'}
+                </GlassBadge>
+              </div>
+              {!billing.unlimited && (
+                <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-500 to-violet-500 transition-all"
+                    style={{
+                      width: `${Math.min(100, Math.round((billing.creditsUsed / Math.max(1, billing.monthlyCredits)) * 100))}%`,
+                    }}
+                  />
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-3 text-[11px] opacity-70">
+                <span>AI Outbound Call: <strong>5 credits/min</strong></span>
+                <span>•</span>
+                <span>AI Call Summary: <strong>1 credit</strong></span>
+                <span>•</span>
+                <span>AI SMS Draft / Send: <strong>1 credit</strong></span>
+              </div>
+            </GlassCard>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {plans.map((p) => {
+              const isCurrent = billing?.planId === p.id;
+              return (
+                <GlassCard key={p.id} className={`flex flex-col justify-between p-5 ${isCurrent ? 'ring-2 ring-sky-500/60' : ''}`}>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-base font-bold">{p.name}</span>
+                      <GlassBadge tone={p.id === 'growth' ? 'violet' : 'blue'}>{p.badge}</GlassBadge>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-1">
+                      <span className="text-3xl font-extrabold">${p.priceMonthly}</span>
+                      <span className="text-xs opacity-60">/mo</span>
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-sky-600 dark:text-sky-300">
+                      {p.monthlyCredits.toLocaleString()} credits · ~{p.estimatedCallMinutes} call mins
+                    </div>
+                    <ul className="mt-3 space-y-1.5 text-xs opacity-80">
+                      {p.features.map((f) => (
+                        <li key={f} className="flex items-start gap-1.5">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="mt-4">
+                    {p.checkoutUrl ? (
+                      <a
+                        href={p.checkoutUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex w-full items-center justify-center rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                      >
+                        {isCurrent ? 'Manage on Whop' : `Select ${p.name} on Whop`}
+                      </a>
+                    ) : (
+                      <GlassButton className="w-full" variant={isCurrent ? 'secondary' : 'primary'} disabled>
+                        {isCurrent ? 'Current Plan' : 'Add WHOP_URL in .env'}
+                      </GlassButton>
+                    )}
+                  </div>
+                </GlassCard>
+              );
+            })}
+          </div>
+
+          <GlassCard className="p-5">
+            <div className="mb-3 text-xs font-semibold uppercase tracking-wide opacity-60">
+              One-Time Credit Top-Up Packs (Never Expire)
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {packs.map((pk) => (
+                <div
+                  key={pk.id}
+                  className="flex items-center justify-between rounded-xl border border-black/10 bg-white/45 px-4 py-3 dark:border-white/10 dark:bg-white/5"
+                >
+                  <div>
+                    <div className="text-sm font-bold">{pk.name}</div>
+                    <div className="text-xs opacity-65">${pk.price} one-time</div>
+                  </div>
+                  {pk.checkoutUrl ? (
+                    <a
+                      href={pk.checkoutUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-full bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+                    >
+                      Buy
+                    </a>
+                  ) : (
+                    <GlassBadge tone="amber">Set URL</GlassBadge>
+                  )}
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+        </div>
+      )}
+
+      {/* SETTINGS TAB */}
+      {subTab === 'settings' && (
+        <GlassCard className="space-y-4 p-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
+              <div>
+                <div className="font-semibold">Enable AI Outreach</div>
+                <div className="opacity-65">Arms live webhooks & pipeline automation</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.enabled}
+                onChange={(e) => setSettings((s) => ({ ...s, enabled: e.target.checked }))}
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
+              <div>
+                <div className="font-semibold">Auto-Reply to Inbound SMS</div>
+                <div className="opacity-65">Responds naturally via OpenAI + Twilio</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.autoSmsEnabled}
+                onChange={(e) => setSettings((s) => ({ ...s, autoSmsEnabled: e.target.checked }))}
+              />
+            </label>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold">OpenAI Model</label>
+              <select
+                value={settings.openaiModel}
+                onChange={(e) => setSettings((s) => ({ ...s, openaiModel: e.target.value }))}
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              >
+                <option value="gpt-4o-mini">gpt-4o-mini (Fast & Low Cost)</option>
+                <option value="gpt-4o">gpt-4o (Highest Quality)</option>
+                <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">AI Agent Display Name</label>
+              <input
+                value={settings.agentName}
+                onChange={(e) => setSettings((s) => ({ ...s, agentName: e.target.value }))}
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold">ElevenLabs Agent ID</label>
+              <input
+                value={settings.elevenlabsAgentId}
+                onChange={(e) => setSettings((s) => ({ ...s, elevenlabsAgentId: e.target.value }))}
+                placeholder="agent_..."
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">ElevenLabs Phone Number ID</label>
+              <input
+                value={settings.elevenlabsPhoneNumberId}
+                onChange={(e) => setSettings((s) => ({ ...s, elevenlabsPhoneNumberId: e.target.value }))}
+                placeholder="phnum_..."
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold">Twilio From Number</label>
+              <input
+                value={settings.twilioFromNumber}
+                onChange={(e) => setSettings((s) => ({ ...s, twilioFromNumber: e.target.value }))}
+                placeholder="+1..."
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Daily Call Cap</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={settings.maxDailyCalls}
+                  onChange={(e) => setSettings((s) => ({ ...s, maxDailyCalls: Number(e.target.value) || 25 }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Max Attempts</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={settings.maxAttemptsPerLead}
+                  onChange={(e) => setSettings((s) => ({ ...s, maxAttemptsPerLead: Number(e.target.value) || 3 }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold">AI Persona & Compliance Guardrails</label>
+            <textarea
+              rows={3}
+              value={settings.agentPersona}
+              onChange={(e) => setSettings((s) => ({ ...s, agentPersona: e.target.value }))}
+              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold">First-Touch SMS Template</label>
+            <textarea
+              rows={2}
+              value={settings.smsTemplateFirstTouch}
+              onChange={(e) => setSettings((s) => ({ ...s, smsTemplateFirstTouch: e.target.value }))}
+              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <GlassButton variant="primary" onClick={() => void handleSaveSettings()} disabled={busy === 'save'}>
+              {busy === 'save' ? 'Saving…' : 'Save AI Settings'}
+            </GlassButton>
+          </div>
+        </GlassCard>
+      )}
+    </div>
+  );
+};

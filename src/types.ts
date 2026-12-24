@@ -31,7 +31,8 @@ export type AppTab =
   | 'education'
   | 'lookup'
   | 'tasks'
-  | 'admin';
+  | 'admin'
+  | 'ai_outreach';
 
 export type AppearanceMode = 'light' | 'dark';
 

@@ -1,6 +1,8 @@
 import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
 import { mountCalendar } from './calendar.mjs';
+import { initAiOutreachSchema, mountAiOutreach } from './aiOutreach.mjs';
+import { initBillingSchema, mountBilling } from './billing.mjs';
 import express from 'express';
 import helmet from 'helmet';
 import fs from 'node:fs';
@@ -36,6 +38,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: false }));
 
 // Simple in-memory rate limit for auth endpoints
 const authHits = new Map();
@@ -94,6 +97,8 @@ function requireLeader(req, res, next) {
 mountCalendar(app, pool, requireDb, requireAuth);
 mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
+mountAiOutreach(app, pool, requireDb, requireAuth);
+mountBilling(app, pool, requireDb, requireAuth);
 
 // Public non-sensitive list of Leaders for the application "Referred By" dropdown
 app.get('/api/leaders', requireDb, async (_req, res) => {
@@ -935,6 +940,8 @@ app.get('/{*splat}', (_req, res) => {
 async function start() {
   try {
     await initSchema(pool);
+    await initAiOutreachSchema(pool);
+    await initBillingSchema(pool);
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
     });

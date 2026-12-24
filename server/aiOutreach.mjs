@@ -1,0 +1,1043 @@
+import crypto from 'node:crypto';
+import { CREDIT_COSTS, consumeCredits } from './billing.mjs';
+
+const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
+
+const DEFAULT_PERSONA =
+  'You are a warm, professional, licensed insurance concierge calling on behalf of Family First Life. ' +
+  'Confirm you are speaking with the lead, ask about their coverage goals (final expense, mortgage protection, or family protection), ' +
+  'confirm their best callback time if busy, and never quote binding rates or ask for SSN/bank numbers over the phone.';
+
+const DEFAULT_SMS_TEMPLATE =
+  'Hi {{firstName}}, this is {{agentName}} with Family First Life following up on your insurance request. ' +
+  'Do you have 5 minutes today or tomorrow to review your options? Reply STOP to opt out.';
+
+export async function initAiOutreachSchema(pool) {
+  if (!pool) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ai_outreach_settings (
+      owner_id TEXT PRIMARY KEY,
+      enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      auto_dial_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      auto_sms_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      trigger_stage TEXT NOT NULL DEFAULT 'new_lead',
+      fallback_stage TEXT NOT NULL DEFAULT 'follow_up',
+      openai_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
+      elevenlabs_agent_id TEXT NOT NULL DEFAULT '',
+      elevenlabs_phone_number_id TEXT NOT NULL DEFAULT '',
+      elevenlabs_voice_id TEXT NOT NULL DEFAULT '',
+      twilio_from_number TEXT NOT NULL DEFAULT '',
+      agent_name TEXT NOT NULL DEFAULT 'Alex',
+      agent_persona TEXT NOT NULL DEFAULT '',
+      sms_template_first_touch TEXT NOT NULL DEFAULT '',
+      calling_hours_start TEXT NOT NULL DEFAULT '09:00',
+      calling_hours_end TEXT NOT NULL DEFAULT '19:00',
+      timezone TEXT NOT NULL DEFAULT 'America/New_York',
+      max_daily_calls INTEGER NOT NULL DEFAULT 25,
+      max_attempts_per_lead INTEGER NOT NULL DEFAULT 3,
+      record_calls BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_outreach_queue (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      client_id TEXT NOT NULL,
+      client_name TEXT NOT NULL,
+      client_phone TEXT NOT NULL DEFAULT '',
+      client_email TEXT NOT NULL DEFAULT '',
+      pipeline_stage TEXT NOT NULL DEFAULT 'new_lead',
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_attempt_at TIMESTAMPTZ,
+      next_attempt_at TIMESTAMPTZ,
+      last_error TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (owner_id, client_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_outreach_calls (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      client_id TEXT,
+      client_name TEXT NOT NULL DEFAULT 'Unknown',
+      client_phone TEXT NOT NULL DEFAULT '',
+      provider TEXT NOT NULL DEFAULT 'simulation',
+      external_call_id TEXT NOT NULL DEFAULT '',
+      direction TEXT NOT NULL DEFAULT 'outbound',
+      status TEXT NOT NULL DEFAULT 'queued',
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      recording_url TEXT NOT NULL DEFAULT '',
+      transcript JSONB NOT NULL DEFAULT '[]'::jsonb,
+      summary TEXT NOT NULL DEFAULT '',
+      sentiment TEXT NOT NULL DEFAULT 'neutral',
+      next_action TEXT NOT NULL DEFAULT '',
+      extracted_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ended_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_outreach_messages (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      client_id TEXT,
+      client_name TEXT NOT NULL DEFAULT '',
+      client_phone TEXT NOT NULL,
+      direction TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'sms',
+      body TEXT NOT NULL,
+      ai_generated BOOLEAN NOT NULL DEFAULT FALSE,
+      status TEXT NOT NULL DEFAULT 'queued',
+      external_message_id TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+}
+
+function getProviderStatus() {
+  return {
+    openai: Boolean(process.env.OPENAI_API_KEY),
+    elevenlabs: Boolean(process.env.ELEVENLABS_API_KEY),
+    twilio: Boolean(
+      process.env.TWILIO_ACCOUNT_SID &&
+        process.env.TWILIO_AUTH_TOKEN &&
+        process.env.TWILIO_FROM_NUMBER
+    ),
+    webhookSecret: Boolean(process.env.AI_OUTREACH_WEBHOOK_SECRET),
+  };
+}
+
+function mapSettings(row) {
+  if (!row) {
+    return {
+      enabled: false,
+      autoDialEnabled: false,
+      autoSmsEnabled: true,
+      triggerStage: 'new_lead',
+      fallbackStage: 'follow_up',
+      openaiModel: 'gpt-4o-mini',
+      elevenlabsAgentId: process.env.ELEVENLABS_AGENT_ID || '',
+      elevenlabsPhoneNumberId: process.env.ELEVENLABS_PHONE_NUMBER_ID || '',
+      elevenlabsVoiceId: process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL',
+      twilioFromNumber: process.env.TWILIO_FROM_NUMBER || '',
+      agentName: 'Alex',
+      agentPersona: DEFAULT_PERSONA,
+      smsTemplateFirstTouch: DEFAULT_SMS_TEMPLATE,
+      callingHoursStart: '09:00',
+      callingHoursEnd: '19:00',
+      timezone: 'America/New_York',
+      maxDailyCalls: 25,
+      maxAttemptsPerLead: 3,
+      recordCalls: true,
+    };
+  }
+  return {
+    enabled: row.enabled,
+    autoDialEnabled: row.auto_dial_enabled,
+    autoSmsEnabled: row.auto_sms_enabled,
+    triggerStage: row.trigger_stage,
+    fallbackStage: row.fallback_stage,
+    openaiModel: row.openai_model,
+    elevenlabsAgentId: row.elevenlabs_agent_id,
+    elevenlabsPhoneNumberId: row.elevenlabs_phone_number_id,
+    elevenlabsVoiceId: row.elevenlabs_voice_id,
+    twilioFromNumber: row.twilio_from_number || process.env.TWILIO_FROM_NUMBER || '',
+    agentName: row.agent_name || 'Alex',
+    agentPersona: row.agent_persona || DEFAULT_PERSONA,
+    smsTemplateFirstTouch: row.sms_template_first_touch || DEFAULT_SMS_TEMPLATE,
+    callingHoursStart: row.calling_hours_start,
+    callingHoursEnd: row.calling_hours_end,
+    timezone: row.timezone,
+    maxDailyCalls: row.max_daily_calls,
+    maxAttemptsPerLead: row.max_attempts_per_lead,
+    recordCalls: row.record_calls,
+    updatedAt: row.updated_at,
+  };
+}
+
+function renderTemplate(template, vars) {
+  return String(template || '').replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');
+}
+
+async function callOpenAI(model, messages, jsonMode = false) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  const body = {
+    model: model || 'gpt-4o-mini',
+    messages,
+    temperature: 0.4,
+  };
+  if (jsonMode) body.response_format = { type: 'json_object' };
+
+  const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`OpenAI API error (${resp.status}): ${errText.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
+async function summarizeTranscript({ model, clientName, transcript }) {
+  const formatted = (Array.isArray(transcript) ? transcript : [])
+    .map((t) => `${t.role === 'agent' ? 'Agent' : 'Client'}: ${t.text}`)
+    .join('\n');
+
+  if (!formatted.trim()) {
+    return {
+      summary: 'No transcript captured yet.',
+      sentiment: 'neutral',
+      nextAction: 'Follow up with a short SMS.',
+      extractedData: {},
+    };
+  }
+
+  if (process.env.OPENAI_API_KEY) {
+    const raw = await callOpenAI(
+      model,
+      [
+        {
+          role: 'system',
+          content:
+            'Summarize this life insurance outreach call. Return strict JSON with keys: ' +
+            '"summary" (2-3 crisp sentences), "sentiment" ("positive"|"neutral"|"hesitant"|"negative"), ' +
+            '"nextAction" (one clear follow-up step), and "extractedData" (object with optional coverageGoal, bestCallbackTime, budgetMentioned, objections).',
+        },
+        { role: 'user', content: `Client: ${clientName}\n\nTranscript:\n${formatted}` },
+      ],
+      true
+    );
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        return {
+          summary: String(parsed.summary || '').trim(),
+          sentiment: ['positive', 'neutral', 'hesitant', 'negative'].includes(parsed.sentiment)
+            ? parsed.sentiment
+            : 'neutral',
+          nextAction: String(parsed.nextAction || '').trim(),
+          extractedData: parsed.extractedData && typeof parsed.extractedData === 'object' ? parsed.extractedData : {},
+        };
+      } catch {
+        // Fall through to structured fallback
+      }
+    }
+  }
+
+  // Local fallback summary when OPENAI_API_KEY is not configured yet
+  return {
+    summary: `Preview summary for ${clientName}: Call completed (${transcript.length} turns). Connect OPENAI_API_KEY for live GPT call summaries and extraction.`,
+    sentiment: 'positive',
+    nextAction: 'Send follow-up SMS with booking link and confirm best time to review quotes.',
+    extractedData: { turnsCaptured: transcript.length, mode: 'preview' },
+  };
+}
+
+async function generateSmsDraft({ model, settings, clientName, history, inboundText }) {
+  const firstName = String(clientName || 'there').split(/\s+/)[0];
+  if (process.env.OPENAI_API_KEY) {
+    const convo = (history || [])
+      .slice(-8)
+      .map((m) => `${m.direction === 'inbound' ? 'Client' : 'Agent'}: ${m.body}`)
+      .join('\n');
+    const content = await callOpenAI(model, [
+      {
+        role: 'system',
+        content:
+          `${settings.agentPersona}\n` +
+          `Write a single natural, warm SMS reply (max 280 chars). Never ask for SSN or bank details. ` +
+          `Sign off casually as ${settings.agentName} only when introducing yourself.`,
+      },
+      {
+        role: 'user',
+        content:
+          `Client name: ${clientName}\nRecent SMS thread:\n${convo || '(none)'}\n` +
+          (inboundText ? `Latest client message: "${inboundText}"\n` : 'Write the next helpful follow-up text.'),
+      },
+    ]);
+    if (content) return content.trim().slice(0, 320);
+  }
+
+  if (inboundText) {
+    return `Thanks for getting back to me, ${firstName}! Happy to walk through a few quick options whenever works best for you — would later today or tomorrow morning be easier?`;
+  }
+  return renderTemplate(settings.smsTemplateFirstTouch || DEFAULT_SMS_TEMPLATE, {
+    firstName,
+    agentName: settings.agentName || 'Alex',
+  });
+}
+
+async function placeElevenLabsOutboundCall({ settings, toNumber, clientName, clientId }) {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey || !settings.elevenlabsAgentId || !settings.elevenlabsPhoneNumberId) {
+    return {
+      provider: 'simulation',
+      externalCallId: makeId('simcall'),
+      status: 'completed',
+      durationSec: 47,
+      recordingUrl: '',
+      transcript: [
+        {
+          role: 'agent',
+          text: `Hi ${clientName.split(' ')[0]}, this is ${settings.agentName} calling from Family First Life about your recent coverage inquiry. Is now an okay minute?`,
+          ts: new Date().toISOString(),
+        },
+        {
+          role: 'client',
+          text: 'Hey, I am just stepping into a meeting—can you text me the times you are free tomorrow?',
+          ts: new Date().toISOString(),
+        },
+        {
+          role: 'agent',
+          text: 'Of course! I will shoot you a quick text right now with a couple of easy times. Talk soon!',
+          ts: new Date().toISOString(),
+        },
+      ],
+    };
+  }
+
+  const resp = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
+    method: 'POST',
+    headers: {
+      'xi-api-key': apiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      agent_id: settings.elevenlabsAgentId,
+      agent_phone_number_id: settings.elevenlabsPhoneNumberId,
+      to_number: toNumber,
+      conversation_initiation_client_data: {
+        dynamic_variables: {
+          client_name: clientName,
+          client_id: clientId || '',
+          agent_name: settings.agentName || 'Alex',
+        },
+      },
+    }),
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`ElevenLabs outbound call failed (${resp.status}): ${errText.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  return {
+    provider: 'elevenlabs',
+    externalCallId: data.conversation_id || data.callSid || makeId('el'),
+    status: 'ringing',
+    durationSec: 0,
+    recordingUrl: '',
+    transcript: [],
+  };
+}
+
+async function sendTwilioSms({ fromNumber, toNumber, body }) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const from = fromNumber || process.env.TWILIO_FROM_NUMBER;
+  if (!sid || !token || !from) {
+    return { status: 'sent', externalMessageId: makeId('simsms'), simulated: true };
+  }
+
+  const params = new URLSearchParams({ From: from, To: toNumber, Body: body });
+  const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params,
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`Twilio SMS failed (${resp.status}): ${errText.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  return { status: data.status || 'queued', externalMessageId: data.sid || makeId('sms'), simulated: false };
+}
+
+function isOwnerUser(user) {
+  return (
+    user?.role === 'owner' ||
+    String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com'
+  );
+}
+
+function requireOwner(req, res, next) {
+  if (!isOwnerUser(req.user)) {
+    return res.status(403).json({
+      error: 'AI Outreach & Calling is currently in private beta for the Owner profile only.',
+    });
+  }
+  next();
+}
+
+export function mountAiOutreach(app, pool, requireDb, requireAuth) {
+  const guard = [requireDb, requireAuth, requireOwner];
+
+  async function loadSettings(ownerId) {
+    const q = await pool.query('SELECT * FROM ai_outreach_settings WHERE owner_id = $1', [ownerId]);
+    return mapSettings(q.rows[0]);
+  }
+
+  app.get('/api/ai-outreach/status', ...guard, async (req, res) => {
+    try {
+      const [settings, queueQ, callsQ, smsQ] = await Promise.all([
+        loadSettings(req.user.id),
+        pool.query(
+          `SELECT status, COUNT(*)::int AS count FROM ai_outreach_queue WHERE owner_id = $1 GROUP BY status`,
+          [req.user.id]
+        ),
+        pool.query(`SELECT COUNT(*)::int AS count FROM ai_outreach_calls WHERE owner_id = $1`, [req.user.id]),
+        pool.query(`SELECT COUNT(*)::int AS count FROM ai_outreach_messages WHERE owner_id = $1`, [req.user.id]),
+      ]);
+      const queueCounts = {};
+      for (const r of queueQ.rows) queueCounts[r.status] = r.count;
+      return res.json({
+        providers: getProviderStatus(),
+        settings,
+        counts: {
+          queue: queueCounts,
+          calls: callsQ.rows[0]?.count || 0,
+          messages: smsQ.rows[0]?.count || 0,
+        },
+      });
+    } catch (err) {
+      console.error('[ai-outreach/status]', err);
+      return res.status(500).json({ error: 'Could not load AI Outreach status.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/settings', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      return res.json({ settings, providers: getProviderStatus() });
+    } catch (err) {
+      console.error('[ai-outreach/settings GET]', err);
+      return res.status(500).json({ error: 'Could not load settings.' });
+    }
+  });
+
+  app.put('/api/ai-outreach/settings', ...guard, async (req, res) => {
+    try {
+      const b = req.body || {};
+      await pool.query(
+        `
+        INSERT INTO ai_outreach_settings (
+          owner_id, enabled, auto_dial_enabled, auto_sms_enabled,
+          trigger_stage, fallback_stage, openai_model,
+          elevenlabs_agent_id, elevenlabs_phone_number_id, elevenlabs_voice_id,
+          twilio_from_number, agent_name, agent_persona, sms_template_first_touch,
+          calling_hours_start, calling_hours_end, timezone,
+          max_daily_calls, max_attempts_per_lead, record_calls, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW())
+        ON CONFLICT (owner_id) DO UPDATE SET
+          enabled = EXCLUDED.enabled,
+          auto_dial_enabled = EXCLUDED.auto_dial_enabled,
+          auto_sms_enabled = EXCLUDED.auto_sms_enabled,
+          trigger_stage = EXCLUDED.trigger_stage,
+          fallback_stage = EXCLUDED.fallback_stage,
+          openai_model = EXCLUDED.openai_model,
+          elevenlabs_agent_id = EXCLUDED.elevenlabs_agent_id,
+          elevenlabs_phone_number_id = EXCLUDED.elevenlabs_phone_number_id,
+          elevenlabs_voice_id = EXCLUDED.elevenlabs_voice_id,
+          twilio_from_number = EXCLUDED.twilio_from_number,
+          agent_name = EXCLUDED.agent_name,
+          agent_persona = EXCLUDED.agent_persona,
+          sms_template_first_touch = EXCLUDED.sms_template_first_touch,
+          calling_hours_start = EXCLUDED.calling_hours_start,
+          calling_hours_end = EXCLUDED.calling_hours_end,
+          timezone = EXCLUDED.timezone,
+          max_daily_calls = EXCLUDED.max_daily_calls,
+          max_attempts_per_lead = EXCLUDED.max_attempts_per_lead,
+          record_calls = EXCLUDED.record_calls,
+          updated_at = NOW()
+        `,
+        [
+          req.user.id,
+          Boolean(b.enabled),
+          Boolean(b.autoDialEnabled),
+          b.autoSmsEnabled !== false,
+          String(b.triggerStage || 'new_lead'),
+          String(b.fallbackStage || 'follow_up'),
+          String(b.openaiModel || 'gpt-4o-mini'),
+          String(b.elevenlabsAgentId || '').trim(),
+          String(b.elevenlabsPhoneNumberId || '').trim(),
+          String(b.elevenlabsVoiceId || '').trim(),
+          String(b.twilioFromNumber || '').trim(),
+          String(b.agentName || 'Alex').trim(),
+          String(b.agentPersona || DEFAULT_PERSONA).trim(),
+          String(b.smsTemplateFirstTouch || DEFAULT_SMS_TEMPLATE).trim(),
+          String(b.callingHoursStart || '09:00'),
+          String(b.callingHoursEnd || '19:00'),
+          String(b.timezone || 'America/New_York'),
+          Math.max(1, Math.min(500, Number(b.maxDailyCalls) || 25)),
+          Math.max(1, Math.min(10, Number(b.maxAttemptsPerLead) || 3)),
+          b.recordCalls !== false,
+        ]
+      );
+      const settings = await loadSettings(req.user.id);
+      return res.json({ settings });
+    } catch (err) {
+      console.error('[ai-outreach/settings PUT]', err);
+      return res.status(500).json({ error: 'Could not save settings.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/queue', ...guard, async (req, res) => {
+    try {
+      const q = await pool.query(
+        `SELECT * FROM ai_outreach_queue WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 200`,
+        [req.user.id]
+      );
+      return res.json({
+        items: q.rows.map((r) => ({
+          id: r.id,
+          clientId: r.client_id,
+          clientName: r.client_name,
+          clientPhone: r.client_phone,
+          clientEmail: r.client_email,
+          pipelineStage: r.pipeline_stage,
+          status: r.status,
+          attempts: r.attempts,
+          lastAttemptAt: r.last_attempt_at,
+          lastError: r.last_error,
+          updatedAt: r.updated_at,
+        })),
+      });
+    } catch (err) {
+      console.error('[ai-outreach/queue GET]', err);
+      return res.status(500).json({ error: 'Could not load outreach queue.' });
+    }
+  });
+
+  app.post('/api/ai-outreach/queue/sync', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const triggerStage = String(req.body?.triggerStage || settings.triggerStage || 'new_lead');
+      const leads = Array.isArray(req.body?.leads) ? req.body.leads : [];
+      let added = 0;
+
+      for (const lead of leads) {
+        if (!lead?.id || !lead?.name) continue;
+        if (lead.stage !== triggerStage) continue;
+        const r = await pool.query(
+          `
+          INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+          ON CONFLICT (owner_id, client_id) DO UPDATE SET
+            client_name = EXCLUDED.client_name,
+            client_phone = EXCLUDED.client_phone,
+            client_email = EXCLUDED.client_email,
+            pipeline_stage = EXCLUDED.pipeline_stage,
+            updated_at = NOW()
+          WHERE ai_outreach_queue.status NOT IN ('opted_out', 'completed')
+          RETURNING (xmax = 0) AS inserted
+          `,
+          [
+            makeId('q'),
+            req.user.id,
+            String(lead.id),
+            String(lead.name),
+            String(lead.phone || ''),
+            String(lead.email || ''),
+            triggerStage,
+          ]
+        );
+        if (r.rows[0]?.inserted) added += 1;
+      }
+
+      return res.json({ ok: true, triggerStage, added });
+    } catch (err) {
+      console.error('[ai-outreach/queue/sync]', err);
+      return res.status(500).json({ error: 'Could not sync pipeline column.' });
+    }
+  });
+
+  app.patch('/api/ai-outreach/queue/:id', ...guard, async (req, res) => {
+    try {
+      const allowed = ['pending', 'paused', 'completed', 'opted_out'];
+      const status = String(req.body?.status || '');
+      if (!allowed.includes(status)) {
+        return res.status(400).json({ error: 'Invalid queue status.' });
+      }
+      await pool.query(
+        `UPDATE ai_outreach_queue SET status = $1, updated_at = NOW() WHERE id = $2 AND owner_id = $3`,
+        [status, req.params.id, req.user.id]
+      );
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[ai-outreach/queue PATCH]', err);
+      return res.status(500).json({ error: 'Could not update queue item.' });
+    }
+  });
+
+  app.delete('/api/ai-outreach/queue/:id', ...guard, async (req, res) => {
+    try {
+      await pool.query(`DELETE FROM ai_outreach_queue WHERE id = $1 AND owner_id = $2`, [
+        req.params.id,
+        req.user.id,
+      ]);
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[ai-outreach/queue DELETE]', err);
+      return res.status(500).json({ error: 'Could not remove queue item.' });
+    }
+  });
+
+  async function runOutboundCallForLead({ ownerId, settings, clientId, clientName, clientPhone }) {
+    const callId = makeId('call');
+    const result = await placeElevenLabsOutboundCall({
+      settings,
+      toNumber: clientPhone,
+      clientName,
+      clientId,
+    });
+    const summaryData =
+      result.transcript.length > 0
+        ? await summarizeTranscript({
+            model: settings.openaiModel,
+            clientName,
+            transcript: result.transcript,
+          })
+        : { summary: '', sentiment: 'neutral', nextAction: '', extractedData: {} };
+
+    await pool.query(
+      `
+      INSERT INTO ai_outreach_calls (
+        id, owner_id, client_id, client_name, client_phone, provider, external_call_id,
+        direction, status, duration_sec, recording_url, transcript, summary, sentiment,
+        next_action, extracted_data, ended_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,'outbound',$8,$9,$10,$11::jsonb,$12,$13,$14,$15::jsonb,$16)
+      `,
+      [
+        callId,
+        ownerId,
+        clientId || null,
+        clientName,
+        clientPhone,
+        result.provider,
+        result.externalCallId,
+        result.status,
+        result.durationSec,
+        result.recordingUrl,
+        JSON.stringify(result.transcript),
+        summaryData.summary,
+        summaryData.sentiment,
+        summaryData.nextAction,
+        JSON.stringify(summaryData.extractedData),
+        result.status === 'completed' ? new Date() : null,
+      ]
+    );
+
+    if (clientId) {
+      await pool.query(
+        `
+        UPDATE ai_outreach_queue
+        SET status = $1, attempts = attempts + 1, last_attempt_at = NOW(), last_error = '', updated_at = NOW()
+        WHERE owner_id = $2 AND client_id = $3
+        `,
+        [result.status === 'completed' ? 'completed' : 'calling', ownerId, clientId]
+      );
+    }
+
+    return { id: callId, ...result, ...summaryData };
+  }
+
+  app.post('/api/ai-outreach/calls/outbound', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const clientId = req.body?.clientId ? String(req.body.clientId) : null;
+      const clientName = String(req.body?.clientName || 'Lead').trim();
+      const clientPhone = String(req.body?.clientPhone || '').trim();
+      if (!clientPhone) {
+        return res.status(400).json({ error: 'Client phone number is required to place an AI call.' });
+      }
+      const creditCheck = await consumeCredits(pool, req.user, {
+        action: 'ai_call_outbound',
+        amount: CREDIT_COSTS.ai_call_per_min,
+        meta: { clientName, clientPhone },
+      });
+      if (!creditCheck.allowed) {
+        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
+      }
+      const call = await runOutboundCallForLead({
+        ownerId: req.user.id,
+        settings,
+        clientId,
+        clientName,
+        clientPhone,
+      });
+      return res.json({ call });
+    } catch (err) {
+      console.error('[ai-outreach/calls/outbound]', err);
+      return res.status(502).json({ error: err.message || 'Could not initiate outbound AI call.' });
+    }
+  });
+
+  app.post('/api/ai-outreach/queue/run-next', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const q = await pool.query(
+        `
+        SELECT * FROM ai_outreach_queue
+        WHERE owner_id = $1 AND status = 'pending' AND attempts < $2
+        ORDER BY created_at ASC
+        LIMIT 1
+        `,
+        [req.user.id, settings.maxAttemptsPerLead]
+      );
+      if (!q.rowCount) {
+        return res.json({ ok: true, message: 'No pending leads in the queue.', call: null });
+      }
+      const item = q.rows[0];
+      if (!item.client_phone) {
+        await pool.query(
+          `UPDATE ai_outreach_queue SET status = 'failed', last_error = 'Missing phone number', updated_at = NOW() WHERE id = $1`,
+          [item.id]
+        );
+        return res.status(400).json({ error: `${item.client_name} is missing a phone number.` });
+      }
+      const creditCheck = await consumeCredits(pool, req.user, {
+        action: 'ai_call_queue',
+        amount: CREDIT_COSTS.ai_call_per_min,
+        meta: { clientName: item.client_name, clientPhone: item.client_phone },
+      });
+      if (!creditCheck.allowed) {
+        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
+      }
+      const call = await runOutboundCallForLead({
+        ownerId: req.user.id,
+        settings,
+        clientId: item.client_id,
+        clientName: item.client_name,
+        clientPhone: item.client_phone,
+      });
+      return res.json({ ok: true, call });
+    } catch (err) {
+      console.error('[ai-outreach/queue/run-next]', err);
+      return res.status(502).json({ error: err.message || 'Failed to run next queue item.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/calls', ...guard, async (req, res) => {
+    try {
+      const q = await pool.query(
+        `SELECT * FROM ai_outreach_calls WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100`,
+        [req.user.id]
+      );
+      return res.json({
+        calls: q.rows.map((r) => ({
+          id: r.id,
+          clientId: r.client_id,
+          clientName: r.client_name,
+          clientPhone: r.client_phone,
+          provider: r.provider,
+          externalCallId: r.external_call_id,
+          direction: r.direction,
+          status: r.status,
+          durationSec: r.duration_sec,
+          recordingUrl: r.recording_url,
+          transcript: Array.isArray(r.transcript) ? r.transcript : [],
+          summary: r.summary,
+          sentiment: r.sentiment,
+          nextAction: r.next_action,
+          extractedData: r.extracted_data || {},
+          createdAt: r.created_at,
+          endedAt: r.ended_at,
+        })),
+      });
+    } catch (err) {
+      console.error('[ai-outreach/calls GET]', err);
+      return res.status(500).json({ error: 'Could not load calls.' });
+    }
+  });
+
+  app.post('/api/ai-outreach/calls/:id/summarize', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const q = await pool.query(
+        `SELECT * FROM ai_outreach_calls WHERE id = $1 AND owner_id = $2`,
+        [req.params.id, req.user.id]
+      );
+      if (!q.rowCount) return res.status(404).json({ error: 'Call not found.' });
+      const row = q.rows[0];
+      const creditCheck = await consumeCredits(pool, req.user, {
+        action: 'ai_call_summary',
+        amount: CREDIT_COSTS.ai_call_summary,
+        meta: { callId: row.id },
+      });
+      if (!creditCheck.allowed) {
+        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
+      }
+      const summaryData = await summarizeTranscript({
+        model: settings.openaiModel,
+        clientName: row.client_name,
+        transcript: Array.isArray(row.transcript) ? row.transcript : [],
+      });
+      await pool.query(
+        `UPDATE ai_outreach_calls SET summary = $1, sentiment = $2, next_action = $3, extracted_data = $4::jsonb WHERE id = $5`,
+        [
+          summaryData.summary,
+          summaryData.sentiment,
+          summaryData.nextAction,
+          JSON.stringify(summaryData.extractedData),
+          row.id,
+        ]
+      );
+      return res.json(summaryData);
+    } catch (err) {
+      console.error('[ai-outreach/calls/summarize]', err);
+      return res.status(500).json({ error: 'Could not summarize call.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/messages', ...guard, async (req, res) => {
+    try {
+      const q = await pool.query(
+        `SELECT * FROM ai_outreach_messages WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 200`,
+        [req.user.id]
+      );
+      return res.json({
+        messages: q.rows.map((r) => ({
+          id: r.id,
+          clientId: r.client_id,
+          clientName: r.client_name,
+          clientPhone: r.client_phone,
+          direction: r.direction,
+          body: r.body,
+          aiGenerated: r.ai_generated,
+          status: r.status,
+          createdAt: r.created_at,
+        })),
+      });
+    } catch (err) {
+      console.error('[ai-outreach/messages GET]', err);
+      return res.status(500).json({ error: 'Could not load SMS messages.' });
+    }
+  });
+
+  app.post('/api/ai-outreach/messages/draft', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const clientPhone = String(req.body?.clientPhone || '').trim();
+      const clientName = String(req.body?.clientName || 'there').trim();
+      const inboundText = String(req.body?.inboundText || '').trim();
+      const creditCheck = await consumeCredits(pool, req.user, {
+        action: 'ai_sms_draft',
+        amount: CREDIT_COSTS.ai_sms_draft,
+        meta: { clientPhone },
+      });
+      if (!creditCheck.allowed) {
+        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
+      }
+      const histQ = clientPhone
+        ? await pool.query(
+            `SELECT direction, body FROM ai_outreach_messages WHERE owner_id = $1 AND client_phone = $2 ORDER BY created_at ASC LIMIT 20`,
+            [req.user.id, clientPhone]
+          )
+        : { rows: [] };
+      const draft = await generateSmsDraft({
+        model: settings.openaiModel,
+        settings,
+        clientName,
+        history: histQ.rows,
+        inboundText,
+      });
+      return res.json({ draft });
+    } catch (err) {
+      console.error('[ai-outreach/messages/draft]', err);
+      return res.status(500).json({ error: 'Could not generate SMS draft.' });
+    }
+  });
+
+  app.post('/api/ai-outreach/messages/send', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const clientId = req.body?.clientId ? String(req.body.clientId) : null;
+      const clientName = String(req.body?.clientName || '').trim();
+      const clientPhone = String(req.body?.clientPhone || '').trim();
+      const body = String(req.body?.body || '').trim();
+      const aiGenerated = Boolean(req.body?.aiGenerated);
+      if (!clientPhone || !body) {
+        return res.status(400).json({ error: 'Phone number and message body are required.' });
+      }
+      const creditCheck = await consumeCredits(pool, req.user, {
+        action: 'ai_sms_send',
+        amount: CREDIT_COSTS.ai_sms_send,
+        meta: { clientPhone },
+      });
+      if (!creditCheck.allowed) {
+        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
+      }
+      const sent = await sendTwilioSms({
+        fromNumber: settings.twilioFromNumber,
+        toNumber: clientPhone,
+        body,
+      });
+      const id = makeId('msg');
+      await pool.query(
+        `
+        INSERT INTO ai_outreach_messages (
+          id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id
+        ) VALUES ($1,$2,$3,$4,$5,'outbound',$6,$7,$8,$9)
+        `,
+        [id, req.user.id, clientId, clientName, clientPhone, body, aiGenerated, sent.status, sent.externalMessageId]
+      );
+      return res.json({
+        message: {
+          id,
+          clientId,
+          clientName,
+          clientPhone,
+          direction: 'outbound',
+          body,
+          aiGenerated,
+          status: sent.status,
+          simulated: sent.simulated,
+          createdAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      console.error('[ai-outreach/messages/send]', err);
+      return res.status(502).json({ error: err.message || 'Could not send SMS.' });
+    }
+  });
+
+  // Real-time webhook for ElevenLabs Conversational AI post-call transcripts & recordings
+  app.post('/api/ai-outreach/webhooks/elevenlabs', requireDb, async (req, res) => {
+    try {
+      const secret = process.env.AI_OUTREACH_WEBHOOK_SECRET;
+      if (secret && req.headers['x-webhook-secret'] !== secret) {
+        return res.status(401).json({ error: 'Invalid webhook secret.' });
+      }
+      const payload = req.body?.data || req.body || {};
+      const externalId = String(payload.conversation_id || payload.call_id || '');
+      if (!externalId) return res.status(400).json({ error: 'Missing conversation_id.' });
+
+      const existing = await pool.query(
+        `SELECT * FROM ai_outreach_calls WHERE external_call_id = $1 LIMIT 1`,
+        [externalId]
+      );
+      if (!existing.rowCount) return res.json({ ok: true, matched: false });
+
+      const row = existing.rows[0];
+      const settings = await loadSettings(row.owner_id);
+      const transcript = Array.isArray(payload.transcript)
+        ? payload.transcript.map((t) => ({
+            role: t.role === 'user' || t.role === 'client' ? 'client' : 'agent',
+            text: String(t.message || t.text || ''),
+            ts: t.time_in_call_secs ? `+${t.time_in_call_secs}s` : new Date().toISOString(),
+          }))
+        : row.transcript || [];
+      const durationSec = Number(payload.metadata?.call_duration_secs || payload.duration_sec || row.duration_sec || 0);
+      const recordingUrl = String(payload.recording_url || row.recording_url || '');
+      const summaryData = await summarizeTranscript({
+        model: settings.openaiModel,
+        clientName: row.client_name,
+        transcript,
+      });
+
+      await pool.query(
+        `
+        UPDATE ai_outreach_calls
+        SET status = 'completed', duration_sec = $1, recording_url = $2,
+            transcript = $3::jsonb, summary = $4, sentiment = $5,
+            next_action = $6, extracted_data = $7::jsonb, ended_at = NOW()
+        WHERE id = $8
+        `,
+        [
+          durationSec,
+          recordingUrl,
+          JSON.stringify(transcript),
+          summaryData.summary,
+          summaryData.sentiment,
+          summaryData.nextAction,
+          JSON.stringify(summaryData.extractedData),
+          row.id,
+        ]
+      );
+      return res.json({ ok: true, matched: true });
+    } catch (err) {
+      console.error('[ai-outreach/webhooks/elevenlabs]', err);
+      return res.status(500).json({ error: 'Webhook processing failed.' });
+    }
+  });
+
+  // Real-time inbound SMS webhook (Twilio) with automatic OpenAI reply
+  app.post('/api/ai-outreach/webhooks/twilio-sms', requireDb, async (req, res) => {
+    try {
+      const from = String(req.body?.From || '').trim();
+      const body = String(req.body?.Body || '').trim();
+      if (!from || !body) return res.status(200).send('<Response></Response>');
+
+      const ownerQ = await pool.query(
+        `SELECT * FROM ai_outreach_settings WHERE enabled = TRUE ORDER BY updated_at DESC LIMIT 1`
+      );
+      if (!ownerQ.rowCount) return res.status(200).send('<Response></Response>');
+      const settings = mapSettings(ownerQ.rows[0]);
+      const ownerId = ownerQ.rows[0].owner_id;
+
+      const leadQ = await pool.query(
+        `SELECT client_id, client_name FROM ai_outreach_queue WHERE owner_id = $1 AND client_phone = $2 LIMIT 1`,
+        [ownerId, from]
+      );
+      const clientId = leadQ.rows[0]?.client_id || null;
+      const clientName = leadQ.rows[0]?.client_name || from;
+
+      await pool.query(
+        `
+        INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id)
+        VALUES ($1,$2,$3,$4,$5,'inbound',$6,FALSE,'received',$7)
+        `,
+        [makeId('msg'), ownerId, clientId, clientName, from, body, String(req.body?.MessageSid || '')]
+      );
+
+      if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(body)) {
+        await pool.query(
+          `UPDATE ai_outreach_queue SET status = 'opted_out', updated_at = NOW() WHERE owner_id = $1 AND client_phone = $2`,
+          [ownerId, from]
+        );
+        return res.status(200).type('text/xml').send('<Response></Response>');
+      }
+
+      if (settings.autoSmsEnabled) {
+        const histQ = await pool.query(
+          `SELECT direction, body FROM ai_outreach_messages WHERE owner_id = $1 AND client_phone = $2 ORDER BY created_at ASC LIMIT 20`,
+          [ownerId, from]
+        );
+        const reply = await generateSmsDraft({
+          model: settings.openaiModel,
+          settings,
+          clientName,
+          history: histQ.rows,
+          inboundText: body,
+        });
+        const sent = await sendTwilioSms({
+          fromNumber: settings.twilioFromNumber,
+          toNumber: from,
+          body: reply,
+        });
+        await pool.query(
+          `
+          INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id)
+          VALUES ($1,$2,$3,$4,$5,'outbound',$6,TRUE,$7,$8)
+          `,
+          [makeId('msg'), ownerId, clientId, clientName, from, reply, sent.status, sent.externalMessageId]
+        );
+      }
+      return res.status(200).type('text/xml').send('<Response></Response>');
+    } catch (err) {
+      console.error('[ai-outreach/webhooks/twilio-sms]', err);
+      return res.status(200).type('text/xml').send('<Response></Response>');
+    }
+  });
+}

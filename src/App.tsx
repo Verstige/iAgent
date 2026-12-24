@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bot,
   Briefcase,
   ClipboardCheck,
   Compass,
@@ -22,6 +23,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AdminView } from './components/AdminView';
+import { AiOutreachView } from './components/AiOutreachView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
 import { CarriersView } from './components/CarriersView';
@@ -698,15 +700,22 @@ export default function App() {
       activeUser.role === 'leader'
   );
 
+  const canSeeAiOutreach =
+    activeUser.role === 'owner' ||
+    String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+
   const navItems = useMemo(() => {
     const items = BASE_NAV_ITEMS.filter((item) =>
       item.id === 'business' ? canSeeBusiness : true
     );
+    if (canSeeAiOutreach) {
+      items.push({ id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
+    }
     if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
     }
     return items;
-  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness]);
+  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness, canSeeAiOutreach]);
 
   // Initial loading splash
   if (authMode === 'checking') {
@@ -1206,6 +1215,10 @@ export default function App() {
               }}
               onToast={pushToast}
             />
+          ) : null}
+
+          {tab === 'ai_outreach' && canSeeAiOutreach ? (
+            <AiOutreachView clients={clients} ownerName={activeUser.name} />
           ) : null}
 
           {tab === 'admin' ? (
