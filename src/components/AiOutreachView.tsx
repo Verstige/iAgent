@@ -359,7 +359,10 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   };
 
   useEffect(() => {
-    void refreshAll();
+    const id = window.setTimeout(() => {
+      void refreshAll();
+    }, 0);
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
