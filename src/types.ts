@@ -41,6 +41,7 @@ export type WalkthroughMode = 'agent' | 'diy';
 
 export type PipelineStage =
   | 'new_lead'
+  | 'ai_call_center'
   | 'quoted'
   | 'app_submitted'
   | 'pending_uw'

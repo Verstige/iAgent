@@ -1224,7 +1224,7 @@ export default function App() {
             <AiOutreachView
               clients={clients}
               ownerName={activeUser.name}
-              onSyncCallToCrm={({ clientId, clientName, clientPhone, summary, sentiment, durationSec, nextAction }) => {
+              onSyncCallToCrm={({ clientId, clientName, clientPhone, summary, sentiment, durationSec, nextAction, transcript }) => {
                 const digits = String(clientPhone || '').replace(/\D/g, '').slice(-10);
                 const match = clients.find(
                   (c) =>
@@ -1232,20 +1232,87 @@ export default function App() {
                     (digits && String(c.phone || '').replace(/\D/g, '').slice(-10) === digits) ||
                     c.name.toLowerCase() === clientName.toLowerCase()
                 );
-                if (!match) {
-                  pushToast(`No matching CRM client found for ${clientName}.`);
-                  return;
-                }
                 const stamp = new Date().toLocaleString();
+                const transcriptText =
+                  Array.isArray(transcript) && transcript.length > 0
+                    ? '\n\n--- FULL CALL TRANSCRIPT ---\n' +
+                      transcript.map((t) => `${t.role === 'agent' ? 'AI Agent' : 'Client'}: ${t.text}`).join('\n')
+                    : '';
                 const entry = `[AI Call · ${stamp} · ${durationSec}s · ${sentiment}]\n${summary}${
                   nextAction ? `\nNext Action: ${nextAction}` : ''
-                }`;
+                }${transcriptText}`;
+
+                if (!match) {
+                  const newClient: CrmClient = {
+                    id: uid('client'),
+                    ownerId: activeUser.id,
+                    name: clientName || 'AI Call Lead',
+                    phone: clientPhone || '',
+                    email: '',
+                    city: '',
+                    state: '',
+                    address: '',
+                    dob: '',
+                    age: 0,
+                    gender: 'female',
+                    tobacco: 'non_smoker',
+                    goal: 'final_expense',
+                    stage: 'follow_up',
+                    source: 'AI Call Center',
+                    tags: ['ai-called'],
+                    coverageAmount: 0,
+                    monthlyBudget: 0,
+                    conditions: [],
+                    followUpAnswers: {},
+                    medications: [],
+                    notes: entry,
+                    activity: [
+                      {
+                        id: uid('act'),
+                        type: 'call',
+                        text: `AI Call Completed (${durationSec}s · ${sentiment}): ${summary}`,
+                        timestamp: new Date().toISOString(),
+                      },
+                    ],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                    contract: {
+                      fullName: clientName || 'AI Call Lead',
+                      age: '',
+                      phone: clientPhone || '',
+                      email: '',
+                      tobaccoStatus: 'Non-smoker',
+                    },
+                  };
+                  upsertClient(newClient);
+                  pushToast(`Created CRM profile for ${clientName} in Follow Up with full transcript!`);
+                  return;
+                }
+
+                const nextStage =
+                  match.stage === 'ai_call_center' || match.stage === 'new_lead'
+                    ? 'follow_up'
+                    : match.stage;
                 upsertClient({
                   ...match,
+                  stage: nextStage,
                   notes: match.notes ? `${entry}\n\n${match.notes}` : entry,
+                  activity: [
+                    {
+                      id: uid('act'),
+                      type: 'call',
+                      text: `AI Call Completed (${durationSec}s · ${sentiment}): ${summary}`,
+                      timestamp: new Date().toISOString(),
+                    },
+                    ...(match.activity || []),
+                  ],
                   updatedAt: new Date().toISOString(),
                 });
-                pushToast(`Synced AI call summary to ${match.name}'s CRM notes.`);
+                pushToast(
+                  `Synced full transcript to ${match.name}'s CRM profile${
+                    nextStage === 'follow_up' && match.stage !== 'follow_up' ? ' & moved to Follow Up' : ''
+                  }!`
+                );
               }}
             />
           ) : null}

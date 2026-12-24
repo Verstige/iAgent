@@ -31,6 +31,7 @@ interface AiOutreachViewProps {
     sentiment: string;
     durationSec: number;
     nextAction?: string;
+    transcript?: TranscriptTurn[];
   }) => void;
 }
 
@@ -154,6 +155,7 @@ interface SmsMessage {
 
 const PIPELINE_STAGES: { value: PipelineStage; label: string }[] = [
   { value: 'new_lead', label: 'New Lead' },
+  { value: 'ai_call_center', label: 'AI Call Center' },
   { value: 'follow_up', label: 'Follow Up' },
   { value: 'quoted', label: 'Quoted' },
   { value: 'app_submitted', label: 'App Submitted' },
@@ -841,6 +843,28 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
       {subTab === 'queue' && (
         <div className="space-y-4">
           <GlassCard className="flex flex-wrap items-end gap-3 p-4">
+            <div className="min-w-[160px] flex-1">
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
+                Pick Lead from CRM
+              </label>
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const chosen = clients.find((c) => c.id === e.target.value);
+                  if (!chosen) return;
+                  setTestCallName(chosen.name);
+                  setTestCallPhone(chosen.phone || '');
+                }}
+                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              >
+                <option value="">Choose a lead to auto-fill…</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.stage.replace(/_/g, ' ')})
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="min-w-[140px] flex-1">
               <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
                 Quick Test Call — Name
@@ -1042,6 +1066,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                             sentiment: selectedCall.sentiment,
                             durationSec: selectedCall.durationSec,
                             nextAction: selectedCall.nextAction,
+                            transcript: selectedCall.transcript,
                           });
                           showNotice('ok', `Synced call summary to CRM for ${selectedCall.clientName}.`);
                         }}

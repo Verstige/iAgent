@@ -368,6 +368,7 @@ export const PIPELINE_STAGES: Array<{
   bg: string;
 }> = [
   { id: 'new_lead', label: 'New Lead', color: '#2563eb', bg: 'rgba(37,99,235,0.12)' },
+  { id: 'ai_call_center', label: 'AI Call Center', color: '#8b5cf6', bg: 'rgba(139,92,246,0.14)' },
   { id: 'follow_up', label: 'Follow-Up', color: '#d97706', bg: 'rgba(217,119,6,0.12)' },
   { id: 'quoted', label: 'Quoted', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)' },
   { id: 'app_submitted', label: 'App Submitted', color: '#0d9488', bg: 'rgba(13,148,136,0.12)' },
