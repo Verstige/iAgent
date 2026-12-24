@@ -728,14 +728,106 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
+  async function syncActiveElevenLabsCall(row, settings) {
+    const apiKey = process.env.ELEVENLABS_API_KEY;
+    if (!apiKey || row.provider !== 'elevenlabs' || !row.external_call_id) return row;
+    if (row.status === 'completed' && Array.isArray(row.transcript) && row.transcript.length > 0 && row.summary) {
+      return row;
+    }
+    try {
+      const resp = await fetch(
+        `https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(row.external_call_id)}`,
+        { headers: { 'xi-api-key': apiKey } }
+      );
+      if (!resp.ok) return row;
+      const data = await resp.json();
+      const elStatus = String(data.status || '').toLowerCase();
+      const isDone = elStatus === 'done' || elStatus === 'completed' || elStatus === 'failed';
+      const nextStatus = isDone ? (elStatus === 'failed' ? 'failed' : 'completed') : elStatus === 'in-progress' ? 'in_progress' : row.status;
+      const transcript = Array.isArray(data.transcript)
+        ? data.transcript
+            .filter((t) => t && (t.message || t.text))
+            .map((t) => ({
+              role: t.role === 'user' || t.role === 'client' ? 'client' : 'agent',
+              text: String(t.message || t.text || '').trim(),
+              ts: t.time_in_call_secs != null ? `+${Math.round(t.time_in_call_secs)}s` : '',
+            }))
+        : Array.isArray(row.transcript)
+        ? row.transcript
+        : [];
+      const durationSec = Number(data.metadata?.call_duration_secs ?? row.duration_sec ?? 0);
+      const summaryText =
+        data.analysis?.transcript_summary ||
+        row.summary ||
+        '';
+
+      let summaryData = {
+        summary: summaryText,
+        sentiment: row.sentiment || 'neutral',
+        nextAction: row.next_action || '',
+        extractedData: row.extracted_data || {},
+      };
+      if (isDone && transcript.length > 0 && !row.summary) {
+        const computed = await summarizeTranscript({
+          model: settings.openaiModel,
+          clientName: row.client_name,
+          transcript,
+        });
+        summaryData = {
+          ...computed,
+          summary: summaryText || computed.summary,
+        };
+      }
+
+      const updated = await pool.query(
+        `
+        UPDATE ai_outreach_calls
+        SET status = $1,
+            duration_sec = $2,
+            transcript = $3::jsonb,
+            summary = $4,
+            sentiment = $5,
+            next_action = $6,
+            extracted_data = $7::jsonb,
+            ended_at = CASE WHEN $8 THEN COALESCE(ended_at, NOW()) ELSE ended_at END
+        WHERE id = $9
+        RETURNING *
+        `,
+        [
+          nextStatus,
+          Math.max(0, Math.round(durationSec)),
+          JSON.stringify(transcript),
+          summaryData.summary,
+          summaryData.sentiment,
+          summaryData.nextAction,
+          JSON.stringify(summaryData.extractedData),
+          isDone,
+          row.id,
+        ]
+      );
+      return updated.rows[0] || row;
+    } catch (err) {
+      console.error('[ai-outreach/sync]', err.message);
+      return row;
+    }
+  }
+
   app.get('/api/ai-outreach/calls', ...guard, async (req, res) => {
     try {
+      const settings = await loadSettings(req.user.id);
       const q = await pool.query(
         `SELECT * FROM ai_outreach_calls WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100`,
         [req.user.id]
       );
+      const rows = await Promise.all(
+        q.rows.map((r) =>
+          r.provider === 'elevenlabs' && (r.status !== 'completed' || !r.summary)
+            ? syncActiveElevenLabsCall(r, settings)
+            : r
+        )
+      );
       return res.json({
-        calls: q.rows.map((r) => ({
+        calls: rows.map((r) => ({
           id: r.id,
           clientId: r.client_id,
           clientName: r.client_name,

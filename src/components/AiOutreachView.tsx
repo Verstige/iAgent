@@ -284,6 +284,17 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Auto-refresh every 5s while any call is ringing or in progress
+  useEffect(() => {
+    const hasActive = calls.some((c) => c.status === 'ringing' || c.status === 'in_progress' || c.status === 'queued');
+    if (!hasActive) return;
+    const timer = window.setInterval(() => {
+      void refreshAll();
+    }, 5000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calls]);
+
   const leadsInTriggerColumn = useMemo(
     () => clients.filter((c) => c.stage === settings.triggerStage),
     [clients, settings.triggerStage]
