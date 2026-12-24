@@ -135,16 +135,17 @@ export function AssistantSheet({
 
   return (
     <>
-      {/* Persistent Floating Liquid Glass AI Orb */}
+      {/* Persistent Floating Liquid Glass AI Orb — tucked beside Menu pill on mobile so it never covers Continue/form actions */}
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full pl-3.5 pr-4 py-3 flex items-center gap-2 cursor-pointer group"
+          className="fixed bottom-[max(1.1rem,env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-11 h-11 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-3 flex items-center justify-center md:gap-2 cursor-pointer group shadow-lg"
           aria-label="Open Agent Assistant"
+          title="Agent Assistant"
         >
-          <Bot className="w-4 h-4 transition-transform group-hover:scale-110" />
-          <span className="text-[13px] font-bold">Agent</span>
+          <Bot className="w-5 h-5 md:w-4 md:h-4 transition-transform group-hover:scale-110" />
+          <span className="hidden md:inline text-[13px] font-bold">Agent</span>
         </button>
       ) : null}
 
