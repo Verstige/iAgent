@@ -1323,6 +1323,51 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
+  // Real-time webhook for Twilio call status events (ringing, answered, completed, no-answer, busy, voicemail)
+  app.post('/api/ai-outreach/webhooks/twilio-status', requireDb, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const callSid = String(b.CallSid || '').trim();
+      const rawStatus = String(b.CallStatus || '').toLowerCase();
+      const answeredBy = String(b.AnsweredBy || '').toLowerCase();
+      const durationSec = Number(b.CallDuration || 0);
+      if (!callSid) return res.status(200).json({ ok: true, skipped: 'no_sid' });
+
+      const statusMap = {
+        queued: 'queued',
+        initiated: 'ringing',
+        ringing: 'ringing',
+        'in-progress': 'in_progress',
+        answered: 'in_progress',
+        completed: 'completed',
+        busy: 'no_answer',
+        'no-answer': 'no_answer',
+        failed: 'failed',
+        canceled: 'failed',
+      };
+      const isVoicemail = answeredBy.startsWith('machine') || answeredBy === 'fax';
+      const nextStatus = isVoicemail && rawStatus === 'completed' ? 'voicemail' : statusMap[rawStatus] || 'ringing';
+      const isDone = ['completed', 'no_answer', 'failed', 'voicemail'].includes(nextStatus);
+
+      const q = await pool.query(
+        `
+        UPDATE ai_outreach_calls
+        SET status = $1,
+            duration_sec = CASE WHEN $2 > 0 THEN $2 ELSE duration_sec END,
+            extracted_data = jsonb_set(COALESCE(extracted_data, '{}'::jsonb), '{answeredBy}', to_jsonb($3::text), true),
+            ended_at = CASE WHEN $4 THEN COALESCE(ended_at, NOW()) ELSE ended_at END
+        WHERE external_call_id = $5 OR client_phone = $6
+        RETURNING id
+        `,
+        [nextStatus, Math.round(durationSec), answeredBy || 'unknown', isDone, callSid, String(b.To || '').trim()]
+      );
+      return res.status(200).json({ ok: true, matched: q.rowCount > 0, status: nextStatus, answeredBy: answeredBy || null });
+    } catch (err) {
+      console.error('[ai-outreach/webhooks/twilio-status]', err.message);
+      return res.status(200).json({ ok: false });
+    }
+  });
+
   // Real-time inbound SMS webhook (Twilio) with automatic OpenAI reply
   app.post('/api/ai-outreach/webhooks/twilio-sms', requireDb, async (req, res) => {
     try {

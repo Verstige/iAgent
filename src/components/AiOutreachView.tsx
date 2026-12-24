@@ -294,6 +294,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const [analytics, setAnalytics] = useState<AnalyticsState | null>(null);
   const [briefing, setBriefing] = useState<DailyBriefing | null>(null);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
+  const [tickSec, setTickSec] = useState(0);
   const [smsPhone, setSmsPhone] = useState('');
   const [smsName, setSmsName] = useState('');
   const [smsDraft, setSmsDraft] = useState('');
@@ -366,16 +367,26 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-refresh every 5s while any call is ringing or in progress
+  const activeCall = useMemo(
+    () => calls.find((c) => c.status === 'ringing' || c.status === 'in_progress' || c.status === 'queued') || null,
+    [calls]
+  );
+
+  // Auto-refresh every 3s + live ticking timer while any call is active
   useEffect(() => {
-    const hasActive = calls.some((c) => c.status === 'ringing' || c.status === 'in_progress' || c.status === 'queued');
-    if (!hasActive) return;
-    const timer = window.setInterval(() => {
+    if (!activeCall) return;
+    const poll = window.setInterval(() => {
       void refreshAll();
-    }, 5000);
-    return () => window.clearInterval(timer);
+    }, 3000);
+    const tick = window.setInterval(() => {
+      setTickSec((s) => s + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calls]);
+  }, [activeCall?.id, activeCall?.status]);
 
   const leadsInTriggerColumn = useMemo(
     () => clients.filter((c) => c.stage === settings.triggerStage),
@@ -644,6 +655,39 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         >
           {notice.type === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
           <span>{notice.text}</span>
+        </div>
+      )}
+
+      {activeCall && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <span className="relative flex h-3 w-3">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2 font-semibold">
+                <span>{activeCall.clientName}</span>
+                <GlassBadge tone={activeCall.status === 'in_progress' ? 'green' : 'blue'}>
+                  {activeCall.status === 'in_progress' ? 'Live · Answered' : activeCall.status === 'queued' ? 'Dialing…' : 'Ringing…'}
+                </GlassBadge>
+              </div>
+              <div className="text-xs opacity-70">
+                {activeCall.clientPhone} · Elapsed {Math.floor(Math.max(activeCall.durationSec, tickSec) / 60)}:
+                {String(Math.max(activeCall.durationSec, tickSec) % 60).padStart(2, '0')} · Syncing every 3s
+              </div>
+            </div>
+          </div>
+          <GlassButton
+            variant="secondary"
+            onClick={() => {
+              setSelectedCallId(activeCall.id);
+              setSubTab('calls');
+            }}
+          >
+            <Phone className="h-3.5 w-3.5" />
+            Monitor Live
+          </GlassButton>
         </div>
       )}
 
