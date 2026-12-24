@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCopy,
   ExternalLink,
+  FileText,
   HeartPulse,
   Home,
   Landmark,
@@ -43,6 +44,7 @@ import type {
 } from '../types';
 import { formatCurrency } from '../utils/storage';
 import { BestFitModal } from './BestFitModal';
+import { CallScriptDrawer } from './CallScriptDrawer';
 import { ContractProjectionCard } from './ContractProjectionCard';
 import { CarrierDot, GlassCard, SegmentedControl, StatusPill } from './GlassUI';
 import { LiveMatchRail } from './LiveMatchRail';
@@ -97,6 +99,7 @@ export function WalkthroughView({
   const [createFollowUpTask, setCreateFollowUpTask] = useState(true);
   const [showBestFitModal, setShowBestFitModal] = useState(false);
   const [showComparisonModal, setShowComparisonModal] = useState(false);
+  const [showScript, setShowScript] = useState(false);
   const allPresets = useMemo<ClientProfilePreset[]>(
     () => [...loadCustomProfiles(), ...PRELOADED_CLIENT_PROFILES],
     []
@@ -257,6 +260,17 @@ export function WalkthroughView({
               { value: 'diy', label: 'DIY Client View' },
             ]}
           />
+          <button
+            type="button"
+            onClick={() => setShowScript((v) => !v)}
+            className={`px-3 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+              showScript
+                ? 'bg-sky-500 text-white shadow'
+                : 'glass-button'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" /> Call Script
+          </button>
           <button
             type="button"
             onClick={onReset}
@@ -1561,6 +1575,14 @@ export function WalkthroughView({
           onClose={() => setShowComparisonModal(false)}
         />
       ) : null}
+
+      <CallScriptDrawer
+        open={showScript}
+        onClose={() => setShowScript(false)}
+        clientName={state.clientName}
+        stateCode={state.state}
+        email={state.clientEmail}
+      />
     </div>
   );
 }
