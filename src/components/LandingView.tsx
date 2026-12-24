@@ -176,47 +176,58 @@ export function LandingView({
             </div>
             <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-muted)] pt-2">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> 5-Carrier Underwriting Engine
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> AI Voice &amp; SMS Call Center
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Invite-Code Team Sync
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Split-Screen Call Script
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Local AI Assistant
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Monthly Calendar &amp; Tasks
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> 5-Carrier Rx Engine
               </span>
             </div>
           </div>
 
-          {/* Interactive-style Glass Showcase Stack */}
-          <div className="lg:col-span-6 relative">
+          {/* Interactive-style Glass Showcase Stack with smooth float animation */}
+          <div className="lg:col-span-6 relative animate-[floatSlow_7s_ease-in-out_infinite]">
             <div
-              className="hero-glow absolute -inset-6 rounded-full blur-3xl opacity-30 pointer-events-none"
+              className="absolute -inset-8 rounded-full blur-3xl opacity-40 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(16,185,129,0.45) 0%, rgba(5,150,105,0.2) 45%, transparent 72%)',
+              }}
               aria-hidden="true"
             />
             <div className="relative flex flex-col gap-3.5">
-              <GlassCard variant="strong" className="p-5 flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                    Live Call Walkthrough · Pivot Step 3
+              <GlassCard variant="strong" className="p-5 flex flex-col gap-3 border border-emerald-400/25">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    </span>
+                    AI Call Center · Live · Answered
                   </span>
-                  <span className="pill-depends text-[10.5px] font-bold px-2.5 py-0.5 rounded-full">
-                    CHF + A-fib
+                  <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">
+                    Bella · 1:42
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-lg font-bold">Transamerica Select</p>
+                    <p className="text-lg font-bold text-white">Transamerica Select · EZ FEX</p>
                     <p className="text-[12.5px] text-[var(--text-secondary)]">
-                      Immediate coverage · Backup: Americo Eagle Select
+                      Immediate coverage · Auto-synced to CRM Follow Up
                     </p>
                   </div>
-                  <div className="rounded-2xl px-3 py-2 bg-[var(--accent-soft)] text-right shrink-0">
-                    <p className="text-[10px] font-bold uppercase text-[var(--accent)]">Rx Flag</p>
-                    <p className="text-[12px] font-bold">Eliquis</p>
+                  <div className="rounded-2xl px-3 py-2 bg-emerald-500/15 border border-emerald-400/25 text-right shrink-0">
+                    <p className="text-[10px] font-bold uppercase text-emerald-400">Sentiment</p>
+                    <p className="text-[12px] font-bold text-white">Positive</p>
                   </div>
                 </div>
-                <p className="text-[12px] italic text-[var(--text-muted)] border-t border-[var(--divider)] pt-2.5">
-                  “Coverage that helps you while you’re living, not just after.”
+                <p className="text-[12px] italic text-emerald-100/80 border-t border-white/10 pt-2.5">
+                  “That’s a fair question — I’m an AI assistant helping Julylan book your 3-option review.”
                 </p>
               </GlassCard>
 
@@ -257,6 +268,25 @@ export function LandingView({
               </div>
             </div>
           </div>
+        </section>
+
+        {/* Enterprise Metrics Strip */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            { value: '35+', label: 'Health Conditions Screened', sub: 'Real-time carrier knockouts' },
+            { value: '226', label: 'Medications Mapped', sub: 'Instant Rx eligibility lookup' },
+            { value: '24/7', label: 'AI Voice & SMS Outreach', sub: 'ElevenLabs + Twilio live calls' },
+            { value: '10-Step', label: 'Split-Screen Call Script', sub: 'EZ Financial FEX side-by-side' },
+          ].map((stat) => (
+            <GlassCard
+              key={stat.label}
+              className="p-5 border border-emerald-400/15 bg-slate-950/50 hover:border-emerald-400/40 transition-all duration-300 hover:-translate-y-0.5"
+            >
+              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400">{stat.value}</div>
+              <div className="mt-1 text-sm font-bold text-white">{stat.label}</div>
+              <div className="mt-0.5 text-xs text-[var(--text-muted)]">{stat.sub}</div>
+            </GlassCard>
+          ))}
         </section>
 
         {/* Features Grid */}
