@@ -227,6 +227,7 @@ interface VoiceOption {
   gender: string;
   accent: string;
   description: string;
+  previewUrl?: string;
 }
 
 interface AdminCustomerRow {
@@ -266,6 +267,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const [voices, setVoices] = useState<VoiceOption[]>([]);
   const [voiceSpeed, setVoiceSpeed] = useState(0.94);
   const [voiceStability, setVoiceStability] = useState(0.42);
+  const [previewAudio, setPreviewAudio] = useState<HTMLAudioElement | null>(null);
   const [customers, setCustomers] = useState<AdminCustomerRow[]>([]);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
   const [smsPhone, setSmsPhone] = useState('');
@@ -1397,13 +1399,32 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 <Volume2 className="h-4 w-4 text-sky-500" />
                 Live Voice Picker &amp; Human Inflection Tuning
               </div>
-              <GlassButton
-                variant="secondary"
-                onClick={() => void handleApplyVoice()}
-                disabled={busy === 'voice' || !settings.elevenlabsVoiceId}
-              >
-                {busy === 'voice' ? 'Applying…' : 'Apply Voice Live'}
-              </GlassButton>
+              <div className="flex items-center gap-2">
+                <GlassButton
+                  variant="secondary"
+                  disabled={!settings.elevenlabsVoiceId || !voices.find((v) => v.id === settings.elevenlabsVoiceId)?.previewUrl}
+                  onClick={() => {
+                    const url = voices.find((v) => v.id === settings.elevenlabsVoiceId)?.previewUrl;
+                    if (!url) return;
+                    if (previewAudio) {
+                      previewAudio.pause();
+                    }
+                    const audio = new Audio(url);
+                    setPreviewAudio(audio);
+                    void audio.play();
+                  }}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Preview Voice
+                </GlassButton>
+                <GlassButton
+                  variant="secondary"
+                  onClick={() => void handleApplyVoice()}
+                  disabled={busy === 'voice' || !settings.elevenlabsVoiceId}
+                >
+                  {busy === 'voice' ? 'Applying…' : 'Apply Voice Live'}
+                </GlassButton>
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div>

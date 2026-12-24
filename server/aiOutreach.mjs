@@ -890,6 +890,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           gender: v.labels?.gender || '',
           accent: v.labels?.accent || '',
           description: v.labels?.description || '',
+          previewUrl: v.preview_url || '',
         })),
       });
     } catch (err) {
