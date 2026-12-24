@@ -12,9 +12,25 @@ export function mountReviews(app,pool,requireDb,requireAuth,limit) {
   });
   app.get('/api/reviews/:token',requireDb,limit,async(req,res)=>{
     res.set('Cache-Control','no-store');
-    const q=await pool.query('SELECT l.snapshot,u.agency_name,u.agency_logo,l.responded_at FROM client_review_links l JOIN users u ON u.id=l.user_id JOIN clients c ON c.id=l.client_id AND c.owner_id=l.user_id WHERE l.token_hash=$1 AND l.expires_at>NOW() AND u.active=TRUE',[hash(String(req.params.token))]);
+    const q=await pool.query('SELECT l.snapshot,u.name AS agent_name,u.agency_name,u.agency_logo,u.avatar_data,u.npn,u.license_state,u.phone,u.email,l.responded_at FROM client_review_links l JOIN users u ON u.id=l.user_id JOIN clients c ON c.id=l.client_id AND c.owner_id=l.user_id WHERE l.token_hash=$1 AND l.expires_at>NOW() AND u.active=TRUE',[hash(String(req.params.token))]);
     if(!q.rowCount)return res.status(404).json({error:'Review link is unavailable or expired.'});
-    const r=q.rows[0];res.json({snapshot:r.snapshot,agencyName:r.agency_name,agencyLogo:r.agency_logo,responded:Boolean(r.responded_at)});
+    const r=q.rows[0];
+    res.json({
+      snapshot:r.snapshot,
+      agencyName:r.agency_name,
+      agencyLogo:r.agency_logo,
+      agent:{
+        name:r.agent_name||r.snapshot?.agentName||'',
+        agencyName:r.agency_name||'',
+        agencyLogo:r.agency_logo||'',
+        avatarData:r.avatar_data||'',
+        npn:r.npn||'',
+        licenseState:r.license_state||'',
+        phone:r.phone||'',
+        email:r.email||'',
+      },
+      responded:Boolean(r.responded_at),
+    });
   });
   app.post('/api/reviews/:token',requireDb,limit,async(req,res)=>{
     const response=String(req.body?.response||'');
