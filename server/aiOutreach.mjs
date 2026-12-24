@@ -93,6 +93,16 @@ export async function initAiOutreachSchema(pool) {
       external_message_id TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS ai_daily_briefings (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      briefing_date TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+      suggested_tasks JSONB NOT NULL DEFAULT '[]'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }
 
@@ -963,6 +973,142 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     } catch (err) {
       console.error('[ai-outreach/calls/audio]', err.message);
       return res.status(500).json({ error: 'Could not stream recording.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/analytics', ...guard, async (req, res) => {
+    try {
+      const [callsQ, msgQ, queueQ] = await Promise.all([
+        pool.query(
+          `SELECT status, sentiment, duration_sec FROM ai_outreach_calls WHERE owner_id = $1`,
+          [req.user.id]
+        ),
+        pool.query(
+          `SELECT direction FROM ai_outreach_messages WHERE owner_id = $1`,
+          [req.user.id]
+        ),
+        pool.query(
+          `SELECT status, COUNT(*)::int AS count FROM ai_outreach_queue WHERE owner_id = $1 GROUP BY status`,
+          [req.user.id]
+        ),
+      ]);
+      const calls = callsQ.rows;
+      const completed = calls.filter((c) => c.status === 'completed');
+      const totalSec = calls.reduce((s, c) => s + (Number(c.duration_sec) || 0), 0);
+      const positive = completed.filter((c) => c.sentiment === 'positive').length;
+      const hesitant = completed.filter((c) => c.sentiment === 'hesitant').length;
+      const outboundSms = msgQ.rows.filter((m) => m.direction === 'outbound').length;
+      const inboundSms = msgQ.rows.filter((m) => m.direction === 'inbound').length;
+      const queueByStatus = Object.fromEntries(queueQ.rows.map((r) => [r.status, r.count]));
+      return res.json({
+        totalCalls: calls.length,
+        completedCalls: completed.length,
+        totalMinutes: Number((totalSec / 60).toFixed(1)),
+        avgDurationSec: completed.length ? Math.round(totalSec / completed.length) : 0,
+        positiveRate: completed.length ? Math.round((positive / completed.length) * 100) : 0,
+        positiveCount: positive,
+        hesitantCount: hesitant,
+        outboundSms,
+        inboundSms,
+        replyRate: outboundSms ? Math.round((inboundSms / outboundSms) * 100) : 0,
+        queueByStatus,
+      });
+    } catch (err) {
+      console.error('[ai-outreach/analytics]', err.message);
+      return res.status(500).json({ error: 'Could not load analytics.' });
+    }
+  });
+
+  app.get('/api/ai-outreach/briefing/latest', ...guard, async (req, res) => {
+    try {
+      const q = await pool.query(
+        `SELECT * FROM ai_daily_briefings WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [req.user.id]
+      );
+      if (!q.rowCount) return res.json({ briefing: null });
+      const r = q.rows[0];
+      return res.json({
+        briefing: {
+          id: r.id,
+          briefingDate: r.briefing_date,
+          summary: r.summary,
+          highlights: r.highlights || [],
+          suggestedTasks: r.suggested_tasks || [],
+          createdAt: r.created_at,
+        },
+      });
+    } catch (err) {
+      console.error('[ai-outreach/briefing/latest]', err.message);
+      return res.status(500).json({ error: 'Could not load morning briefing.' });
+    }
+  });
+
+  app.post('/api/ai-outreach/briefing/run', ...guard, async (req, res) => {
+    try {
+      const settings = await loadSettings(req.user.id);
+      const [callsQ, queueQ, smsQ] = await Promise.all([
+        pool.query(`SELECT client_name, status, sentiment, duration_sec, next_action FROM ai_outreach_calls WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 30`, [req.user.id]),
+        pool.query(`SELECT client_name, status, pipeline_stage FROM ai_outreach_queue WHERE owner_id = $1 LIMIT 50`, [req.user.id]),
+        pool.query(`SELECT direction FROM ai_outreach_messages WHERE owner_id = $1 LIMIT 50`, [req.user.id]),
+      ]);
+      const pendingLeads = queueQ.rows.filter((r) => r.status === 'pending');
+      const hotCalls = callsQ.rows.filter((r) => r.sentiment === 'positive');
+      const totalMins = (callsQ.rows.reduce((s, r) => s + (Number(r.duration_sec) || 0), 0) / 60).toFixed(1);
+      const inboundCount = smsQ.rows.filter((m) => m.direction === 'inbound').length;
+
+      const today = new Date().toISOString().slice(0, 10);
+      const highlights = [
+        `${callsQ.rows.length} recent AI calls (${totalMins} mins total talk time)`,
+        `${hotCalls.length} positive-sentiment lead(s) ready for licensed agent follow-up`,
+        `${pendingLeads.length} pending lead(s) waiting in your automated call queue`,
+        `${inboundCount} inbound SMS message(s) received`,
+      ];
+      const suggestedTasks = [
+        ...hotCalls.slice(0, 3).map((c) => ({
+          title: `Follow up with ${c.client_name} (positive AI call)`,
+          priority: 'high',
+          notes: c.next_action || 'Review call recording & book final policy review.',
+        })),
+        ...(pendingLeads.length > 0
+          ? [{
+              title: `Run AI call queue (${pendingLeads.length} pending leads)`,
+              priority: 'medium',
+              notes: `Trigger column: ${settings.triggerStage}. Work hours: ${settings.callingHoursStart}–${settings.callingHoursEnd}.`,
+            }]
+          : []),
+      ];
+      if (suggestedTasks.length === 0) {
+        suggestedTasks.push({
+          title: 'Sync new CRM leads into AI Outreach queue',
+          priority: 'low',
+          notes: 'Pull fresh leads from your pipeline column before your scheduled calling window.',
+        });
+      }
+
+      let summary = `Good morning! Your AI Call Center logged ${callsQ.rows.length} recent call(s) (${totalMins} min), ${hotCalls.length} warm lead(s), and ${pendingLeads.length} pending lead(s) in queue. Work hours are set to ${settings.callingHoursStart}–${settings.callingHoursEnd} (${settings.timezone}).`;
+      if (process.env.OPENAI_API_KEY) {
+        try {
+          const aiText = await callOpenAI(settings.openaiModel, [
+            { role: 'system', content: 'Write a crisp, encouraging 3-sentence 8:00 AM executive morning briefing for an insurance agency owner.' },
+            { role: 'user', content: highlights.join('\n') },
+          ]);
+          if (aiText) summary = aiText.trim();
+        } catch {
+          // Keep deterministic summary fallback
+        }
+      }
+
+      const id = makeId('brf');
+      await pool.query(
+        `INSERT INTO ai_daily_briefings (id, owner_id, briefing_date, summary, highlights, suggested_tasks) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb)`,
+        [id, req.user.id, today, summary, JSON.stringify(highlights), JSON.stringify(suggestedTasks)]
+      );
+      return res.json({
+        briefing: { id, briefingDate: today, summary, highlights, suggestedTasks, createdAt: new Date().toISOString() },
+      });
+    } catch (err) {
+      console.error('[ai-outreach/briefing/run]', err.message);
+      return res.status(500).json({ error: 'Could not generate morning briefing.' });
     }
   });
 

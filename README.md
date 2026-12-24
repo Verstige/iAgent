@@ -1,34 +1,43 @@
 # iAgent
 
-An iOS-style Liquid Glass agent copilot and built-in CRM for Family First Life agents.
+An iOS-style Liquid Glass agent copilot, CRM, and AI Voice & SMS Call Center for Family First Life agencies.
 
-## Features
+## Core Features
 
-- **Guided Call Walkthrough**: Step-by-step intake with **Agent Copilot** and **DIY Client** modes, live carrier ranking, Pivot Ladder placement (Steps 1–5), and instant Guaranteed Issue detection.
-- **Health & Rx Knockout Engine**: Covers 35 Final Expense health conditions with smart follow-up timing questions, Mortgage Protection / Term knockouts, and 226 medications mapped across Mutual of Omaha, Americo, Corebridge, and Transamerica.
-- **Local AI Assistant (No External API)**: Floating assistant that reads your live CRM clients, tasks, policies, team roll-up, 35 health conditions, 226 medications, and a curated 30-topic insurance knowledge base (objections, scripts, commissions, chargebacks, persistency, compliance, underwriting).
-- **Business & Team Analytics**: Full agency dashboard with Total/Personal/Downline AP, estimated commissions & overrides, 6-month AP bar chart, carrier mix donut chart, conversion funnel, team leaderboard, and multi-level upline/downline account switcher (add team members so sales automatically roll up to their upline).
-- **Built-in CRM**: Pipeline Kanban and List views, search/filters, **Contract-Ready e-App Copy Sheet** (one-click copy per field or copy all), Policy & AP tracker, call/SMS/email activity timeline, and CSV/JSON export.
-- **Carrier & Knockout Lookup**: Carrier cards with AM Best ratings and pitch scripts, interactive Agency Fit Scores radar chart, searchable conditions matrix, Rx table, Term/MP knockouts, Pivot Ladder, and Quick Rules.
-- **Reminders & Tasks Hub**: Overdue, Today, Upcoming, Open, and Done task queues linked to clients, with snooze buttons and optional browser alerts.
-- **Local-First Storage**: All CRM clients, tasks, notes, and preferences persist in browser `localStorage`.
+- **Guided Call Walkthrough & Underwriting Engine**: Step-by-step intake with **Agent Copilot** and **DIY Client** modes, live carrier ranking, Pivot Ladder placement (Steps 1–5), 35 Final Expense health conditions, Mortgage Protection / Term knockouts, and 226 mapped medications.
+- **Built-in CRM & Pipeline**: Kanban/List pipeline, e-App Copy Sheet, Policy & AP tracking, activity timeline, CSV/JSON export, and one-click AI call summary syncing into client notes.
+- **AI Voice & SMS Call Center (Private Beta / Owner-Only)**:
+  - Outbound calling & live recordings via **ElevenLabs Conversational AI + Twilio**
+  - Real-time transcript sync, audio playback, and live Twilio balance tracking
+  - In-app **Live Voice Picker** with one-click voice previews, speed, and stability tuning
+  - Two-way SMS outreach with OpenAI drafts, natural auto-replies, and `STOP` opt-out handling
+  - **8:00 AM Daily Executive Briefing & Auto-Tasks** plus performance & sentiment analytics
+  - **Work Hours Schedule** & automated queue controls
+- **4-Tier Credit Billing & Whop Integration**:
+  - Starter ($49/mo · 300 credits), Growth ($99/mo · 900 credits), Pro ($179/mo · 2,000 credits), Agency ($299/mo · 4,500 credits)
+  - One-time credit top-up packs (250 / 1,000 / 3,000 credits)
+  - 30-day cycle auto-reset, hard stop on limit (`402`), Whop webhook (`/api/billing/whop/webhook`), and Owner Admin billing panel
+- **Business & Team Analytics**: Total/Personal/Downline AP, commissions & overrides, leaderboards, Social Media flyer studio, and Private Client Policy Review with downloadable Agent Passport card PNG.
 
-> **Disclaimer**: Always confirm final eligibility, product availability, and underwriting guidelines in each carrier's current agent guide before submitting an application. Do not store full SSNs or bank account numbers in browser storage.
+## Stack
+
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4
+- **Backend**: Express 5 + PostgreSQL (`server/index.mjs`, `server/aiOutreach.mjs`, `server/billing.mjs`, `server/calendar.mjs`, `server/reviews.mjs`, `server/intake.mjs`)
+- **Deployment**: Railway (`railway.json`)
 
 ## Local Development
 
 ```bash
 npm install
-npm run dev
+npm run dev      # Frontend (Vite)
+npm run dev:api  # Backend (Express)
 ```
 
-## Build
+## Build & Verify
 
 ```bash
 npm run build
-npm run preview
+node --check server/index.mjs server/aiOutreach.mjs server/billing.mjs
 ```
 
-## Deployment
-
-Pushes to `main` automatically build and deploy to GitHub Pages via `.github/workflows/deploy.yml`.
+> **Disclaimer**: Always confirm final eligibility, product availability, and underwriting guidelines in each carrier's current agent guide before submitting an application. Never ask for SSNs or bank numbers via AI calls or browser storage.

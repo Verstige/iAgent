@@ -185,7 +185,29 @@ const DEFAULT_SETTINGS: OutreachSettings = {
   recordCalls: true,
 };
 
-type SubTab = 'queue' | 'calls' | 'sms' | 'billing' | 'settings';
+type SubTab = 'queue' | 'calls' | 'sms' | 'briefing' | 'billing' | 'settings';
+
+interface AnalyticsState {
+  totalCalls: number;
+  completedCalls: number;
+  totalMinutes: number;
+  avgDurationSec: number;
+  positiveRate: number;
+  positiveCount: number;
+  hesitantCount: number;
+  outboundSms: number;
+  inboundSms: number;
+  replyRate: number;
+}
+
+interface DailyBriefing {
+  id: string;
+  briefingDate: string;
+  summary: string;
+  highlights: string[];
+  suggestedTasks: { title: string; priority: string; notes: string }[];
+  createdAt: string;
+}
 
 interface BillingPlan {
   id: string;
@@ -269,6 +291,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const [voiceStability, setVoiceStability] = useState(0.42);
   const [previewAudio, setPreviewAudio] = useState<HTMLAudioElement | null>(null);
   const [customers, setCustomers] = useState<AdminCustomerRow[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsState | null>(null);
+  const [briefing, setBriefing] = useState<DailyBriefing | null>(null);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
   const [smsPhone, setSmsPhone] = useState('');
   const [smsName, setSmsName] = useState('');
@@ -298,7 +322,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const refreshAll = async () => {
     setLoading(true);
     try {
-      const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes] = await Promise.all([
+      const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes, anaRes, brfRes] = await Promise.all([
         api<{ providers: ProviderStatus; settings: OutreachSettings }>('/api/ai-outreach/status'),
         api<{ items: QueueItem[] }>('/api/ai-outreach/queue'),
         api<{ calls: CallRecord[] }>('/api/ai-outreach/calls'),
@@ -310,6 +334,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         })),
         api<{ voices: VoiceOption[] }>('/api/ai-outreach/voices').catch(() => ({ voices: [] })),
         api<{ customers: AdminCustomerRow[] }>('/api/billing/admin/customers').catch(() => ({ customers: [] })),
+        api<AnalyticsState>('/api/ai-outreach/analytics').catch(() => null),
+        api<{ briefing: DailyBriefing | null }>('/api/ai-outreach/briefing/latest').catch(() => ({ briefing: null })),
       ]);
       setProviders(statusRes.providers);
       setSettings(statusRes.settings);
@@ -322,6 +348,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
       setTwilioBalance(balRes);
       setVoices(voicesRes.voices);
       setCustomers(custRes.customers);
+      if (anaRes) setAnalytics(anaRes);
+      setBriefing(brfRes.briefing);
       if (!selectedCallId && callsRes.calls[0]) setSelectedCallId(callsRes.calls[0].id);
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Could not load AI Outreach.');
@@ -542,6 +570,21 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
     }
   };
 
+  const handleRunBriefing = async () => {
+    setBusy('briefing');
+    try {
+      const res = await api<{ briefing: DailyBriefing }>('/api/ai-outreach/briefing/run', {
+        method: 'POST',
+      });
+      setBriefing(res.briefing);
+      showNotice('ok', '8:00 AM morning briefing generated!');
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not generate briefing.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleSaveSettings = async () => {
     setBusy('save');
     try {
@@ -723,6 +766,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             { id: 'queue', label: `Pipeline Queue (${queue.length})`, icon: PhoneCall },
             { id: 'calls', label: `Calls & Summaries (${calls.length})`, icon: Phone },
             { id: 'sms', label: `SMS Threads (${messages.length})`, icon: MessageSquare },
+            { id: 'briefing', label: 'Briefing & Analytics', icon: Bot },
             { id: 'billing', label: 'Plans & Credits', icon: Sparkles },
             { id: 'settings', label: 'Agent Settings', icon: Settings },
           ] as const
@@ -1092,6 +1136,90 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         </div>
       )}
 
+      {/* BRIEFING & ANALYTICS TAB */}
+      {subTab === 'briefing' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <GlassCard className="p-4">
+              <div className="text-[10px] font-semibold uppercase opacity-60">Completed Calls</div>
+              <div className="mt-1 text-2xl font-bold">{analytics?.completedCalls ?? 0}</div>
+            </GlassCard>
+            <GlassCard className="p-4">
+              <div className="text-[10px] font-semibold uppercase opacity-60">Total Minutes</div>
+              <div className="mt-1 text-2xl font-bold">{analytics?.totalMinutes ?? 0}m</div>
+            </GlassCard>
+            <GlassCard className="p-4">
+              <div className="text-[10px] font-semibold uppercase opacity-60">Avg Call Length</div>
+              <div className="mt-1 text-2xl font-bold">{analytics?.avgDurationSec ?? 0}s</div>
+            </GlassCard>
+            <GlassCard className="p-4">
+              <div className="text-[10px] font-semibold uppercase opacity-60">Positive Sentiment</div>
+              <div className="mt-1 text-2xl font-bold text-emerald-500">{analytics?.positiveRate ?? 0}%</div>
+            </GlassCard>
+            <GlassCard className="p-4">
+              <div className="text-[10px] font-semibold uppercase opacity-60">SMS Reply Rate</div>
+              <div className="mt-1 text-2xl font-bold text-sky-500">{analytics?.replyRate ?? 0}%</div>
+            </GlassCard>
+          </div>
+
+          <GlassCard className="space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  <Bot className="h-4 w-4 text-violet-500" />
+                  Daily 8:00 AM Executive Briefing &amp; Auto-Tasks
+                </div>
+                <div className="text-xs opacity-65">
+                  Reads your live calls, pending queue, and SMS activity to prep your workday automatically.
+                </div>
+              </div>
+              <GlassButton variant="primary" onClick={() => void handleRunBriefing()} disabled={busy === 'briefing'}>
+                <Sparkles className="h-3.5 w-3.5" />
+                {busy === 'briefing' ? 'Analyzing…' : 'Generate Briefing Now'}
+              </GlassButton>
+            </div>
+
+            {!briefing ? (
+              <div className="rounded-xl border border-dashed border-black/15 p-6 text-center text-xs opacity-70 dark:border-white/15">
+                No morning briefing generated yet. Click <strong>Generate Briefing Now</strong> to analyze your business and create today&apos;s action list.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4 text-sm">
+                  <div className="mb-1 text-[11px] font-semibold uppercase opacity-70">
+                    Briefing · {briefing.briefingDate}
+                  </div>
+                  {briefing.summary}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {briefing.highlights.map((h) => (
+                    <div key={h} className="rounded-xl border border-black/10 bg-white/45 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/5">
+                      • {h}
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide opacity-60">
+                    Recommended Auto-Tasks
+                  </div>
+                  {briefing.suggestedTasks.map((t, idx) => (
+                    <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-white/45 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/5">
+                      <div>
+                        <div className="font-semibold">{t.title}</div>
+                        <div className="opacity-65">{t.notes}</div>
+                      </div>
+                      <GlassBadge tone={t.priority === 'high' ? 'red' : t.priority === 'medium' ? 'amber' : 'blue'}>
+                        {t.priority}
+                      </GlassBadge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </GlassCard>
+        </div>
+      )}
+
       {/* BILLING & WHOP PLANS TAB */}
       {subTab === 'billing' && (
         <div className="space-y-4">
@@ -1297,6 +1425,51 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 onChange={(e) => setSettings((s) => ({ ...s, autoSmsEnabled: e.target.checked }))}
               />
             </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
+              <div>
+                <div className="font-semibold">Auto-Dial Queue During Work Hours</div>
+                <div className="opacity-65">Background scheduler dials pending leads automatically</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.autoDialEnabled}
+                onChange={(e) => setSettings((s) => ({ ...s, autoDialEnabled: e.target.checked }))}
+              />
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Start</label>
+                <input
+                  type="time"
+                  value={settings.callingHoursStart}
+                  onChange={(e) => setSettings((s) => ({ ...s, callingHoursStart: e.target.value }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">End</label>
+                <input
+                  type="time"
+                  value={settings.callingHoursEnd}
+                  onChange={(e) => setSettings((s) => ({ ...s, callingHoursEnd: e.target.value }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Timezone</label>
+                <select
+                  value={settings.timezone}
+                  onChange={(e) => setSettings((s) => ({ ...s, timezone: e.target.value }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                >
+                  <option value="America/New_York">ET</option>
+                  <option value="America/Chicago">CT</option>
+                  <option value="America/Denver">MT</option>
+                  <option value="America/Los_Angeles">PT</option>
+                </select>
+              </div>
+            </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold">OpenAI Model</label>
