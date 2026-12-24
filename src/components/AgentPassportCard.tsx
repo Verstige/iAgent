@@ -7,6 +7,7 @@ import {
   ChevronUp,
   ClipboardCopy,
   Crown,
+  Download,
   Edit3,
   Globe,
   Shield,
@@ -21,6 +22,7 @@ import { CARRIER_DIRECTORY } from '../data/portals';
 import { CARRIER_APPROVAL_TIMELINES } from '../data/onboardingSteps';
 import type { TeamMember } from '../types';
 import { formatCurrency } from '../utils/storage';
+import { downloadAgentPassportImage } from '../utils/passportImage';
 import { GlassCard } from './GlassUI';
 
 function resizeImageToDataUrl(file: File, maxSize = 280): Promise<string> {
@@ -84,7 +86,20 @@ export function AgentPassportCard({
   const [avatarDraft, setAvatarDraft] = useState(user.avatarData || '');
   const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [downloadingCard, setDownloadingCard] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleDownloadCard = async () => {
+    setDownloadingCard(true);
+    try {
+      await downloadAgentPassportImage(user);
+      onToast('Card Downloaded', 'Customer-safe passport image saved as PNG.', 'success');
+    } catch (err) {
+      onToast('Download Failed', err instanceof Error ? err.message : 'Unable to generate image.', 'danger');
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
 
   const initials = (user.name || 'AG')
     .trim()
@@ -202,6 +217,16 @@ export function AgentPassportCard({
               ) : (
                 <ChevronDown className="w-3 h-3 opacity-60" />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadCard}
+              disabled={downloadingCard}
+              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              title="Download customer-safe agent passport card (hides private numbers)"
+            >
+              <Download className="w-3 h-3 text-emerald-500" />
+              {downloadingCard ? 'Saving…' : 'Card'}
             </button>
             <button
               type="button"
