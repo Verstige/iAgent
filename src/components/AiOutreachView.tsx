@@ -300,6 +300,18 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
     [clients, settings.triggerStage]
   );
 
+  const liveUsage = useMemo(() => {
+    const totalSeconds = calls.reduce((sum, c) => sum + (Number(c.durationSec) || 0), 0);
+    const totalMinutes = totalSeconds / 60;
+    const outboundSms = messages.filter((m) => m.direction === 'outbound').length;
+    return {
+      totalMinutes,
+      totalCalls: calls.length,
+      outboundSms,
+      estCreditsUsed: Math.ceil(totalMinutes * 5) + calls.length + outboundSms,
+    };
+  }, [calls, messages]);
+
   const selectedCall = useMemo(
     () => calls.find((c) => c.id === selectedCallId) || calls[0] || null,
     [calls, selectedCallId]
@@ -541,6 +553,69 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients }) => {
             </GlassBadge>
           </div>
         </div>
+      </GlassCard>
+
+      {/* Live Credits & Minutes Strip (always visible) */}
+      <GlassCard className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-5">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                Plan Credits
+              </div>
+              <div className="text-sm font-bold">
+                {billing?.unlimited
+                  ? 'Unlimited (Owner)'
+                  : billing
+                  ? `${billing.totalRemaining.toLocaleString()} / ${billing.monthlyCredits.toLocaleString()} left`
+                  : 'Loading…'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                AI Call Minutes Used
+              </div>
+              <div className="text-sm font-bold">{liveUsage.totalMinutes.toFixed(1)} min</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                Calls Logged
+              </div>
+              <div className="text-sm font-bold">{liveUsage.totalCalls}</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                SMS Sent
+              </div>
+              <div className="text-sm font-bold">{liveUsage.outboundSms}</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                Est. Credits Burned
+              </div>
+              <div className="text-sm font-bold">{liveUsage.estCreditsUsed}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {billing && !billing.unlimited && billing.limitReached && (
+              <GlassBadge tone="red">Low / Empty — Add Credits</GlassBadge>
+            )}
+            <GlassButton variant="secondary" onClick={() => setSubTab('billing')}>
+              <Sparkles className="h-3.5 w-3.5" />
+              Plans &amp; Top-Up
+            </GlassButton>
+          </div>
+        </div>
+        {billing && !billing.unlimited && (
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-500 transition-all"
+              style={{
+                width: `${Math.min(100, Math.round((billing.creditsUsed / Math.max(1, billing.monthlyCredits)) * 100))}%`,
+              }}
+            />
+          </div>
+        )}
       </GlassCard>
 
       {/* Sub-navigation */}
