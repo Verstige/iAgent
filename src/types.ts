@@ -391,8 +391,19 @@ export interface TeamMember {
   isDemo?: boolean;
 }
 
+export interface CrmAiCallRecord {
+  id: string;
+  summary: string;
+  sentiment: string;
+  durationSec: number;
+  nextAction?: string;
+  transcript: { role: 'agent' | 'client'; text: string; ts?: string }[];
+  createdAt: string;
+}
+
 export interface CrmClient {
   veteranProfile?: VeteranProfile;
+  aiCalls?: CrmAiCallRecord[];
   caseRequirements?: { id: string; text: string; done: boolean }[];
   id: string;
   ownerId?: string; // TeamMember.id — auto-tracks producer & upline roll-up

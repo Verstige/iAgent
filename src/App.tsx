@@ -1232,15 +1232,15 @@ export default function App() {
                     (digits && String(c.phone || '').replace(/\D/g, '').slice(-10) === digits) ||
                     c.name.toLowerCase() === clientName.toLowerCase()
                 );
-                const stamp = new Date().toLocaleString();
-                const transcriptText =
-                  Array.isArray(transcript) && transcript.length > 0
-                    ? '\n\n--- FULL CALL TRANSCRIPT ---\n' +
-                      transcript.map((t) => `${t.role === 'agent' ? 'AI Agent' : 'Client'}: ${t.text}`).join('\n')
-                    : '';
-                const entry = `[AI Call · ${stamp} · ${durationSec}s · ${sentiment}]\n${summary}${
-                  nextAction ? `\nNext Action: ${nextAction}` : ''
-                }${transcriptText}`;
+                const aiCallRecord = {
+                  id: uid('aicall'),
+                  summary,
+                  sentiment,
+                  durationSec,
+                  nextAction,
+                  transcript: Array.isArray(transcript) ? transcript : [],
+                  createdAt: new Date().toISOString(),
+                };
 
                 if (!match) {
                   const newClient: CrmClient = {
@@ -1265,7 +1265,8 @@ export default function App() {
                     conditions: [],
                     followUpAnswers: {},
                     medications: [],
-                    notes: entry,
+                    notes: '',
+                    aiCalls: [aiCallRecord],
                     activity: [
                       {
                         id: uid('act'),
@@ -1285,7 +1286,7 @@ export default function App() {
                     },
                   };
                   upsertClient(newClient);
-                  pushToast(`Created CRM profile for ${clientName} in Follow Up with full transcript!`);
+                  pushToast(`Created CRM profile for ${clientName} in Follow Up with AI transcript!`);
                   return;
                 }
 
@@ -1296,7 +1297,7 @@ export default function App() {
                 upsertClient({
                   ...match,
                   stage: nextStage,
-                  notes: match.notes ? `${entry}\n\n${match.notes}` : entry,
+                  aiCalls: [aiCallRecord, ...(match.aiCalls || [])],
                   activity: [
                     {
                       id: uid('act'),

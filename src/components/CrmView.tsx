@@ -740,6 +740,60 @@ function ClientDetailDrawer({
                 />
               </GlassCard>
 
+              {client.aiCalls && client.aiCalls.length > 0 ? (
+                <div className="space-y-4">
+                  {client.aiCalls.map((call) => (
+                    <GlassCard key={call.id} className="p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          AI Call · {new Date(call.createdAt).toLocaleString()} · {call.durationSec}s
+                        </div>
+                        <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          {call.sentiment}
+                        </span>
+                      </div>
+
+                      <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4">
+                        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
+                          AI Call Summary
+                        </div>
+                        <p className="text-sm">{call.summary}</p>
+                        {call.nextAction ? (
+                          <div className="mt-2 text-xs font-medium opacity-80">
+                            Next Action: {call.nextAction}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {call.transcript && call.transcript.length > 0 ? (
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider opacity-60">
+                            Transcript
+                          </div>
+                          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                            {call.transcript.map((turn, idx) => (
+                              <div
+                                key={idx}
+                                className={`rounded-xl px-3.5 py-2 text-xs ${
+                                  turn.role === 'agent'
+                                    ? 'bg-sky-500/10 text-slate-900 dark:text-white'
+                                    : 'bg-black/5 text-slate-800 dark:bg-white/10 dark:text-white/90'
+                                }`}
+                              >
+                                <div className="mb-0.5 text-[10px] font-semibold uppercase opacity-60">
+                                  {turn.role === 'agent' ? 'AI Agent' : 'Client'}
+                                </div>
+                                {turn.text}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                    </GlassCard>
+                  ))}
+                </div>
+              ) : null}
+
               <div className="flex justify-end">
                 <button
                   type="button"
