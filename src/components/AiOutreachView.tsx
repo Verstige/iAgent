@@ -303,7 +303,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
     Array<{ phoneNumber: string; friendlyName: string; locality: string; region: string }>
   >([]);
   const [searchingNumbers, setSearchingNumbers] = useState(false);
-  const [phoneReqForm, setPhoneReqForm] = useState({ businessName: '', areaCode: '443', displayName: '', notes: '' });
+  const [showSetupWizard, setShowSetupWizard] = useState(true);
   const [phoneRequests, setPhoneRequests] = useState<
     Array<{ id: string; user_id: string; user_name: string; user_email: string; business_name: string; preferred_area_code: string; status: string; assigned_number: string }>
   >([]);
@@ -709,6 +709,85 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             Monitor Live
           </GlassButton>
         </div>
+      )}
+
+      {/* 4-Step Self-Serve AI Outreach Setup Walkthrough */}
+      {showSetupWizard && (
+        <GlassCard className="p-4 border border-emerald-400/20 bg-emerald-500/5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                Self-Serve Setup Guide · 4 Easy Steps
+              </div>
+              <div className="text-xs opacity-70">
+                Launch your automated calling line completely on your own — no manual setup required.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSetupWizard(false)}
+              className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold hover:bg-white/20"
+            >
+              Hide
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            {[
+              {
+                num: 1,
+                title: 'Pick Plan & Credits',
+                desc: 'Activate your monthly tier or credit pack.',
+                done: Boolean(billing && (billing.unlimited || billing.totalRemaining > 0)),
+                action: () => setSubTab('billing'),
+              },
+              {
+                num: 2,
+                title: 'Claim Calling Line',
+                desc: 'Search your area code & pick a live number.',
+                done: Boolean(settings.twilioFromNumber),
+                action: () => setSubTab('settings'),
+              },
+              {
+                num: 3,
+                title: 'Preview & Pick Voice',
+                desc: 'Listen to voices & apply your favorite live.',
+                done: Boolean(settings.elevenlabsVoiceId),
+                action: () => setSubTab('settings'),
+              },
+              {
+                num: 4,
+                title: 'Set Hours & Go Live',
+                desc: 'Arm your AI Call Center column & work hours.',
+                done: Boolean(settings.enabled),
+                action: () => setSubTab('queue'),
+              },
+            ].map((s) => (
+              <button
+                key={s.num}
+                type="button"
+                onClick={s.action}
+                className={`flex flex-col items-start rounded-2xl border p-3 text-left transition cursor-pointer ${
+                  s.done
+                    ? 'border-emerald-500/40 bg-emerald-500/15'
+                    : 'border-black/10 bg-white/50 hover:bg-white/80 dark:border-white/10 dark:bg-white/5'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider opacity-70">
+                    Step {s.num}
+                  </span>
+                  {s.done ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  ) : (
+                    <span className="h-2 w-2 rounded-full bg-amber-400/80" />
+                  )}
+                </div>
+                <div className="mt-1 font-bold">{s.title}</div>
+                <div className="mt-0.5 text-[11px] opacity-65">{s.desc}</div>
+              </button>
+            ))}
+          </div>
+        </GlassCard>
       )}
 
       {/* Provider readiness strip */}
@@ -1833,53 +1912,6 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-2 border-t border-black/10 pt-3 dark:border-white/10 md:grid-cols-4">
-              <input
-                value={phoneReqForm.businessName}
-                onChange={(e) => setPhoneReqForm((f) => ({ ...f, businessName: e.target.value }))}
-                placeholder="Business / Agency Name"
-                className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-              />
-              <input
-                value={phoneReqForm.displayName}
-                onChange={(e) => setPhoneReqForm((f) => ({ ...f, displayName: e.target.value }))}
-                placeholder="Caller ID Display Name"
-                className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-              />
-              <input
-                value={phoneReqForm.areaCode}
-                onChange={(e) => setPhoneReqForm((f) => ({ ...f, areaCode: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
-                placeholder="Preferred Area Code (443)"
-                className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-              />
-              <GlassButton
-                variant="secondary"
-                disabled={phoneReqForm.areaCode.length !== 3 || busy === 'phreq'}
-                onClick={async () => {
-                  setBusy('phreq');
-                  try {
-                    await api('/api/ai-outreach/phone-request', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        preferredAreaCode: phoneReqForm.areaCode,
-                        businessName: phoneReqForm.businessName,
-                        displayName: phoneReqForm.displayName,
-                        useCaseNotes: phoneReqForm.notes,
-                      }),
-                    });
-                    setPhoneReqForm({ businessName: '', areaCode: '443', displayName: '', notes: '' });
-                    showNotice('ok', 'Dedicated line request submitted to Admin!');
-                    await refreshAll();
-                  } catch (err) {
-                    showNotice('err', err instanceof Error ? err.message : 'Request failed.');
-                  } finally {
-                    setBusy(null);
-                  }
-                }}
-              >
-                Request Dedicated Line
-              </GlassButton>
-            </div>
           </div>
 
           {phoneRequests.length > 0 && (
