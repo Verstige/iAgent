@@ -109,15 +109,22 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
     }
   });
 
+  // Helper: resolve agent by id, email, or invite_code
+  async function resolvePublicAgent(agentKey) {
+    const key = String(agentKey || '').trim();
+    if (!key) return null;
+    const q = await pool.query(
+      `SELECT id, name, agency_name FROM users WHERE active = TRUE AND (id = $1 OR LOWER(email) = LOWER($1) OR LOWER(invite_code) = LOWER($1)) LIMIT 1`,
+      [key]
+    );
+    return q.rowCount ? q.rows[0] : null;
+  }
+
   // 2. Public Agent Info (for /book/:agentId & /quote/:agentId)
   app.get('/api/public/agent/:agentId', requireDb, async (req, res) => {
     try {
-      const q = await pool.query(
-        `SELECT id, name, agency_name FROM users WHERE id = $1 AND active = TRUE LIMIT 1`,
-        [req.params.agentId]
-      );
-      if (!q.rowCount) return res.status(404).json({ error: 'Agent page not found.' });
-      const u = q.rows[0];
+      const u = await resolvePublicAgent(req.params.agentId);
+      if (!u) return res.status(404).json({ error: 'Agent page not found.' });
       return res.json({
         id: u.id,
         name: u.name,
@@ -132,7 +139,9 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
   // 2b. Public Booking Link submission (/book/:agentId)
   app.post('/api/public/book/:agentId', requireDb, async (req, res) => {
     try {
-      const agentId = String(req.params.agentId || '').trim();
+      const agent = await resolvePublicAgent(req.params.agentId);
+      if (!agent) return res.status(404).json({ error: 'Advisor booking link not found.' });
+      const agentId = agent.id;
       const b = req.body || {};
       const clientName = String(b.name || '').trim();
       const clientPhone = String(b.phone || '').trim();
@@ -148,12 +157,20 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
         `INSERT INTO public_bookings (id, agent_id, client_name, client_phone, client_email, booking_date, booking_time, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [id, agentId, clientName, clientPhone, clientEmail, bookingDate, bookingTime, notes]
       );
-      // Also enqueue into AI Outreach queue as a new lead
-      await pool.query(
-        `INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status) VALUES ($1,$2,$3,$4,$5,$6,'ai_call_center','pending') ON CONFLICT (owner_id, client_id) DO NOTHING`,
-        [makeId('q'), agentId, `book_${id}`, clientName, clientPhone, clientEmail]
-      );
-      return res.json({ ok: true, id, message: 'Appointment confirmed! We look forward to speaking with you.' });
+      try {
+        await pool.query(
+          `INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status) VALUES ($1,$2,$3,$4,$5,$6,'ai_call_center','pending') ON CONFLICT (owner_id, client_id) DO NOTHING`,
+          [makeId('q'), agentId, `book_${id}`, clientName, clientPhone, clientEmail]
+        );
+      } catch (qErr) {
+        console.error('[public/book queue]', qErr.message);
+      }
+      return res.json({
+        ok: true,
+        id,
+        booking: { clientName, clientPhone, clientEmail, bookingDate, bookingTime, advisor: agent.name },
+        message: 'Appointment confirmed! We look forward to speaking with you.',
+      });
     } catch (err) {
       console.error('[public/book]', err.message);
       return res.status(500).json({ error: 'Could not confirm appointment.' });
@@ -173,10 +190,26 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
     }
   });
 
-  // 3. Lead Source Webhook (Facebook Ads / Integrity / Web Forms) -> drops straight into AI Call Center queue
+  // 3a. Helpful GET status check for anyone opening the Lead Webhook URL in a browser
+  app.get('/api/intake/webhook/:agentId', requireDb, async (req, res) => {
+    const agent = await resolvePublicAgent(req.params.agentId);
+    if (!agent) return res.status(404).json({ ok: false, error: 'Webhook endpoint not found.' });
+    return res.json({
+      ok: true,
+      active: true,
+      agent: agent.name,
+      agency: agent.agency_name || 'Vithena Financial',
+      method: 'POST',
+      fields: { name: 'string (required)', phone: 'string', email: 'string', state: '2-letter', goal: 'final_expense|mortgage_protection|level_term|iul_cash_value', source: 'string', notes: 'string' },
+    });
+  });
+
+  // 3b. Lead Source Webhook (Facebook Ads / Integrity / Web Forms) -> drops straight into AI Call Center queue
   app.post('/api/intake/webhook/:agentId', requireDb, async (req, res) => {
     try {
-      const agentId = String(req.params.agentId || '').trim();
+      const agent = await resolvePublicAgent(req.params.agentId);
+      if (!agent) return res.status(404).json({ error: 'Advisor lead endpoint not found.' });
+      const agentId = agent.id;
       const b = req.body || {};
       const clientName = String(b.name || b.full_name || `${b.first_name || ''} ${b.last_name || ''}`).trim();
       const clientPhone = String(b.phone || b.phone_number || '').trim();
@@ -193,10 +226,14 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
         [id, agentId, source, clientName, clientPhone, clientEmail, state, goal, notes]
       );
       if (clientPhone) {
-        await pool.query(
-          `INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status) VALUES ($1,$2,$3,$4,$5,$6,'ai_call_center','pending') ON CONFLICT (owner_id, client_id) DO NOTHING`,
-          [makeId('q'), agentId, `lead_${id}`, clientName, clientPhone, clientEmail]
-        );
+        try {
+          await pool.query(
+            `INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status) VALUES ($1,$2,$3,$4,$5,$6,'ai_call_center','pending') ON CONFLICT (owner_id, client_id) DO NOTHING`,
+            [makeId('q'), agentId, `lead_${id}`, clientName, clientPhone, clientEmail]
+          );
+        } catch (qErr) {
+          console.error('[intake/webhook queue]', qErr.message);
+        }
       }
       return res.json({ ok: true, id, queued: Boolean(clientPhone) });
     } catch (err) {
