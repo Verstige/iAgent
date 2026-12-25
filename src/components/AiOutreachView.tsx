@@ -298,6 +298,16 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const [voiceSpeed, setVoiceSpeed] = useState(0.94);
   const [voiceStability, setVoiceStability] = useState(0.42);
   const [previewAudio, setPreviewAudio] = useState<HTMLAudioElement | null>(null);
+  const [areaCode, setAreaCode] = useState('443');
+  const [availableNumbers, setAvailableNumbers] = useState<
+    Array<{ phoneNumber: string; friendlyName: string; locality: string; region: string }>
+  >([]);
+  const [searchingNumbers, setSearchingNumbers] = useState(false);
+  const [phoneReqForm, setPhoneReqForm] = useState({ businessName: '', areaCode: '443', displayName: '', notes: '' });
+  const [phoneRequests, setPhoneRequests] = useState<
+    Array<{ id: string; user_id: string; user_name: string; user_email: string; business_name: string; preferred_area_code: string; status: string; assigned_number: string }>
+  >([]);
+  const [assignInputs, setAssignInputs] = useState<Record<string, string>>({});
   const [customers, setCustomers] = useState<AdminCustomerRow[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsState | null>(null);
   const [briefing, setBriefing] = useState<DailyBriefing | null>(null);
@@ -331,7 +341,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const refreshAll = async () => {
     setLoading(true);
     try {
-      const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes, anaRes, brfRes] = await Promise.all([
+      const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes, anaRes, brfRes, phoneReqRes] = await Promise.all([
         api<{ providers: ProviderStatus; settings: OutreachSettings }>('/api/ai-outreach/status'),
         api<{ items: QueueItem[] }>('/api/ai-outreach/queue'),
         api<{ calls: CallRecord[] }>('/api/ai-outreach/calls'),
@@ -345,6 +355,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         api<{ customers: AdminCustomerRow[] }>('/api/billing/admin/customers').catch(() => ({ customers: [] })),
         api<AnalyticsState>('/api/ai-outreach/analytics').catch(() => null),
         api<{ briefing: DailyBriefing | null }>('/api/ai-outreach/briefing/latest').catch(() => ({ briefing: null })),
+        api<{ requests: Array<{ id: string; user_id: string; user_name: string; user_email: string; business_name: string; preferred_area_code: string; status: string; assigned_number: string }> }>('/api/ai-outreach/admin/phone-requests').catch(() => ({ requests: [] })),
       ]);
       setProviders(statusRes.providers);
       setSettings(statusRes.settings);
@@ -359,6 +370,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
       setCustomers(custRes.customers);
       if (anaRes) setAnalytics(anaRes);
       setBriefing(brfRes.briefing);
+      setPhoneRequests(Array.isArray(phoneReqRes.requests) ? phoneReqRes.requests : []);
       if (!selectedCallId && callsRes.calls[0]) setSelectedCallId(callsRes.calls[0].id);
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Could not load AI Outreach.');
@@ -1740,6 +1752,199 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               </div>
             </div>
           </div>
+
+          {/* Live Dedicated Calling Line Search & Request Form */}
+          <div className="space-y-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold">Dedicated Calling Line Finder (Live)</div>
+                <div className="text-[11px] opacity-65">
+                  Search available US Voice + SMS numbers by area code and claim directly onto your profile.
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  value={areaCode}
+                  onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                  placeholder="443"
+                  className="w-20 rounded-xl border border-black/10 bg-white/70 px-3 py-1.5 text-xs font-semibold dark:border-white/15 dark:bg-white/10"
+                />
+                <GlassButton
+                  variant="secondary"
+                  disabled={searchingNumbers || areaCode.length !== 3}
+                  onClick={async () => {
+                    setSearchingNumbers(true);
+                    try {
+                      const r = await api<{
+                        numbers: Array<{ phoneNumber: string; friendlyName: string; locality: string; region: string }>;
+                      }>(`/api/ai-outreach/phone-numbers/search?areaCode=${areaCode}`);
+                      setAvailableNumbers(r.numbers || []);
+                      showNotice('ok', `Found ${r.numbers?.length || 0} available line(s) for (${areaCode}).`);
+                    } catch (err) {
+                      showNotice('err', err instanceof Error ? err.message : 'Search failed.');
+                    } finally {
+                      setSearchingNumbers(false);
+                    }
+                  }}
+                >
+                  {searchingNumbers ? 'Searching…' : 'Search Numbers'}
+                </GlassButton>
+              </div>
+            </div>
+
+            {availableNumbers.length > 0 && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {availableNumbers.map((n) => (
+                  <div
+                    key={n.phoneNumber}
+                    className="flex items-center justify-between rounded-xl border border-black/10 bg-white/60 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/5"
+                  >
+                    <div>
+                      <div className="font-bold">{n.friendlyName}</div>
+                      <div className="text-[10.5px] opacity-65">
+                        {n.locality ? `${n.locality}, ` : ''}{n.region}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy === `prov_${n.phoneNumber}`}
+                      onClick={async () => {
+                        if (!window.confirm(`Provision ${n.friendlyName} onto your account? (~$1.15/mo)`)) return;
+                        setBusy(`prov_${n.phoneNumber}`);
+                        try {
+                          await api('/api/ai-outreach/phone-numbers/provision', {
+                            method: 'POST',
+                            body: JSON.stringify({ phoneNumber: n.phoneNumber }),
+                          });
+                          showNotice('ok', `Line ${n.friendlyName} provisioned & linked!`);
+                          await refreshAll();
+                        } catch (err) {
+                          showNotice('err', err instanceof Error ? err.message : 'Provisioning failed.');
+                        } finally {
+                          setBusy(null);
+                        }
+                      }}
+                      className="rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busy === `prov_${n.phoneNumber}` ? 'Claiming…' : 'Claim Line'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2 border-t border-black/10 pt-3 dark:border-white/10 md:grid-cols-4">
+              <input
+                value={phoneReqForm.businessName}
+                onChange={(e) => setPhoneReqForm((f) => ({ ...f, businessName: e.target.value }))}
+                placeholder="Business / Agency Name"
+                className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+              <input
+                value={phoneReqForm.displayName}
+                onChange={(e) => setPhoneReqForm((f) => ({ ...f, displayName: e.target.value }))}
+                placeholder="Caller ID Display Name"
+                className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+              <input
+                value={phoneReqForm.areaCode}
+                onChange={(e) => setPhoneReqForm((f) => ({ ...f, areaCode: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
+                placeholder="Preferred Area Code (443)"
+                className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              />
+              <GlassButton
+                variant="secondary"
+                disabled={phoneReqForm.areaCode.length !== 3 || busy === 'phreq'}
+                onClick={async () => {
+                  setBusy('phreq');
+                  try {
+                    await api('/api/ai-outreach/phone-request', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        preferredAreaCode: phoneReqForm.areaCode,
+                        businessName: phoneReqForm.businessName,
+                        displayName: phoneReqForm.displayName,
+                        useCaseNotes: phoneReqForm.notes,
+                      }),
+                    });
+                    setPhoneReqForm({ businessName: '', areaCode: '443', displayName: '', notes: '' });
+                    showNotice('ok', 'Dedicated line request submitted to Admin!');
+                    await refreshAll();
+                  } catch (err) {
+                    showNotice('err', err instanceof Error ? err.message : 'Request failed.');
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              >
+                Request Dedicated Line
+              </GlassButton>
+            </div>
+          </div>
+
+          {phoneRequests.length > 0 && (
+            <div className="space-y-2 rounded-2xl border border-violet-500/25 bg-violet-500/5 p-4">
+              <div className="text-xs font-bold">Owner Provisioning Queue ({phoneRequests.length})</div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-black/10 opacity-60 dark:border-white/10">
+                      <th className="py-1.5 pr-3">Agent / Business</th>
+                      <th className="py-1.5 pr-3">Area Code</th>
+                      <th className="py-1.5 pr-3">Status</th>
+                      <th className="py-1.5 text-right">Assign Number</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {phoneRequests.map((req) => (
+                      <tr key={req.id} className="border-b border-black/5 dark:border-white/5">
+                        <td className="py-2 pr-3">
+                          <div className="font-semibold">{req.user_name || req.user_email}</div>
+                          <div className="text-[11px] opacity-60">{req.business_name || req.user_email}</div>
+                        </td>
+                        <td className="py-2 pr-3 font-semibold">({req.preferred_area_code})</td>
+                        <td className="py-2 pr-3">
+                          <GlassBadge tone={req.status === 'provisioned' ? 'green' : 'amber'}>
+                            {req.status}
+                          </GlassBadge>
+                        </td>
+                        <td className="py-2 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              value={assignInputs[req.id] ?? req.assigned_number ?? ''}
+                              onChange={(e) => setAssignInputs((m) => ({ ...m, [req.id]: e.target.value }))}
+                              placeholder="+14435551234"
+                              className="w-32 rounded-lg border border-black/10 bg-white/70 px-2 py-1 text-[11px] dark:border-white/15 dark:bg-white/10"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const num = (assignInputs[req.id] ?? req.assigned_number ?? '').trim();
+                                if (!num) return;
+                                try {
+                                  await api('/api/ai-outreach/admin/assign-phone', {
+                                    method: 'POST',
+                                    body: JSON.stringify({ requestId: req.id, userId: req.user_id, phoneNumber: num }),
+                                  });
+                                  showNotice('ok', `Assigned ${num} to ${req.user_name || req.user_email}!`);
+                                  await refreshAll();
+                                } catch (err) {
+                                  showNotice('err', err instanceof Error ? err.message : 'Assign failed.');
+                                }
+                              }}
+                              className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400"
+                            >
+                              Assign
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end">
             <GlassButton variant="primary" onClick={() => void handleSaveSettings()} disabled={busy === 'save'}>

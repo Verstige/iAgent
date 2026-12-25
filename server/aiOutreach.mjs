@@ -1381,6 +1381,112 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
+  // Live search available US Local Voice+SMS phone numbers by 3-digit area code (zero vendor names exposed)
+  app.get('/api/ai-outreach/phone-numbers/search', ...guard, async (req, res) => {
+    try {
+      const sid = process.env.TWILIO_ACCOUNT_SID;
+      const token = process.env.TWILIO_AUTH_TOKEN;
+      if (!sid || !token) return res.status(503).json({ error: 'Voice line search is not configured yet.' });
+      const areaCode = String(req.query.areaCode || '').replace(/\D/g, '').slice(0, 3);
+      if (areaCode.length !== 3) {
+        return res.status(400).json({ error: 'Enter a valid 3-digit area code.' });
+      }
+      const auth = `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`;
+      const r = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${sid}/AvailablePhoneNumbers/US/Local.json?AreaCode=${areaCode}&VoiceEnabled=true&SmsEnabled=true&PageSize=12`,
+        { headers: { Authorization: auth } }
+      );
+      if (!r.ok) return res.status(502).json({ error: 'Could not search available numbers right now.' });
+      const d = await r.json();
+      return res.json({
+        numbers: (d.available_phone_numbers || []).map((n) => ({
+          phoneNumber: n.phone_number,
+          friendlyName: n.friendly_name,
+          locality: n.locality || '',
+          region: n.region || '',
+        })),
+      });
+    } catch (err) {
+      console.error('[ai-outreach/phone-numbers/search]', err.message);
+      return res.status(500).json({ error: 'Could not search available numbers.' });
+    }
+  });
+
+  // One-click provision & attach dedicated calling line (owner-only until paid Whop auto-provisioning opens)
+  app.post('/api/ai-outreach/phone-numbers/provision', ...guard, async (req, res) => {
+    try {
+      const sid = process.env.TWILIO_ACCOUNT_SID;
+      const token = process.env.TWILIO_AUTH_TOKEN;
+      const elKey = process.env.ELEVENLABS_API_KEY;
+      const phoneNumber = String(req.body?.phoneNumber || '').trim();
+      const targetUserId = String(req.body?.userId || req.user.id).trim();
+      if (!sid || !token || !phoneNumber) {
+        return res.status(400).json({ error: 'Phone number and line credentials are required.' });
+      }
+      const auth = `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`;
+      const baseUrl = process.env.PUBLIC_APP_URL || 'https://iagent-production-71267844.up.railway.app';
+      const params = new URLSearchParams({
+        PhoneNumber: phoneNumber,
+        FriendlyName: `iAgent Line - ${targetUserId}`,
+        StatusCallback: `${baseUrl}/api/ai-outreach/webhooks/twilio-status`,
+        StatusCallbackMethod: 'POST',
+        SmsUrl: `${baseUrl}/api/ai-outreach/webhooks/twilio-sms`,
+        SmsMethod: 'POST',
+      });
+      const buyR = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers.json`,
+        {
+          method: 'POST',
+          headers: { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params,
+        }
+      );
+      const buyData = await buyR.json().catch(() => ({}));
+      if (!buyR.ok) {
+        return res.status(502).json({ error: buyData.message || 'Could not provision calling line.' });
+      }
+
+      // Register inside iAgent Voice Engine automatically when key is present
+      let voiceLineId = '';
+      if (elKey) {
+        try {
+          const elR = await fetch('https://api.elevenlabs.io/v1/convai/phone-numbers/create', {
+            method: 'POST',
+            headers: { 'xi-api-key': elKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              phone_number: phoneNumber,
+              label: `iAgent Line (${targetUserId})`,
+              sid,
+              token,
+              provider: 'twilio',
+            }),
+          });
+          const elData = await elR.json().catch(() => ({}));
+          if (elR.ok && elData.phone_number_id) voiceLineId = elData.phone_number_id;
+        } catch {
+          // Leave blank if voice engine import needs retry
+        }
+      }
+
+      await pool.query(
+        `
+        INSERT INTO ai_outreach_settings (owner_id, twilio_from_number, elevenlabs_phone_number_id, updated_at)
+        VALUES ($1, $2, $3, NOW())
+        ON CONFLICT (owner_id) DO UPDATE SET
+          twilio_from_number = EXCLUDED.twilio_from_number,
+          elevenlabs_phone_number_id = CASE WHEN EXCLUDED.elevenlabs_phone_number_id <> '' THEN EXCLUDED.elevenlabs_phone_number_id ELSE ai_outreach_settings.elevenlabs_phone_number_id END,
+          updated_at = NOW()
+        `,
+        [targetUserId, phoneNumber, voiceLineId]
+      );
+
+      return res.json({ ok: true, phoneNumber, assignedLineId: voiceLineId });
+    } catch (err) {
+      console.error('[ai-outreach/phone-numbers/provision]', err.message);
+      return res.status(500).json({ error: 'Line provisioning failed.' });
+    }
+  });
+
   // Customer-facing: request a dedicated white-labeled calling number
   app.post('/api/ai-outreach/phone-request', requireDb, requireAuth, async (req, res) => {
     try {
