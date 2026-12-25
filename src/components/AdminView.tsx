@@ -51,9 +51,39 @@ export function AdminView({
   isCloud: boolean;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
-  const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions'>('overview');
   const [applications, setApplications] = useState<AgentApplication[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [agenciesList, setAgenciesList] = useState<Array<{
+    agencyKey: string;
+    agencyName: string;
+    agents: number;
+    activeAgents: number;
+    leaders: number;
+    isCustomized: boolean;
+    discordConnected: boolean;
+    discordServerName: string;
+    monthlyTeamApGoal: number;
+    annualTeamApGoal: number;
+    startingCompLevel: number;
+    maxCompLevel: number;
+  }>>([]);
+  const [customers, setCustomers] = useState<Array<{
+    userId: string;
+    name: string;
+    email: string;
+    role: string;
+    agencyName: string;
+    planId: string;
+    planName: string;
+    monthlyPrice: number;
+    status: string;
+    monthlyCredits: number;
+    creditsUsed: number;
+    addonCredits: number;
+    remaining: number;
+  }>>([]);
+  const [adjustingId, setAdjustingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -67,9 +97,15 @@ export function AdminView({
     setLoading(true);
     setError('');
     try {
-      const data = await api.getAdminOverview();
+      const [data, agRes, billRes] = await Promise.all([
+        api.getAdminOverview(),
+        fetch('/api/agency-settings/admin/list', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/billing/admin/customers', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
       setApplications(data.applications);
       setUsers(data.users);
+      if (agRes?.agencies) setAgenciesList(agRes.agencies);
+      if (billRes?.customers) setCustomers(billRes.customers);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load admin overview.');
     } finally {
@@ -80,12 +116,17 @@ export function AdminView({
   useEffect(() => {
     if (!isCloud) return;
     let active = true;
-    api
-      .getAdminOverview()
-      .then((data) => {
+    Promise.all([
+      api.getAdminOverview(),
+      fetch('/api/agency-settings/admin/list', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/billing/admin/customers', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ])
+      .then(([data, agRes, billRes]) => {
         if (!active) return;
         setApplications(data.applications);
         setUsers(data.users);
+        if (agRes?.agencies) setAgenciesList(agRes.agencies);
+        if (billRes?.customers) setCustomers(billRes.customers);
       })
       .catch((err) => {
         if (!active) return;
@@ -255,13 +296,15 @@ export function AdminView({
         </GlassCard>
       </div>
 
-      <SegmentedControl<'overview' | 'applications' | 'agents'>
+      <SegmentedControl<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions'>
         value={subTab}
         onChange={setSubTab}
         options={[
           { value: 'overview', label: 'Lifecycle Overview' },
           { value: 'applications', label: 'Applications', badge: newAppsCount },
-          { value: 'agents', label: 'All Accounts & Onboarding', badge: users.length },
+          { value: 'agents', label: 'All Accounts', badge: users.length },
+          { value: 'agencies', label: 'Agencies', badge: agenciesList.length },
+          { value: 'subscriptions', label: 'Subscriptions', badge: customers.length },
         ]}
       />
 
@@ -497,6 +540,185 @@ export function AdminView({
                   No applications match your filter.
                 </div>
               ) : null}
+            </div>
+          </GlassCard>
+        </div>
+      ) : null}
+
+      {subTab === 'agencies' ? (
+        <GlassCard className="p-4 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-[15px] font-bold">All Agencies on Platform</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Every agency under your platform with member counts, custom comp/goals, and Discord server status.
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-emerald-400">
+              {agenciesList.filter((a) => a.discordConnected).length} / {agenciesList.length} Discord Connected
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[12.5px]">
+              <thead>
+                <tr className="border-b border-[var(--divider)] text-[10.5px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <th className="py-2 px-3">Agency</th>
+                  <th className="py-2 px-3">Agents</th>
+                  <th className="py-2 px-3">Leaders</th>
+                  <th className="py-2 px-3">Comp Range</th>
+                  <th className="py-2 px-3">Monthly Goal</th>
+                  <th className="py-2 px-3">Discord</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--divider)]">
+                {agenciesList.map((a) => (
+                  <tr key={a.agencyKey} className="hover:bg-white/[0.03]">
+                    <td className="py-2.5 px-3 font-semibold">
+                      {a.agencyName}
+                      {a.isCustomized ? (
+                        <span className="ml-2 text-[9.5px] uppercase font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                          Custom
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-2.5 px-3 tabular-nums">{a.agents}</td>
+                    <td className="py-2.5 px-3 tabular-nums">{a.leaders}</td>
+                    <td className="py-2.5 px-3 tabular-nums">
+                      {a.startingCompLevel}%–{a.maxCompLevel}%
+                    </td>
+                    <td className="py-2.5 px-3 tabular-nums">{formatCurrency(a.monthlyTeamApGoal)}</td>
+                    <td className="py-2.5 px-3">
+                      {a.discordConnected ? (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold">
+                          Connected{a.discordServerName ? ` · ${a.discordServerName}` : ''}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-[var(--text-muted)]">Not connected</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {agenciesList.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
+                      No agencies found yet.
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </GlassCard>
+      ) : null}
+
+      {subTab === 'subscriptions' ? (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <GlassCard className="p-4">
+              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Est. Monthly Revenue</p>
+              <p className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
+                {formatCurrency(
+                  customers
+                    .filter((c) => c.status === 'active')
+                    .reduce((sum, c) => sum + (Number(c.monthlyPrice) || 0), 0)
+                )}
+              </p>
+            </GlassCard>
+            <GlassCard className="p-4">
+              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Active Subscribers</p>
+              <p className="text-2xl font-bold mt-1 tabular-nums">
+                {customers.filter((c) => c.status === 'active').length}
+              </p>
+            </GlassCard>
+            <GlassCard className="p-4 col-span-2 sm:col-span-1">
+              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Total Credits Remaining</p>
+              <p className="text-2xl font-bold mt-1 tabular-nums">
+                {customers.reduce((sum, c) => sum + (Number(c.remaining) || 0), 0).toLocaleString()}
+              </p>
+            </GlassCard>
+          </div>
+
+          <GlassCard className="p-4 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-[var(--divider)] text-[10.5px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="py-2 px-3">Customer</th>
+                    <th className="py-2 px-3">Agency</th>
+                    <th className="py-2 px-3">Plan</th>
+                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">Used / Remaining</th>
+                    <th className="py-2 px-3">Quick Credit Grant</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--divider)]">
+                  {customers.map((c) => (
+                    <tr key={c.userId} className="hover:bg-white/[0.03]">
+                      <td className="py-2.5 px-3">
+                        <p className="font-semibold">{c.name}</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">{c.email}</p>
+                      </td>
+                      <td className="py-2.5 px-3">{c.agencyName || '—'}</td>
+                      <td className="py-2.5 px-3 font-semibold">
+                        {c.planName}
+                        <span className="text-[11px] text-[var(--text-muted)] ml-1">
+                          (${c.monthlyPrice}/mo)
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold uppercase">
+                          {c.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 tabular-nums">
+                        {c.creditsUsed} / <strong>{c.remaining}</strong>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-1.5">
+                          {[250, 1000].map((amt) => (
+                            <button
+                              key={amt}
+                              type="button"
+                              disabled={adjustingId === c.userId}
+                              onClick={async () => {
+                                setAdjustingId(c.userId);
+                                try {
+                                  const r = await fetch('/api/billing/admin/adjust', {
+                                    method: 'POST',
+                                    credentials: 'include',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ userId: c.userId, addCredits: amt }),
+                                  });
+                                  if (!r.ok) {
+                                    const d = await r.json().catch(() => ({}));
+                                    throw new Error(d.error || 'Failed to add credits.');
+                                  }
+                                  onToast('Credits added', `+${amt} credits granted to ${c.name}.`, 'success');
+                                  await load();
+                                } catch (err) {
+                                  onToast('Credit grant failed', err instanceof Error ? err.message : 'Error', 'danger');
+                                } finally {
+                                  setAdjustingId(null);
+                                }
+                              }}
+                              className="glass-btn rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                            >
+                              +{amt}
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {customers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
+                        No subscriber records yet.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
             </div>
           </GlassCard>
         </div>

@@ -302,8 +302,8 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
 
   // Owner-only: list all users and their live billing / credit balances
   app.get('/api/billing/admin/customers', requireDb, requireAuth, async (req, res) => {
-    if (!isOwnerUser(req.user)) {
-      return res.status(403).json({ error: 'Owner access required.' });
+    if (!isOwnerUser(req.user) && !req.user?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required.' });
     }
     try {
       const q = await pool.query(`
@@ -328,6 +328,7 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
             agencyName: r.agency_name,
             planId: plan.id,
             planName: plan.name,
+            monthlyPrice: Number(plan.priceMonthly || plan.monthlyPrice || 0),
             status: r.status || 'active',
             monthlyCredits,
             creditsUsed,

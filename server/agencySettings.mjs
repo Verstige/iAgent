@@ -302,6 +302,71 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
     }
   });
 
+  app.get('/api/agency-settings/admin/list', requireDb, requireAuth, async (req, res) => {
+    const allowed = isPlatformOwnerUser(req.user) || Boolean(req.user?.isAdmin);
+    if (!allowed) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+    try {
+      const [usersQ, settingsQ] = await Promise.all([
+        pool.query(`
+          SELECT agency_name, role, is_leader, active
+          FROM users
+        `),
+        pool.query(`
+          SELECT agency_key, agency_name, config_json, updated_by, updated_at
+          FROM agency_settings
+        `),
+      ]);
+      const settingsMap = new Map();
+      for (const s of settingsQ.rows) {
+        settingsMap.set(s.agency_key, s);
+      }
+      const map = new Map();
+      for (const u of usersQ.rows) {
+        const displayName = String(u.agency_name || 'Independent Agency').trim() || 'Independent Agency';
+        const key = getAgencyKey(displayName);
+        const cur = map.get(key) || {
+          agencyKey: key,
+          agencyName: displayName,
+          agents: 0,
+          activeAgents: 0,
+          leaders: 0,
+        };
+        cur.agents += 1;
+        if (u.active) cur.activeAgents += 1;
+        if (u.is_leader || u.role === 'owner' || u.role === 'leader') cur.leaders += 1;
+        map.set(key, cur);
+      }
+      const agencies = Array.from(map.values())
+        .map((a) => {
+          const s = settingsMap.get(a.agencyKey);
+          const cfg = sanitizeAgencyConfig(s?.config_json || {});
+          return {
+            ...a,
+            isCustomized: Boolean(s),
+            discordConnected: Boolean(
+              cfg.discordPolicyWebhookUrl ||
+                cfg.discordLeaderboardWebhookUrl ||
+                cfg.discordAnnouncementsWebhookUrl
+            ),
+            discordServerName: cfg.discordServerName || '',
+            monthlyTeamApGoal: cfg.monthlyTeamApGoal,
+            annualTeamApGoal: cfg.annualTeamApGoal,
+            startingCompLevel: cfg.startingCompLevel,
+            maxCompLevel: cfg.maxCompLevel,
+            updatedBy: s?.updated_by || '',
+            updatedAt: s?.updated_at || null,
+          };
+        })
+        .sort((a, b) => b.agents - a.agents || a.agencyName.localeCompare(b.agencyName));
+      return res.json({ agencies });
+    } catch (err) {
+      console.error('[agency-settings admin/list]', err);
+      return res.status(500).json({ error: 'Could not load agencies.' });
+    }
+  });
+
   app.post('/api/agency-settings/reset', requireDb, requireAuth, requireLeader, async (req, res) => {
     try {
       const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
