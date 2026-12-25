@@ -316,6 +316,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const [smsPhone, setSmsPhone] = useState('');
   const [smsName, setSmsName] = useState('');
   const [smsDraft, setSmsDraft] = useState('');
+  const [activeSmsPhone, setActiveSmsPhone] = useState('');
   const [testCallName, setTestCallName] = useState('Julylan');
   const [testCallPhone, setTestCallPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -428,6 +429,44 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
   const selectedCall = useMemo(
     () => calls.find((c) => c.id === selectedCallId) || calls[0] || null,
     [calls, selectedCallId]
+  );
+
+  const smsThreads = useMemo(() => {
+    const map = new Map<
+      string,
+      { phone: string; name: string; messages: SmsMessage[]; lastAt: string; lastBody: string }
+    >();
+    for (const m of messages) {
+      const key = m.clientPhone || m.clientName || 'unknown';
+      if (!map.has(key)) {
+        map.set(key, {
+          phone: m.clientPhone,
+          name: m.clientName || m.clientPhone,
+          messages: [],
+          lastAt: m.createdAt,
+          lastBody: m.body,
+        });
+      }
+      const t = map.get(key)!;
+      t.messages.push(m);
+      if (new Date(m.createdAt).getTime() >= new Date(t.lastAt).getTime()) {
+        t.lastAt = m.createdAt;
+        t.lastBody = m.body;
+      }
+    }
+    return Array.from(map.values())
+      .map((t) => ({
+        ...t,
+        messages: t.messages.sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        ),
+      }))
+      .sort((a, b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime());
+  }, [messages]);
+
+  const activeThread = useMemo(
+    () => smsThreads.find((t) => t.phone === activeSmsPhone) || smsThreads[0] || null,
+    [smsThreads, activeSmsPhone]
   );
 
   const handleSyncColumn = async () => {
@@ -1256,68 +1295,164 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         </div>
       )}
 
-      {/* SMS TAB */}
+      {/* SMS MESSENGER TAB (iMessage / Messenger-style live two-way texting) */}
       {subTab === 'sms' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <GlassCard className="space-y-3 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide opacity-60">Send / Draft AI Text</div>
-            <input
-              value={smsName}
-              onChange={(e) => setSmsName(e.target.value)}
-              placeholder="Client name"
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 min-h-[520px]">
+          {/* Conversation Sidebar */}
+          <GlassCard className="flex flex-col gap-3 p-4 lg:col-span-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-bold uppercase tracking-wider opacity-65">
+                Messages ({smsThreads.length})
+              </div>
+              <GlassBadge tone="green">Live</GlassBadge>
+            </div>
+
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                const chosen = clients.find((c) => c.id === e.target.value);
+                if (!chosen) return;
+                setSmsName(chosen.name);
+                setSmsPhone(chosen.phone || '');
+                setActiveSmsPhone(chosen.phone || '');
+              }}
               className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-            />
-            <input
-              value={smsPhone}
-              onChange={(e) => setSmsPhone(e.target.value)}
-              placeholder="+1 (555) 123-4567"
-              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-            />
-            <textarea
-              value={smsDraft}
-              onChange={(e) => setSmsDraft(e.target.value)}
-              rows={4}
-              placeholder="Write a message or click AI Draft…"
-              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-            />
-            <div className="flex gap-2">
-              <GlassButton variant="secondary" onClick={() => void handleDraftSms()} disabled={busy === 'draft_sms'}>
-                <Sparkles className="h-3.5 w-3.5" />
-                AI Draft
-              </GlassButton>
-              <GlassButton variant="primary" onClick={() => void handleSendSms()} disabled={busy === 'send_sms'}>
-                <Send className="h-3.5 w-3.5" />
-                Send SMS
-              </GlassButton>
+            >
+              <option value="">+ Start chat with a CRM client…</option>
+              {clients.filter((c) => c.phone).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.phone}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex-1 space-y-1.5 overflow-y-auto max-h-[380px] pr-1">
+              {smsThreads.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-black/15 p-6 text-center text-xs opacity-60 dark:border-white/15">
+                  No conversations yet. Pick a CRM client above or enter a phone number on the right to start texting.
+                </div>
+              ) : (
+                smsThreads.map((t) => {
+                  const selected = activeThread?.phone === t.phone;
+                  return (
+                    <button
+                      key={t.phone}
+                      type="button"
+                      onClick={() => {
+                        setActiveSmsPhone(t.phone);
+                        setSmsPhone(t.phone);
+                        setSmsName(t.name);
+                      }}
+                      className={`w-full rounded-2xl border p-3 text-left transition cursor-pointer ${
+                        selected
+                          ? 'border-emerald-400/50 bg-emerald-500/15'
+                          : 'border-black/5 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-bold">{t.name}</span>
+                        <span className="shrink-0 text-[10px] opacity-55">
+                          {new Date(t.lastAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] opacity-70">{t.lastBody}</div>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </GlassCard>
 
-          <GlassCard className="space-y-2.5 p-4 lg:col-span-2">
-            <div className="text-xs font-semibold uppercase tracking-wide opacity-60">SMS Activity</div>
-            {messages.length === 0 ? (
-              <div className="py-10 text-center text-xs opacity-65">No SMS messages yet.</div>
-            ) : (
-              <div className="max-h-96 space-y-2 overflow-y-auto">
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
-                      m.direction === 'outbound'
-                        ? 'border-emerald-500/25 bg-emerald-500/10'
-                        : 'border-black/10 bg-white/50 dark:border-white/10 dark:bg-white/5'
-                    }`}
-                  >
-                    <div className="mb-1 flex items-center justify-between text-[11px] opacity-70">
-                      <span className="font-semibold">
-                        {m.direction === 'outbound' ? 'AI Outbound' : 'Client Inbound'} · {m.clientName || m.clientPhone}
-                      </span>
-                      <GlassBadge tone={m.aiGenerated ? 'violet' : 'blue'}>{m.status}</GlassBadge>
-                    </div>
-                    <div>{m.body}</div>
-                  </div>
-                ))}
+          {/* Active Chat Window */}
+          <GlassCard className="flex flex-col p-0 overflow-hidden lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 dark:border-white/10">
+              <div>
+                <div className="text-sm font-bold">
+                  {smsName || activeThread?.name || 'New Text Conversation'}
+                </div>
+                <div className="text-[11px] opacity-60">
+                  {smsPhone || activeThread?.phone || 'Enter a phone number below'} · iAgent Smart Messaging
+                </div>
               </div>
-            )}
+              <GlassButton
+                variant="secondary"
+                onClick={() => void refreshAll()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Sync
+              </GlassButton>
+            </div>
+
+            {/* Bubbles area */}
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4 max-h-[340px] min-h-[260px]">
+              {!activeThread || activeThread.messages.length === 0 ? (
+                <div className="flex h-full items-center justify-center py-12 text-xs opacity-60">
+                  Start the conversation below — every text is saved to your platform &amp; client history.
+                </div>
+              ) : (
+                activeThread.messages.map((m) => {
+                  const out = m.direction === 'outbound';
+                  return (
+                    <div key={m.id} className={`flex flex-col ${out ? 'items-end' : 'items-start'}`}>
+                      <div
+                        className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm ${
+                          out
+                            ? 'bg-emerald-500 text-slate-950 font-medium rounded-br-sm'
+                            : 'bg-black/10 text-slate-900 dark:bg-white/10 dark:text-white rounded-bl-sm'
+                        }`}
+                      >
+                        {m.body}
+                      </div>
+                      <span className="mt-1 px-1 text-[10px] opacity-50">
+                        {out ? (m.aiGenerated ? 'AI Sent' : 'You') : 'Client'} ·{' '}
+                        {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Composer */}
+            <div className="space-y-2 border-t border-black/10 bg-black/5 p-3 dark:border-white/10 dark:bg-white/5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  value={smsName}
+                  onChange={(e) => setSmsName(e.target.value)}
+                  placeholder="Client name"
+                  className="rounded-xl border border-black/10 bg-white/80 px-3 py-1.5 text-xs dark:border-white/15 dark:bg-slate-900/60"
+                />
+                <input
+                  value={smsPhone}
+                  onChange={(e) => setSmsPhone(e.target.value)}
+                  placeholder="+1 (443) 555-1234"
+                  className="rounded-xl border border-black/10 bg-white/80 px-3 py-1.5 text-xs dark:border-white/15 dark:bg-slate-900/60"
+                />
+              </div>
+              <div className="flex items-end gap-2">
+                <textarea
+                  value={smsDraft}
+                  onChange={(e) => setSmsDraft(e.target.value)}
+                  rows={2}
+                  placeholder="Type a message or click AI Draft…"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      void handleSendSms();
+                    }
+                  }}
+                  className="flex-1 resize-none rounded-2xl border border-black/10 bg-white/80 px-3.5 py-2 text-xs dark:border-white/15 dark:bg-slate-900/60"
+                />
+                <GlassButton variant="secondary" onClick={() => void handleDraftSms()} disabled={busy === 'draft_sms'}>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI Draft
+                </GlassButton>
+                <GlassButton variant="primary" onClick={() => void handleSendSms()} disabled={busy === 'send_sms' || !smsPhone.trim() || !smsDraft.trim()}>
+                  <Send className="h-3.5 w-3.5" />
+                  Send
+                </GlassButton>
+              </div>
+            </div>
           </GlassCard>
         </div>
       )}
