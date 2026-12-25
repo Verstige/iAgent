@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
+  ExternalLink,
   Phone,
   Plus,
   Trash2,
@@ -14,6 +16,7 @@ import type { CrmClient, CrmTask } from '../types';
 import { GlassCard } from './GlassUI';
 
 interface CalendarViewProps {
+  agentId?: string;
   tasks: CrmTask[];
   clients: CrmClient[];
   onAddTask: (task: CrmTask) => void;
@@ -21,14 +24,41 @@ interface CalendarViewProps {
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
+interface PublicBookingRow {
+  id: string;
+  client_name: string;
+  client_phone: string;
+  client_email: string;
+  booking_date: string;
+  booking_time: string;
+  notes: string;
+  status: string;
+}
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast }: CalendarViewProps) {
+export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask, onToast }: CalendarViewProps) {
   const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
   const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [showModal, setShowModal] = useState(false);
+  const [publicBookings, setPublicBookings] = useState<PublicBookingRow[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/bookings', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && Array.isArray(d?.bookings)) setPublicBookings(d.bookings);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const bookingUrl = agentId ? `${window.location.origin}/book/${encodeURIComponent(agentId)}` : '';
 
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -43,8 +73,25 @@ export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast 
       const d = t.dueDate.slice(0, 10);
       map.set(d, [...(map.get(d) || []), t]);
     }
+    for (const b of publicBookings) {
+      const d = (b.booking_date || '').slice(0, 10);
+      if (!d) continue;
+      map.set(d, [
+        ...(map.get(d) || []),
+        {
+          id: `pub_${b.id}`,
+          title: `Booked: ${b.client_name}`,
+          dueDate: `${d}T${b.booking_time || '10:00'}:00`,
+          completed: false,
+          priority: 'high',
+          category: 'call',
+          notes: [b.client_phone, b.client_email, b.notes].filter(Boolean).join(' · '),
+          createdAt: d,
+        },
+      ]);
+    }
     return map;
-  }, [tasks]);
+  }, [tasks, publicBookings]);
 
   const monthLabel = useMemo(
     () => new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
@@ -133,6 +180,39 @@ export function CalendarView({ tasks, clients, onAddTask, onDeleteTask, onToast 
           Schedule Appointment
         </button>
       </div>
+
+      {bookingUrl && (
+        <GlassCard className="flex flex-wrap items-center justify-between gap-3 border border-emerald-400/20 bg-emerald-500/5 p-3.5 text-xs">
+          <div className="min-w-0 flex-1">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">
+              Your Public Booking Link
+            </div>
+            <div className="mt-0.5 truncate font-mono opacity-85">{bookingUrl}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(bookingUrl);
+                onToast?.('Booking link copied!', 'Share with any client to auto-book onto your calendar.', 'success');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-3.5 py-1.5 font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              Copy Link
+            </button>
+            <a
+              href={bookingUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open
+            </a>
+          </div>
+        </GlassCard>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Monthly Calendar Grid */}

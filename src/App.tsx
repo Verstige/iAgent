@@ -1383,6 +1383,7 @@ export default function App() {
 
           {tab === 'calendar' ? (
             <CalendarView
+              agentId={activeUser.id}
               tasks={tasks}
               clients={clients}
               onAddTask={upsertTask}
