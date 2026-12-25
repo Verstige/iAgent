@@ -396,6 +396,43 @@ function requireOwner(req, res, next) {
   next();
 }
 
+export function isWithinCallingHours(settings, now = new Date()) {
+  try {
+    const tz = settings.timezone || 'America/New_York';
+    const hhmm = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(now);
+    const start = String(settings.callingHoursStart || '09:00');
+    const end = String(settings.callingHoursEnd || '19:00');
+    return hhmm >= start && hhmm <= end;
+  } catch {
+    return true;
+  }
+}
+
+export function calculateExtraCallCredits(durationSec, reservedCredits = CREDIT_COSTS.ai_call_per_min) {
+  const secs = Math.max(0, Number(durationSec) || 0);
+  const mins = Math.max(1, Math.ceil(secs / 60));
+  const total = mins * CREDIT_COSTS.ai_call_per_min;
+  return Math.max(0, total - reservedCredits);
+}
+
+const aiHits = new Map();
+function aiRateLimit(req, res, next) {
+  const key = req.user?.id || req.ip || 'anon';
+  const now = Date.now();
+  const bucket = (aiHits.get(key) || []).filter((ts) => now - ts < 60_000);
+  if (bucket.length >= 20) {
+    return res.status(429).json({ error: 'Rate limit exceeded. Please wait a moment and try again.' });
+  }
+  bucket.push(now);
+  aiHits.set(key, bucket);
+  next();
+}
+
 export function mountAiOutreach(app, pool, requireDb, requireAuth) {
   const guard = [requireDb, requireAuth, requireOwner];
 
@@ -668,7 +705,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     return { id: callId, ...result, ...summaryData };
   }
 
-  app.post('/api/ai-outreach/calls/outbound', ...guard, async (req, res) => {
+  app.post('/api/ai-outreach/calls/outbound', ...guard, aiRateLimit, async (req, res) => {
     try {
       const settings = await loadSettings(req.user.id);
       const clientId = req.body?.clientId ? String(req.body.clientId) : null;
@@ -699,7 +736,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/ai-outreach/queue/run-next', ...guard, async (req, res) => {
+  app.post('/api/ai-outreach/queue/run-next', ...guard, aiRateLimit, async (req, res) => {
     try {
       const settings = await loadSettings(req.user.id);
       const q = await pool.query(
@@ -1216,7 +1253,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/ai-outreach/messages/send', ...guard, async (req, res) => {
+  app.post('/api/ai-outreach/messages/send', ...guard, aiRateLimit, async (req, res) => {
     try {
       const settings = await loadSettings(req.user.id);
       const clientId = req.body?.clientId ? String(req.body.clientId) : null;
@@ -1442,4 +1479,117 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
       return res.status(200).type('text/xml').send('<Response></Response>');
     }
   });
+}
+
+let schedulerTimer = null;
+
+/**
+ * Background worker (runs every 60s):
+ * 1. Generates an 8:00 AM daily executive briefing once per day per enabled owner (in their timezone).
+ * 2. When auto_dial_enabled is ON and within configured work hours & daily cap, dials the next pending lead.
+ */
+export function startAiOutreachScheduler(pool) {
+  if (!pool || schedulerTimer) return;
+  schedulerTimer = setInterval(async () => {
+    try {
+      const q = await pool.query(`SELECT * FROM ai_outreach_settings WHERE enabled = TRUE`);
+      for (const row of q.rows) {
+        const settings = mapSettings(row);
+        const ownerId = row.owner_id;
+        const tz = settings.timezone || 'America/New_York';
+        const now = new Date();
+        const localDate = new Intl.DateTimeFormat('en-CA', {
+          timeZone: tz,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(now);
+        const localHour = Number(
+          new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(now)
+        );
+
+        // 1. Auto 8:00 AM daily briefing
+        if (localHour >= 8) {
+          const exists = await pool.query(
+            `SELECT 1 FROM ai_daily_briefings WHERE owner_id = $1 AND briefing_date = $2 LIMIT 1`,
+            [ownerId, localDate]
+          );
+          if (!exists.rowCount) {
+            const [callsQ, queueQ, smsQ] = await Promise.all([
+              pool.query(`SELECT status, sentiment, duration_sec FROM ai_outreach_calls WHERE owner_id = $1 LIMIT 50`, [ownerId]),
+              pool.query(`SELECT status FROM ai_outreach_queue WHERE owner_id = $1 LIMIT 100`, [ownerId]),
+              pool.query(`SELECT direction FROM ai_outreach_messages WHERE owner_id = $1 LIMIT 100`, [ownerId]),
+            ]);
+            const pendingCount = queueQ.rows.filter((r) => r.status === 'pending').length;
+            const hotCount = callsQ.rows.filter((r) => r.sentiment === 'positive').length;
+            const totalMins = (callsQ.rows.reduce((s, r) => s + (Number(r.duration_sec) || 0), 0) / 60).toFixed(1);
+            const inboundCount = smsQ.rows.filter((m) => m.direction === 'inbound').length;
+            const highlights = [
+              `${callsQ.rows.length} recent AI calls (${totalMins} mins total)`,
+              `${hotCount} positive-sentiment lead(s) ready for follow-up`,
+              `${pendingCount} pending lead(s) waiting in your queue`,
+              `${inboundCount} inbound SMS message(s) received`,
+            ];
+            const summary = `Good morning (${localDate})! Your AI Call Center has ${pendingCount} pending lead(s), ${hotCount} warm lead(s), and ${totalMins} mins logged. Scheduled work hours: ${settings.callingHoursStart}–${settings.callingHoursEnd} (${tz}).`;
+            await pool.query(
+              `INSERT INTO ai_daily_briefings (id, owner_id, briefing_date, summary, highlights, suggested_tasks) VALUES ($1,$2,$3,$4,$5::jsonb,'[]'::jsonb)`,
+              [makeId('brf'), ownerId, localDate, summary, JSON.stringify(highlights)]
+            );
+          }
+        }
+
+        // 2. Auto-dial pending queue during work hours (respecting daily cap)
+        if (settings.autoDialEnabled && isWithinCallingHours(settings, now)) {
+          const todayCallsQ = await pool.query(
+            `SELECT COUNT(*)::int AS count FROM ai_outreach_calls WHERE owner_id = $1 AND created_at >= NOW() - INTERVAL '24 hours'`,
+            [ownerId]
+          );
+          if ((todayCallsQ.rows[0]?.count || 0) >= settings.maxDailyCalls) continue;
+
+          const activeQ = await pool.query(
+            `SELECT 1 FROM ai_outreach_calls WHERE owner_id = $1 AND status IN ('queued','ringing','in_progress') LIMIT 1`,
+            [ownerId]
+          );
+          if (activeQ.rowCount > 0) continue;
+
+          const nextQ = await pool.query(
+            `SELECT * FROM ai_outreach_queue WHERE owner_id = $1 AND status = 'pending' AND attempts < $2 ORDER BY created_at ASC LIMIT 1`,
+            [ownerId, settings.maxAttemptsPerLead]
+          );
+          const item = nextQ.rows[0];
+          if (item?.client_phone) {
+            const call = await placeElevenLabsOutboundCall({
+              settings,
+              toNumber: item.client_phone,
+              clientName: item.client_name,
+              clientId: item.client_id,
+            });
+            await pool.query(
+              `INSERT INTO ai_outreach_calls (id, owner_id, client_id, client_name, client_phone, provider, external_call_id, direction, status, duration_sec, recording_url, transcript, summary, sentiment, next_action, extracted_data) VALUES ($1,$2,$3,$4,$5,$6,$7,'outbound',$8,$9,$10,$11::jsonb,'','neutral','', '{}'::jsonb)`,
+              [
+                makeId('call'),
+                ownerId,
+                item.client_id,
+                item.client_name,
+                item.client_phone,
+                call.provider,
+                call.externalCallId,
+                call.status,
+                call.durationSec || 0,
+                call.recordingUrl || '',
+                JSON.stringify(call.transcript || []),
+              ]
+            );
+            await pool.query(
+              `UPDATE ai_outreach_queue SET status = $1, attempts = attempts + 1, last_attempt_at = NOW(), updated_at = NOW() WHERE id = $2`,
+              [call.status === 'completed' ? 'completed' : 'calling', item.id]
+            );
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[ai-outreach/scheduler]', err.message);
+    }
+  }, 60_000);
+  if (typeof schedulerTimer.unref === 'function') schedulerTimer.unref();
 }

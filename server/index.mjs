@@ -1,7 +1,7 @@
 import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
 import { mountCalendar } from './calendar.mjs';
-import { initAiOutreachSchema, mountAiOutreach } from './aiOutreach.mjs';
+import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import { initBillingSchema, mountBilling } from './billing.mjs';
 import express from 'express';
 import helmet from 'helmet';
@@ -99,6 +99,49 @@ mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
 mountAiOutreach(app, pool, requireDb, requireAuth);
 mountBilling(app, pool, requireDb, requireAuth);
+
+// Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
+app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const webhookUrl = String(b.webhookUrl || process.env.DISCORD_POLICY_WEBHOOK_URL || '').trim();
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
+      return res.status(400).json({ error: 'Valid Discord Webhook URL is not configured yet.' });
+    }
+    const monthly = Number(b.monthlyPremium) || 0;
+    const ap = Number(b.annualizedPremium) || monthly * 12;
+    const payload = {
+      username: 'iAgent Policy Bot',
+      embeds: [
+        {
+          title: 'New Policy Submitted',
+          color: 0x10b981,
+          fields: [
+            { name: 'Agent', value: String(b.agentName || req.user.name || 'Agent'), inline: true },
+            { name: 'Carrier', value: String(b.carrier || 'TBD'), inline: true },
+            { name: 'Product', value: String(b.product || 'Life Insurance'), inline: true },
+            { name: 'Monthly Premium', value: `$${monthly.toFixed(2)}`, inline: true },
+            { name: 'Annualized (AP)', value: `$${ap.toFixed(2)}`, inline: true },
+            { name: 'Date', value: new Date().toLocaleDateString('en-US'), inline: true },
+          ],
+          footer: { text: 'iAgent · Client-safe submission (no PII)' },
+        },
+      ],
+    };
+    const r = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      return res.status(502).json({ error: `Discord webhook returned ${r.status}` });
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[discord/submit-policy]', err.message);
+    return res.status(500).json({ error: 'Could not post policy to Discord.' });
+  }
+});
 
 // Public non-sensitive list of Leaders for the application "Referred By" dropdown
 app.get('/api/leaders', requireDb, async (_req, res) => {
@@ -942,6 +985,7 @@ async function start() {
     await initSchema(pool);
     await initAiOutreachSchema(pool);
     await initBillingSchema(pool);
+    startAiOutreachScheduler(pool);
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
     });
