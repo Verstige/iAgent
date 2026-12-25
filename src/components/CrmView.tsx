@@ -804,29 +804,28 @@ function ClientDetailDrawer({
                 </div>
               ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const monthly = Number(client.policy?.monthlyPremium || client.monthlyBudget || 0);
-                    setDiscordForm({
-                      carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Mutual of Omaha',
-                      product: client.policy?.productName || client.recommendedProduct || 'Whole Life',
-                      monthlyPremium: monthly ? String(monthly) : '',
-                      status:
-                        client.stage === 'issued'
-                          ? 'Approved'
-                          : client.stage === 'pending_uw'
-                          ? 'Pending UW'
-                          : 'Submitted',
-                      state: client.state || '',
-                    });
-                    setShowDiscordModal(true);
-                  }}
-                  className="text-[12px] font-semibold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  Post Win to Discord
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                {client.stage === 'issued' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const monthly = Number(client.policy?.monthlyPremium || client.monthlyBudget || 0);
+                      setDiscordForm({
+                        carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Mutual of Omaha',
+                        product: client.policy?.productName || client.recommendedProduct || 'Whole Life',
+                        monthlyPremium: monthly ? String(monthly) : '',
+                        status: 'Approved',
+                        state: client.state || '',
+                      });
+                      setShowDiscordModal(true);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:bg-emerald-400 transition cursor-pointer"
+                  >
+                    Post Win to Discord
+                  </button>
+                ) : (
+                  <span />
+                )}
                 <button
                   type="button"
                   onClick={() => {
