@@ -518,6 +518,16 @@ function ClientDetailDrawer({
     onToast('Reminder Scheduled', `Due ${quickTaskDate}`, 'success');
   };
 
+  const [showDiscordModal, setShowDiscordModal] = useState(false);
+  const [discordForm, setDiscordForm] = useState({
+    carrier: '',
+    product: '',
+    monthlyPremium: '',
+    status: 'Submitted',
+    state: '',
+  });
+  const [discordSending, setDiscordSending] = useState(false);
+
   const policy: PolicyRecord = client.policy || {
     carrierId: client.recommendedCarrierId || 'mutual_of_omaha',
     productName: client.recommendedProduct || '',
@@ -797,37 +807,23 @@ function ClientDetailDrawer({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={async () => {
+                  onClick={() => {
                     const monthly = Number(client.policy?.monthlyPremium || client.monthlyBudget || 0);
-                    try {
-                      const r = await fetch('/api/discord/submit-policy', {
-                        method: 'POST',
-                        credentials: 'include',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Life Carrier',
-                          product: client.policy?.productName || client.recommendedProduct || 'Final Expense',
-                          monthlyPremium: monthly,
-                          annualizedPremium: monthly * 12,
-                          status:
-                            client.stage === 'issued'
-                              ? 'Approved'
-                              : client.stage === 'pending_uw'
-                              ? 'Pending UW'
-                              : client.stage === 'app_submitted'
-                              ? 'Submitted'
-                              : 'In Progress',
-                          state: client.state || '—',
-                        }),
-                      });
-                      const d = await r.json().catch(() => ({}));
-                      if (!r.ok) throw new Error(d.error || 'Discord webhook not configured yet.');
-                      window.alert('Posted client-safe policy win to your agency Discord channel!');
-                    } catch (err) {
-                      window.alert(err instanceof Error ? err.message : 'Could not post to Discord.');
-                    }
+                    setDiscordForm({
+                      carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Mutual of Omaha',
+                      product: client.policy?.productName || client.recommendedProduct || 'Whole Life',
+                      monthlyPremium: monthly ? String(monthly) : '',
+                      status:
+                        client.stage === 'issued'
+                          ? 'Approved'
+                          : client.stage === 'pending_uw'
+                          ? 'Pending UW'
+                          : 'Submitted',
+                      state: client.state || '',
+                    });
+                    setShowDiscordModal(true);
                   }}
-                  className="text-[12px] font-semibold text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-[12px] font-semibold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   Post Win to Discord
                 </button>
@@ -841,6 +837,124 @@ function ClientDetailDrawer({
                   <Trash2 className="w-3.5 h-3.5" /> Delete Client
                 </button>
               </div>
+
+              {showDiscordModal ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md">
+                  <div className="w-full max-w-md rounded-3xl border border-emerald-400/25 bg-[#071410] p-5 text-white shadow-2xl">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="text-base font-bold">Post Production Win to Discord</h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowDiscordModal(false)}
+                        className="rounded-full bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <p className="mb-3 text-xs text-white/60">
+                      Client-safe card for <strong>Vithena Financial</strong> — zero PII is sent.
+                    </p>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Carrier</label>
+                          <input
+                            value={discordForm.carrier}
+                            onChange={(e) => setDiscordForm((f) => ({ ...f, carrier: e.target.value }))}
+                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Product</label>
+                          <input
+                            value={discordForm.product}
+                            onChange={(e) => setDiscordForm((f) => ({ ...f, product: e.target.value }))}
+                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Monthly ($)</label>
+                          <input
+                            type="number"
+                            value={discordForm.monthlyPremium}
+                            onChange={(e) => setDiscordForm((f) => ({ ...f, monthlyPremium: e.target.value }))}
+                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Status</label>
+                          <select
+                            value={discordForm.status}
+                            onChange={(e) => setDiscordForm((f) => ({ ...f, status: e.target.value }))}
+                            className="w-full rounded-xl border border-white/15 bg-slate-900 px-2 py-2 text-xs text-white"
+                          >
+                            <option value="Approved">Approved</option>
+                            <option value="Submitted">Submitted</option>
+                            <option value="Pending UW">Pending UW</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold opacity-70">State</label>
+                          <input
+                            value={discordForm.state}
+                            onChange={(e) => setDiscordForm((f) => ({ ...f, state: e.target.value.toUpperCase().slice(0, 2) }))}
+                            placeholder="MD"
+                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-emerald-300 font-semibold">
+                        Annualized Premium (AP): ${Math.round((Number(discordForm.monthlyPremium) || 0) * 12).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="mt-4 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowDiscordModal(false)}
+                        className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold hover:bg-white/10"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={discordSending}
+                        onClick={async () => {
+                          setDiscordSending(true);
+                          const monthly = Number(discordForm.monthlyPremium) || 0;
+                          try {
+                            const r = await fetch('/api/discord/submit-policy', {
+                              method: 'POST',
+                              credentials: 'include',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                carrier: discordForm.carrier || 'TBD',
+                                product: discordForm.product || 'Whole Life',
+                                monthlyPremium: monthly,
+                                annualizedPremium: monthly * 12,
+                                status: discordForm.status,
+                                state: discordForm.state || '—',
+                              }),
+                            });
+                            const d = await r.json().catch(() => ({}));
+                            if (!r.ok) throw new Error(d.error || 'Could not post to Discord.');
+                            setShowDiscordModal(false);
+                            onToast('Posted win to Discord!', `${discordForm.carrier} · $${Math.round(monthly * 12).toLocaleString()} AP`, 'success');
+                          } catch (err) {
+                            onToast('Discord post failed', err instanceof Error ? err.message : 'Check webhook config.', 'danger');
+                          } finally {
+                            setDiscordSending(false);
+                          }
+                        }}
+                        className="rounded-full bg-emerald-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                      >
+                        {discordSending ? 'Posting…' : 'Post to Discord'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </>
           ) : null}
 
