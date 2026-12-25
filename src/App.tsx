@@ -725,19 +725,18 @@ export default function App() {
     const items = BASE_NAV_ITEMS.filter((item) =>
       item.id === 'business' ? canSeeBusiness : true
     );
-    if (canSeeAiOutreach) {
-      const tasksIdx = items.findIndex((i) => i.id === 'tasks');
-      if (tasksIdx >= 0) {
-        items.splice(tasksIdx + 1, 0, { id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
-      } else {
-        items.push({ id: 'ai_outreach', label: 'AI Outreach', Icon: Bot });
-      }
+    const tasksIdx = items.findIndex((i) => i.id === 'tasks');
+    const aiItem = { id: 'ai_outreach' as AppTab, label: 'AI Outreach', Icon: Bot };
+    if (tasksIdx >= 0) {
+      items.splice(tasksIdx + 1, 0, aiItem);
+    } else {
+      items.push(aiItem);
     }
     if (activeUser.isAdmin || (!isCloud && activeUser.role === 'owner')) {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
     }
     return items;
-  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness, canSeeAiOutreach]);
+  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness]);
 
   // Initial loading splash
   if (authMode === 'checking') {
@@ -890,17 +889,29 @@ export default function App() {
               <nav className="flex flex-col gap-1">
                 {navItems.map(({ id, label, Icon }) => {
                   const active = tab === id;
+                  const isLockedPro =
+                    !canSeeAiOutreach && (id === 'ai_outreach' || id === 'social');
                   return (
                     <button
                       key={id}
                       type="button"
                       onClick={() => {
+                        if (isLockedPro) {
+                          pushToast(
+                            `${label} is a PRO Feature`,
+                            'Subscription required to unlock this module.',
+                            'warning'
+                          );
+                          return;
+                        }
                         if (id === 'onboarding') setOpenExamOnOnboarding(false);
                         setTab(id);
                       }}
                       className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-[13.5px] font-semibold transition-all cursor-pointer ${
                         active
                           ? 'primary-glass-btn'
+                          : isLockedPro
+                          ? 'opacity-45 text-[var(--text-muted)] hover:opacity-70'
                           : 'text-[var(--text-secondary)] hover:bg-white/45 dark:hover:bg-white/8 hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -908,7 +919,11 @@ export default function App() {
                         <Icon className="w-4 h-4" />
                         {label}
                       </span>
-                      {id === 'tasks' && openDueCount > 0 ? (
+                      {isLockedPro ? (
+                        <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
+                          PRO
+                        </span>
+                      ) : id === 'tasks' && openDueCount > 0 ? (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
                             active ? 'bg-white/25 text-white' : 'bg-rose-500 text-white'

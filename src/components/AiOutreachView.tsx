@@ -568,7 +568,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
           stability: voiceStability,
         }),
       });
-      showNotice('ok', 'Live ElevenLabs voice updated!');
+      showNotice('ok', 'Live iAgent voice updated!');
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Could not update voice.');
     } finally {
@@ -644,7 +644,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
           </div>
           <SectionHeader
             title="AI Voice & SMS Outreach"
-            subtitle="Automated outbound calling (ElevenLabs), real-time recording & GPT summaries (OpenAI), and natural two-way SMS follow-ups triggered directly from your CRM pipeline column."
+            subtitle="Automated outbound calling, real-time recording & call intelligence, and natural two-way SMS follow-ups powered by the proprietary iAgent Voice Engine."
           />
         </div>
         <GlassButton variant="secondary" onClick={() => void refreshAll()} disabled={loading}>
@@ -706,7 +706,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <div className="flex items-center gap-2.5">
               <Sparkles className="h-4 w-4 text-violet-500" />
               <div>
-                <div className="text-xs font-semibold">OpenAI API</div>
+                <div className="text-xs font-semibold">iAgent Intelligence</div>
                 <div className="text-[11px] opacity-65">Summaries & SMS Brain</div>
               </div>
             </div>
@@ -718,7 +718,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <div className="flex items-center gap-2.5">
               <Volume2 className="h-4 w-4 text-sky-500" />
               <div>
-                <div className="text-xs font-semibold">ElevenLabs Voice</div>
+                <div className="text-xs font-semibold">iAgent Voice Engine</div>
                 <div className="text-[11px] opacity-65">Real-Time Outbound AI</div>
               </div>
             </div>
@@ -730,7 +730,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <div className="flex items-center gap-2.5">
               <MessageSquare className="h-4 w-4 text-emerald-500" />
               <div>
-                <div className="text-xs font-semibold">Twilio SMS</div>
+                <div className="text-xs font-semibold">iAgent Smart Messaging</div>
                 <div className="text-[11px] opacity-65">Two-Way Texting</div>
               </div>
             </div>
@@ -783,7 +783,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                Twilio Balance
+                Voice Line Balance
               </div>
               <div className="text-sm font-bold">
                 {twilioBalance.balance !== null
@@ -1512,7 +1512,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
               <div>
                 <div className="font-semibold">Auto-Reply to Inbound SMS</div>
-                <div className="opacity-65">Responds naturally via OpenAI + Twilio</div>
+                <div className="opacity-65">Responds naturally via iAgent Intelligence</div>
               </div>
               <input
                 type="checkbox"
@@ -1567,15 +1567,15 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">OpenAI Model</label>
+              <label className="mb-1 block text-xs font-semibold">Intelligence Tier</label>
               <select
                 value={settings.openaiModel}
                 onChange={(e) => setSettings((s) => ({ ...s, openaiModel: e.target.value }))}
                 className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
               >
-                <option value="gpt-4o-mini">gpt-4o-mini (Fast & Low Cost)</option>
-                <option value="gpt-4o">gpt-4o (Highest Quality)</option>
-                <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                <option value="gpt-4o-mini">Standard (Fast &amp; Efficient)</option>
+                <option value="gpt-4o">Enhanced (Deep Analysis)</option>
+                <option value="gpt-4.1-mini">Balanced (Next-Gen)</option>
               </select>
             </div>
             <div>
@@ -1588,7 +1588,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">ElevenLabs Agent ID</label>
+              <label className="mb-1 block text-xs font-semibold">Voice Profile ID</label>
               <input
                 value={settings.elevenlabsAgentId}
                 onChange={(e) => setSettings((s) => ({ ...s, elevenlabsAgentId: e.target.value }))}
@@ -1597,7 +1597,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">ElevenLabs Phone Number ID</label>
+              <label className="mb-1 block text-xs font-semibold">Assigned Line ID</label>
               <input
                 value={settings.elevenlabsPhoneNumberId}
                 onChange={(e) => setSettings((s) => ({ ...s, elevenlabsPhoneNumberId: e.target.value }))}
@@ -1607,7 +1607,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">Twilio From Number</label>
+              <label className="mb-1 block text-xs font-semibold">Assigned Calling Number</label>
               <input
                 value={settings.twilioFromNumber}
                 onChange={(e) => setSettings((s) => ({ ...s, twilioFromNumber: e.target.value }))}

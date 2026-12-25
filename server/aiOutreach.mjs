@@ -103,6 +103,21 @@ export async function initAiOutreachSchema(pool) {
       suggested_tasks JSONB NOT NULL DEFAULT '[]'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS phone_number_requests (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      user_email TEXT NOT NULL DEFAULT '',
+      business_name TEXT NOT NULL DEFAULT '',
+      preferred_area_code TEXT NOT NULL,
+      display_name TEXT NOT NULL DEFAULT '',
+      use_case_notes TEXT NOT NULL DEFAULT '',
+      assigned_number TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }
 
@@ -1363,6 +1378,79 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     } catch (err) {
       console.error('[ai-outreach/webhooks/elevenlabs]', err);
       return res.status(500).json({ error: 'Webhook processing failed.' });
+    }
+  });
+
+  // Customer-facing: request a dedicated white-labeled calling number
+  app.post('/api/ai-outreach/phone-request', requireDb, requireAuth, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const areaCode = String(b.preferredAreaCode || '').replace(/\D/g, '').slice(0, 3);
+      if (areaCode.length !== 3) {
+        return res.status(400).json({ error: 'Please enter a valid 3-digit area code.' });
+      }
+      const id = makeId('phreq');
+      await pool.query(
+        `
+        INSERT INTO phone_number_requests (id, user_id, user_name, user_email, business_name, preferred_area_code, display_name, use_case_notes, status)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending')
+        `,
+        [
+          id,
+          req.user.id,
+          String(req.user.name || ''),
+          String(req.user.email || ''),
+          String(b.businessName || req.user.agencyName || '').trim(),
+          areaCode,
+          String(b.displayName || req.user.name || '').trim(),
+          String(b.useCaseNotes || '').trim().slice(0, 500),
+        ]
+      );
+      return res.json({ ok: true, id });
+    } catch (err) {
+      console.error('[ai-outreach/phone-request]', err.message);
+      return res.status(500).json({ error: 'Could not submit phone number request.' });
+    }
+  });
+
+  // Owner-only: list all customer phone number provisioning requests
+  app.get('/api/ai-outreach/admin/phone-requests', ...guard, async (_req, res) => {
+    try {
+      const q = await pool.query(`SELECT * FROM phone_number_requests ORDER BY created_at DESC LIMIT 100`);
+      return res.json({ requests: q.rows });
+    } catch (err) {
+      console.error('[ai-outreach/admin/phone-requests]', err.message);
+      return res.status(500).json({ error: 'Could not load phone number requests.' });
+    }
+  });
+
+  // Owner-only: assign a provisioned line directly to a customer's profile
+  app.post('/api/ai-outreach/admin/assign-phone', ...guard, async (req, res) => {
+    try {
+      const requestId = String(req.body?.requestId || '').trim();
+      const userId = String(req.body?.userId || '').trim();
+      const phoneNumber = String(req.body?.phoneNumber || '').trim();
+      if (!userId || !phoneNumber) {
+        return res.status(400).json({ error: 'userId and phoneNumber are required.' });
+      }
+      await pool.query(
+        `
+        INSERT INTO ai_outreach_settings (owner_id, twilio_from_number, updated_at)
+        VALUES ($1, $2, NOW())
+        ON CONFLICT (owner_id) DO UPDATE SET twilio_from_number = EXCLUDED.twilio_from_number, updated_at = NOW()
+        `,
+        [userId, phoneNumber]
+      );
+      if (requestId) {
+        await pool.query(
+          `UPDATE phone_number_requests SET assigned_number = $1, status = 'provisioned', updated_at = NOW() WHERE id = $2`,
+          [phoneNumber, requestId]
+        );
+      }
+      return res.json({ ok: true, userId, phoneNumber });
+    } catch (err) {
+      console.error('[ai-outreach/admin/assign-phone]', err.message);
+      return res.status(500).json({ error: 'Could not assign phone number.' });
     }
   });
 

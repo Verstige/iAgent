@@ -283,7 +283,7 @@ export function LandingView({
           {[
             { value: '35+', label: 'Health Conditions Screened', sub: 'Real-time carrier knockouts' },
             { value: '226', label: 'Medications Mapped', sub: 'Instant Rx eligibility lookup' },
-            { value: '24/7', label: 'AI Voice & SMS Outreach', sub: 'ElevenLabs + Twilio live calls' },
+            { value: '24/7', label: 'AI Voice & SMS Outreach', sub: 'Proprietary iAgent Voice Engine' },
             { value: '10-Step', label: 'Split-Screen Call Script', sub: 'Guided side-by-side flow' },
           ].map((stat) => (
             <GlassCard
@@ -762,7 +762,7 @@ const SLIDES = [
   {
     id: 'ai',
     label: 'AI Call Center',
-    badge: 'Live Voice · ElevenLabs + Twilio',
+    badge: 'Live Voice · iAgent Voice Engine',
     title: 'Automated Outbound Calling & Real-Time Transcripts',
     desc: 'Place natural voice calls from your pipeline column, watch live answered status & ticking call timers, replay recordings, and sync full transcripts straight into CRM profiles.',
     metrics: [
