@@ -966,6 +966,54 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
+  // Live HD voice preview (OpenAI audio/mpeg stream, zero vendor names exposed to UI)
+  app.get('/api/ai-outreach/hd-voice/preview', ...guard, async (req, res) => {
+    try {
+      const apiKey = process.env.OPENAI_API_KEY;
+      if (!apiKey) return res.status(503).json({ error: 'HD voice preview unavailable.' });
+      const requested = String(req.query.voice || 'marin').trim().toLowerCase();
+      const allowed = ['marin', 'cedar', 'coral', 'shimmer', 'sage', 'ash', 'alloy', 'verse', 'ballad'];
+      const voice = allowed.includes(requested) ? requested : 'marin';
+      const r = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'tts-1',
+          voice,
+          input: 'Hi there! This is your iAgent Voice HD concierge calling about the coverage information you requested. Do you have a quick minute?',
+          response_format: 'mp3',
+        }),
+      });
+      if (!r.ok) {
+        // Fallback to universally supported voice if preview voice name isn't in tts-1
+        const fb = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'tts-1',
+            voice: 'nova',
+            input: 'Hi there! This is your iAgent Voice HD concierge calling about the coverage information you requested. Do you have a quick minute?',
+            response_format: 'mp3',
+          }),
+        });
+        if (!fb.ok) return res.status(502).json({ error: 'Could not generate HD voice preview.' });
+        const buf = Buffer.from(await fb.arrayBuffer());
+        res.setHeader('Content-Type', 'audio/mpeg');
+        return res.send(buf);
+      }
+      const buf = Buffer.from(await r.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.send(buf);
+    } catch (err) {
+      console.error('[ai-outreach/hd-voice/preview]', err.message);
+      return res.status(500).json({ error: 'HD preview failed.' });
+    }
+  });
+
   app.get('/api/ai-outreach/voices', ...guard, async (_req, res) => {
     try {
       const apiKey = process.env.ELEVENLABS_API_KEY;

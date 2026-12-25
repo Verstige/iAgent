@@ -1891,18 +1891,23 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             />
           </div>
 
-          <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/5 p-4 space-y-3">
+          {/* Unified Voice Engine & Live Voice Picker Widget */}
+          <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/5 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-bold">iAgent Voice Engine Tier</div>
-                <div className="text-[11px] opacity-65">
-                  Switch live between Standard and Flagship HD voice models anytime.
+              <div className="flex items-center gap-2">
+                <Volume2 className="h-4 w-4 text-emerald-400" />
+                <div>
+                  <div className="text-xs font-bold">iAgent Voice Engine &amp; Live Voice Picker</div>
+                  <div className="text-[11px] opacity-65">
+                    Pick Standard or Flagship HD, preview audio live, and save to switch outbound calls automatically.
+                  </div>
                 </div>
               </div>
               <GlassBadge tone={settings.voiceEngine === 'hd' ? 'violet' : 'green'}>
                 {settings.voiceEngine === 'hd' ? 'Flagship HD · 10 cr/min' : 'Standard · 5 cr/min'}
               </GlassBadge>
             </div>
+
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
@@ -1929,103 +1934,127 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 <div className="mt-0.5 text-[11px] opacity-70">Ultra-human tone &amp; pause handling · 10 credits/min</div>
               </button>
             </div>
-            {settings.voiceEngine === 'hd' && (
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Flagship HD Voice</label>
-                <select
-                  value={settings.hdVoice || 'marin'}
-                  onChange={(e) => setSettings((s) => ({ ...s, hdVoice: e.target.value }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-                >
-                  <option value="marin">Marin — Warm, Natural (Female)</option>
-                  <option value="coral">Coral — Bright, Friendly (Female)</option>
-                  <option value="shimmer">Shimmer — Soft, Calm (Female)</option>
-                  <option value="sage">Sage — Poised, Clear (Neutral)</option>
-                  <option value="cedar">Cedar — Smooth, Confident (Male)</option>
-                  <option value="ash">Ash — Relaxed, Authentic (Male)</option>
-                </select>
+
+            {settings.voiceEngine === 'hd' ? (
+              <div className="space-y-3 border-t border-white/10 pt-3">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div className="flex-1 min-w-[200px]">
+                    <label className="mb-1 block text-[11px] font-semibold opacity-70">Flagship HD Voice</label>
+                    <select
+                      value={settings.hdVoice || 'marin'}
+                      onChange={(e) => setSettings((s) => ({ ...s, hdVoice: e.target.value }))}
+                      className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                    >
+                      <option value="marin">Marin — Warm, Natural (Female)</option>
+                      <option value="coral">Coral — Bright, Friendly (Female)</option>
+                      <option value="shimmer">Shimmer — Soft, Calm (Female)</option>
+                      <option value="sage">Sage — Poised, Clear (Neutral)</option>
+                      <option value="cedar">Cedar — Smooth, Confident (Male)</option>
+                      <option value="ash">Ash — Relaxed, Authentic (Male)</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <GlassButton
+                      variant="secondary"
+                      onClick={() => {
+                        if (previewAudio) previewAudio.pause();
+                        const audio = new Audio(`/api/ai-outreach/hd-voice/preview?voice=${encodeURIComponent(settings.hdVoice || 'marin')}&t=${Date.now()}`);
+                        setPreviewAudio(audio);
+                        void audio.play().catch(() => showNotice('err', 'Could not play HD voice preview.'));
+                      }}
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Preview HD Voice
+                    </GlassButton>
+                    <GlassButton
+                      variant="primary"
+                      onClick={() => void handleSaveSettings()}
+                      disabled={busy === 'save'}
+                    >
+                      {busy === 'save' ? 'Saving…' : 'Activate HD Live'}
+                    </GlassButton>
+                  </div>
+                </div>
+                <div className="text-[11px] text-emerald-300/85">
+                  Once saved, outbound calls automatically route through your Flagship HD voice engine.
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 border-t border-white/10 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[11px] font-semibold opacity-70">Standard Voice &amp; Inflection Tuning</div>
+                  <div className="flex items-center gap-2">
+                    <GlassButton
+                      variant="secondary"
+                      disabled={!settings.elevenlabsVoiceId || !voices.find((v) => v.id === settings.elevenlabsVoiceId)?.previewUrl}
+                      onClick={() => {
+                        const url = voices.find((v) => v.id === settings.elevenlabsVoiceId)?.previewUrl;
+                        if (!url) return;
+                        if (previewAudio) previewAudio.pause();
+                        const audio = new Audio(url);
+                        setPreviewAudio(audio);
+                        void audio.play();
+                      }}
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Preview Voice
+                    </GlassButton>
+                    <GlassButton
+                      variant="secondary"
+                      onClick={() => void handleApplyVoice()}
+                      disabled={busy === 'voice' || !settings.elevenlabsVoiceId}
+                    >
+                      {busy === 'voice' ? 'Applying…' : 'Apply Voice Live'}
+                    </GlassButton>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold opacity-70">Voice</label>
+                    <select
+                      value={settings.elevenlabsVoiceId}
+                      onChange={(e) => setSettings((s) => ({ ...s, elevenlabsVoiceId: e.target.value }))}
+                      className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                    >
+                      <option value="">Select a voice…</option>
+                      {voices.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name} {v.gender ? `(${v.gender})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold opacity-70">
+                      Speed: {voiceSpeed.toFixed(2)}x
+                    </label>
+                    <input
+                      type="range"
+                      min={0.8}
+                      max={1.1}
+                      step={0.01}
+                      value={voiceSpeed}
+                      onChange={(e) => setVoiceSpeed(Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold opacity-70">
+                      Stability: {voiceStability.toFixed(2)} (lower = more expressive)
+                    </label>
+                    <input
+                      type="range"
+                      min={0.3}
+                      max={0.8}
+                      step={0.02}
+                      value={voiceStability}
+                      onChange={(e) => setVoiceStability(Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
               </div>
             )}
-          </div>
-
-          <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <Volume2 className="h-4 w-4 text-sky-500" />
-                Live Voice Picker &amp; Human Inflection Tuning
-              </div>
-              <div className="flex items-center gap-2">
-                <GlassButton
-                  variant="secondary"
-                  disabled={!settings.elevenlabsVoiceId || !voices.find((v) => v.id === settings.elevenlabsVoiceId)?.previewUrl}
-                  onClick={() => {
-                    const url = voices.find((v) => v.id === settings.elevenlabsVoiceId)?.previewUrl;
-                    if (!url) return;
-                    if (previewAudio) {
-                      previewAudio.pause();
-                    }
-                    const audio = new Audio(url);
-                    setPreviewAudio(audio);
-                    void audio.play();
-                  }}
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  Preview Voice
-                </GlassButton>
-                <GlassButton
-                  variant="secondary"
-                  onClick={() => void handleApplyVoice()}
-                  disabled={busy === 'voice' || !settings.elevenlabsVoiceId}
-                >
-                  {busy === 'voice' ? 'Applying…' : 'Apply Voice Live'}
-                </GlassButton>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Voice</label>
-                <select
-                  value={settings.elevenlabsVoiceId}
-                  onChange={(e) => setSettings((s) => ({ ...s, elevenlabsVoiceId: e.target.value }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
-                >
-                  <option value="">Select a voice…</option>
-                  {voices.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} {v.gender ? `(${v.gender})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">
-                  Speed: {voiceSpeed.toFixed(2)}x
-                </label>
-                <input
-                  type="range"
-                  min={0.8}
-                  max={1.1}
-                  step={0.01}
-                  value={voiceSpeed}
-                  onChange={(e) => setVoiceSpeed(Number(e.target.value))}
-                  className="w-full"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">
-                  Stability: {voiceStability.toFixed(2)} (lower = more expressive)
-                </label>
-                <input
-                  type="range"
-                  min={0.3}
-                  max={0.8}
-                  step={0.02}
-                  value={voiceStability}
-                  onChange={(e) => setVoiceStability(Number(e.target.value))}
-                  className="w-full"
-                />
-              </div>
-            </div>
           </div>
 
           {/* Live Dedicated Calling Line Search & Request Form */}
