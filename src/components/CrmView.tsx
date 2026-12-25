@@ -809,6 +809,15 @@ function ClientDetailDrawer({
                           product: client.policy?.productName || client.recommendedProduct || 'Final Expense',
                           monthlyPremium: monthly,
                           annualizedPremium: monthly * 12,
+                          status:
+                            client.stage === 'issued'
+                              ? 'Approved'
+                              : client.stage === 'pending_uw'
+                              ? 'Pending UW'
+                              : client.stage === 'app_submitted'
+                              ? 'Submitted'
+                              : 'In Progress',
+                          state: client.state || '—',
                         }),
                       });
                       const d = await r.json().catch(() => ({}));

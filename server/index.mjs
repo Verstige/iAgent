@@ -110,21 +110,31 @@ app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) 
     }
     const monthly = Number(b.monthlyPremium) || 0;
     const ap = Number(b.annualizedPremium) || monthly * 12;
+    const agentName = String(b.agentName || req.user.name || 'Agent').trim();
+    const agencyName = String(b.agencyName || req.user.agencyName || 'Vithena Financial').trim();
+    const carrier = String(b.carrier || 'TBD').trim();
+    const product = String(b.product || 'Life Insurance').trim();
+    const status = String(b.status || 'Submitted').trim();
+    const state = String(b.state || '—').trim().toUpperCase();
+    const apLabel = `$${Math.round(ap).toLocaleString('en-US')}`;
     const payload = {
-      username: 'Vithena Financial · iAgent',
+      username: 'Vithena Financial',
+      content: `🎉 **${agentName}** from **${agencyName}** — **${apLabel} AP!**`,
       embeds: [
         {
-          title: 'New Policy Submitted',
+          title: '💰 Production Submitted',
           color: 0x10b981,
           fields: [
-            { name: 'Agent', value: String(b.agentName || req.user.name || 'Agent'), inline: true },
-            { name: 'Carrier', value: String(b.carrier || 'TBD'), inline: true },
-            { name: 'Product', value: String(b.product || 'Life Insurance'), inline: true },
-            { name: 'Monthly Premium', value: `$${monthly.toFixed(2)}`, inline: true },
-            { name: 'Annualized (AP)', value: `$${ap.toFixed(2)}`, inline: true },
-            { name: 'Date', value: new Date().toLocaleDateString('en-US'), inline: true },
+            { name: 'Agent', value: agentName, inline: true },
+            { name: 'Agency', value: agencyName, inline: true },
+            { name: 'Premium', value: `${apLabel} AP ($${monthly.toFixed(2)}/mo)`, inline: false },
+            { name: 'Product', value: product, inline: true },
+            { name: 'Carrier', value: carrier, inline: true },
+            { name: 'Status', value: status, inline: true },
+            { name: 'State', value: state || '—', inline: true },
           ],
-          footer: { text: 'Vithena Financial · Powered by iAgent · Client-safe (no PII)' },
+          footer: { text: `${agencyName} · Production Tracker` },
+          timestamp: new Date().toISOString(),
         },
       ],
     };
