@@ -77,11 +77,17 @@ export function LandingView({
             <a href="#features" className="hover:text-[var(--text-primary)] transition-colors">
               Features
             </a>
-            <a href="#teams" className="hover:text-[var(--text-primary)] transition-colors">
-              Team Roll-Up
+            <a href="#compare" className="hover:text-[var(--text-primary)] transition-colors">
+              Why iAgent
             </a>
-            <a href="#ai" className="hover:text-[var(--text-primary)] transition-colors">
-              iAgent AI
+            <a href="#pricing" className="hover:text-[var(--text-primary)] transition-colors">
+              Pricing
+            </a>
+            <a href="#teams" className="hover:text-[var(--text-primary)] transition-colors">
+              Teams
+            </a>
+            <a href="#faq" className="hover:text-[var(--text-primary)] transition-colors">
+              FAQ
             </a>
           </nav>
 
@@ -398,10 +404,246 @@ export function LandingView({
             tasks—<strong>iAgent AI</strong> responds instantaneously from your own data.
           </p>
         </section>
+
+        {/* How It Works — 3-Step Self-Serve Funnel */}
+        <section className="space-y-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+              Zero Setup Headaches
+            </span>
+            <h2 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-white">
+              Launch your AI-powered agency in under 3 minutes
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                step: '01',
+                title: 'Create Account & Pick Your Plan',
+                desc: 'Start with core CRM, Split-Screen Call Script, and Rx Engine free — upgrade anytime to unlock AI Voice & Smart Messaging.',
+              },
+              {
+                step: '02',
+                title: 'Claim Your Local Line & Voice',
+                desc: 'Search any 3-digit area code, claim your dedicated calling number, preview Standard or Flagship HD voices, and activate live.',
+              },
+              {
+                step: '03',
+                title: 'Drop Leads, Close & Celebrate',
+                desc: 'Move leads into AI Call Center, watch live calls & transcripts sync straight to CRM, book callbacks to Calendar, and post wins to Discord.',
+              },
+            ].map((item) => (
+              <GlassCard key={item.step} className="p-6 border border-emerald-400/20 bg-slate-950/55 space-y-2">
+                <div className="text-xs font-extrabold tracking-widest text-emerald-400">STEP {item.step}</div>
+                <h3 className="text-lg font-bold text-white">{item.title}</h3>
+                <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
+              </GlassCard>
+            ))}
+          </div>
+        </section>
+
+        {/* Comparison Table — Replace $300+/mo of stitched-together tools */}
+        <section id="compare" className="space-y-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+              One Platform Replaces Everything
+            </span>
+            <h2 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-white">
+              Built for life insurance — not generic marketers
+            </h2>
+          </div>
+          <GlassCard className="overflow-x-auto border border-emerald-400/20 bg-slate-950/60 p-2 sm:p-4">
+            <table className="w-full text-left text-xs sm:text-sm min-w-[540px]">
+              <thead>
+                <tr className="border-b border-white/10 text-white/60">
+                  <th className="py-3 px-3">Capability</th>
+                  <th className="py-3 px-3 text-emerald-400 font-bold">iAgent</th>
+                  <th className="py-3 px-3">Generic CRM (GHL)</th>
+                  <th className="py-3 px-3">Dialer Only (Ringy)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {[
+                  ['5-Carrier Health & 226 Rx Engine', '✓ Built-In', '✕ None', '✕ None'],
+                  ['Split-Screen Guided Call Script', '✓ Free Included', '✕ None', 'Add-On'],
+                  ['AI Voice Engine (Standard & HD)', '✓ Native', '3rd-Party Setup', 'Basic Only'],
+                  ['Live Transcripts & Recording Sync', '✓ Auto to CRM', 'Extra Cost', 'Limited'],
+                  ['Public Booking & Quote Funnel', '✓ Built-In', '✓ Included', '✕ Limited'],
+                  ['Multi-Agency Issued AP Leaderboard', '✓ Live & Free', 'Manual', '✕ None'],
+                  ['Discord Production Win Cards', '✓ 1-Click', 'Needs Zapier', '✕ None'],
+                ].map(([cap, ia, ghl, ringy]) => (
+                  <tr key={cap}>
+                    <td className="py-3 px-3 font-medium text-white">{cap}</td>
+                    <td className="py-3 px-3 font-bold text-emerald-400">{ia}</td>
+                    <td className="py-3 px-3 text-white/55">{ghl}</td>
+                    <td className="py-3 px-3 text-white/55">{ringy}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </GlassCard>
+        </section>
+
+        {/* Pricing Section — 4 SaaS Tiers */}
+        <section id="pricing" className="space-y-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+              Simple, Transparent Pricing
+            </span>
+            <h2 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-white">
+              Flexible AI Outreach plans built for every producer
+            </h2>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
+              Dedicated calling line included · Switch between Standard (5 cr/min) &amp; Flagship HD (10 cr/min) anytime · Cancel anytime.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                name: 'Starter',
+                price: '$49',
+                credits: '300 credits / mo',
+                sub: 'New Agents',
+                features: ['Core CRM, Script & Rx Engine', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line included'],
+                featured: false,
+              },
+              {
+                name: 'Growth',
+                price: '$99',
+                credits: '900 credits / mo',
+                sub: 'Most Popular',
+                features: ['Everything in Starter', '~180 Standard AI call mins', 'Two-way Smart Messaging', '8 AM Briefing & Auto-Tasks'],
+                featured: true,
+              },
+              {
+                name: 'Pro',
+                price: '$179',
+                credits: '2,000 credits / mo',
+                sub: 'Top Producers',
+                features: ['Everything in Growth', '~400 Standard AI call mins', 'Flagship HD voice ready', 'Priority analytics & drips'],
+                featured: false,
+              },
+              {
+                name: 'Agency',
+                price: '$299',
+                credits: '4,500 credits / mo',
+                sub: 'Teams & Leaders',
+                features: ['Everything in Pro', '~900 Standard AI call mins', 'Multi-agency leaderboard', 'Discord production automation'],
+                featured: false,
+              },
+            ].map((tier) => (
+              <GlassCard
+                key={tier.name}
+                className={`p-5 flex flex-col justify-between border ${
+                  tier.featured
+                    ? 'border-emerald-400 bg-emerald-500/10 shadow-[0_0_40px_rgba(16,185,129,0.2)]'
+                    : 'border-white/10 bg-slate-950/60'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-white">{tier.name}</h3>
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      {tier.sub}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="text-3xl font-extrabold text-white">{tier.price}</span>
+                    <span className="text-xs text-white/55">/mo</span>
+                  </div>
+                  <div className="mt-1 text-xs font-semibold text-emerald-400">{tier.credits}</div>
+                  <ul className="mt-4 space-y-2 text-xs text-white/75">
+                    {tier.features.map((f) => (
+                      <li key={f} className="flex items-center gap-2">
+                        <span className="text-emerald-400">✓</span> {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAuthModal('signup')}
+                  className={`mt-5 w-full rounded-full py-2.5 text-xs font-bold transition cursor-pointer ${
+                    tier.featured
+                      ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                      : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
+                  }`}
+                >
+                  Get Started with {tier.name}
+                </button>
+              </GlassCard>
+            ))}
+          </div>
+          <p className="text-center text-xs text-[var(--text-muted)]">
+            Need extra volume mid-month? Non-expiring credit packs available: <strong>250 for $19</strong> · <strong>1,000 for $59</strong> · <strong>3,000 for $149</strong>.
+          </p>
+        </section>
+
+        {/* FAQ Section */}
+        <section id="faq" className="max-w-3xl mx-auto w-full space-y-4">
+          <h2 className="text-center text-2xl font-bold text-white">Frequently Asked Questions</h2>
+          <div className="space-y-2.5">
+            {[
+              {
+                q: 'Do I need to set up my own API keys or phone carriers?',
+                a: 'No. Everything runs out-of-the-box inside iAgent — just pick your plan, search your area code, claim your local calling line, and go live in minutes.',
+              },
+              {
+                q: 'Is my client data private from other agents?',
+                a: '100%. Every producer gets an isolated workspace secured with hashed passwords and HttpOnly sessions. Discord cards and Leaderboards only show non-PII production totals.',
+              },
+              {
+                q: 'What features are included for free?',
+                a: 'Your CRM, New Contract Walkthrough, Split-Screen Guided Call Script, 5-Carrier Rx Engine, Calendar, Tasks, Business & Downline Analytics, and Live Leaderboard are all included free.',
+              },
+              {
+                q: 'What happens if I use all my monthly credits?',
+                a: 'Your account pauses outbound AI calls automatically so you never get surprise bills. You can wait for your 30-day reset, upgrade your tier, or grab a non-expiring credit pack anytime.',
+              },
+            ].map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm open:border-emerald-400/35"
+              >
+                <summary className="cursor-pointer font-semibold text-white list-none flex items-center justify-between">
+                  {item.q}
+                  <span className="text-emerald-400 transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className="text-center rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/15 via-slate-950/70 to-black p-8 sm:p-12 space-y-4">
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
+            Ready to close more policies with less busywork?
+          </h2>
+          <p className="max-w-xl mx-auto text-sm text-[var(--text-secondary)]">
+            Join modern life insurance agencies running their entire sales floor inside <strong>iAgent</strong>.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setAuthModal('signup')}
+              className="rounded-full bg-emerald-500 px-7 py-3 text-sm font-bold text-slate-950 shadow-[0_0_32px_rgba(16,185,129,0.4)] hover:bg-emerald-400 cursor-pointer"
+            >
+              Create Your Account Free
+            </button>
+            <button
+              type="button"
+              onClick={onEnterDemo}
+              className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 cursor-pointer"
+            >
+              Try Interactive Demo
+            </button>
+          </div>
+        </section>
       </main>
 
       <footer className="relative z-10 border-t border-[var(--divider)] py-6 px-4 text-center text-[11.5px] text-[var(--text-muted)]">
-        iAgent · Always confirm underwriting eligibility in each carrier’s current agent guide before submitting.
+        iAgent · Powered by Vithena Financial · Always confirm underwriting eligibility in each carrier’s current agent guide before submitting.
       </footer>
 
       {showApplyModal ? (
