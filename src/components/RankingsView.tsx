@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  Building2,
   CheckCircle2,
   GitBranch,
   Layers,
+  Send,
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Trophy,
+  Users,
 } from 'lucide-react';
 import {
   COMP_RULES,
@@ -30,6 +34,26 @@ export function RankingsView({
   issuedPaidAP: number;
 }) {
   const [track, setTrack] = useState<'all' | 'producer' | 'builder'>('all');
+  const [boardTab, setBoardTab] = useState<'producers' | 'agencies'>('producers');
+  const [producers, setProducers] = useState<Array<{ id: string; name: string; agencyName: string; policies: number; monthly: number; ap: number }>>([]);
+  const [agencies, setAgencies] = useState<Array<{ agencyName: string; agents: number; policies: number; monthly: number; ap: number }>>([]);
+  const [boardNotice, setBoardNotice] = useState<string | null>(null);
+  const isOwner = activeUser.role === 'owner' || String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/leaderboard', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        setProducers(Array.isArray(d.producers) ? d.producers : []);
+        setAgencies(Array.isArray(d.agencies) ? d.agencies : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Interactive 50% Max Leg Rule Calculator
   const [simPersonal, setSimPersonal] = useState(20000);
@@ -62,6 +86,154 @@ export function RankingsView({
 
   return (
     <div className="flex flex-col gap-6 animate-in">
+      {/* Live Multi-Agency Leaderboard */}
+      <GlassCard className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-lg font-bold">
+              <Trophy className="w-5 h-5 text-emerald-400" />
+              Live Multi-Agency Leaderboard
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Tracks all producers alongside their agency name and live agency roll-ups.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border border-black/10 bg-white/40 p-0.5 dark:border-white/10 dark:bg-white/5">
+              <button
+                type="button"
+                onClick={() => setBoardTab('producers')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  boardTab === 'producers' ? 'bg-emerald-500 text-slate-950' : 'opacity-75 hover:opacity-100'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" /> Producers
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoardTab('agencies')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  boardTab === 'agencies' ? 'bg-emerald-500 text-slate-950' : 'opacity-75 hover:opacity-100'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" /> Agencies
+              </button>
+            </div>
+            {isOwner && (
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const r = await fetch('/api/discord/post-leaderboard', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ producers }),
+                      });
+                      setBoardNotice(r.ok ? 'Posted leaderboard to Discord!' : 'Discord post failed.');
+                    } catch {
+                      setBoardNotice('Discord post failed.');
+                    }
+                    window.setTimeout(() => setBoardNotice(null), 4000);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                >
+                  <Send className="w-3 h-3" /> Post to Discord
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const r = await fetch('/api/discord/post-huddle', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({}),
+                      });
+                      setBoardNotice(r.ok ? 'Posted Morning Huddle reminder!' : 'Huddle post failed.');
+                    } catch {
+                      setBoardNotice('Huddle post failed.');
+                    }
+                    window.setTimeout(() => setBoardNotice(null), 4000);
+                  }}
+                  className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  Huddle Reminder
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {boardNotice && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">
+            {boardNotice}
+          </div>
+        )}
+
+        {boardTab === 'producers' ? (
+          producers.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-black/15 p-6 text-center text-xs opacity-65 dark:border-white/15">
+              Connect to cloud to load live multi-agency producer rankings.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {producers.map((p, idx) => (
+                <div
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-7 text-center text-sm font-extrabold">
+                      {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold">{p.name}</span>
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+                          {p.agencyName}
+                        </span>
+                      </div>
+                      <div className="text-[11px] opacity-65">
+                        {p.policies} {p.policies === 1 ? 'policy' : 'policies'} · {formatCurrency(p.monthly)}/mo
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-base font-extrabold text-emerald-500">
+                      {formatCurrency(p.ap)}
+                    </div>
+                    <div className="text-[10px] uppercase opacity-60">Annualized AP</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : agencies.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-black/15 p-6 text-center text-xs opacity-65 dark:border-white/15">
+            No agencies loaded yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {agencies.map((a, idx) => (
+              <div
+                key={a.agencyName}
+                className="rounded-2xl border border-emerald-400/20 bg-emerald-500/5 p-4 space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm">{a.agencyName}</span>
+                  <span className="text-xs font-extrabold text-emerald-400">#{idx + 1}</span>
+                </div>
+                <div className="text-2xl font-extrabold text-emerald-400">{formatCurrency(a.ap)}</div>
+                <div className="text-[11px] opacity-70">
+                  {a.agents} agents · {a.policies} policies · {formatCurrency(a.monthly)}/mo
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </GlassCard>
       {/* Hero Banner */}
       <GlassCard variant="strong" className="p-6 md:p-8 relative overflow-hidden flex flex-col gap-5">
         <div

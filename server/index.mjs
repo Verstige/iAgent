@@ -153,6 +153,140 @@ app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) 
   }
 });
 
+// Live Multi-Agency Leaderboard (client-safe: names, agencies & aggregate AP only)
+app.get('/api/leaderboard', requireDb, requireAuth, async (_req, res) => {
+  try {
+    const q = await pool.query(`
+      SELECT u.id, u.name, u.agency_name, u.role, w.data_json
+      FROM users u
+      LEFT JOIN workspaces w ON w.user_id = u.id
+      WHERE u.active = TRUE
+    `);
+    const producers = [];
+    const agencyMap = new Map();
+
+    for (const row of q.rows) {
+      const clients = Array.isArray(row.data_json?.clients) ? row.data_json.clients : [];
+      let policies = 0;
+      let monthly = 0;
+      for (const c of clients) {
+        const status = String(c?.policy?.status || '').toLowerCase();
+        const stage = String(c?.stage || '').toLowerCase();
+        if (['issued', 'submitted', 'pending_uw', 'approved'].includes(status) || ['issued', 'app_submitted', 'pending_uw'].includes(stage)) {
+          const prem = Number(c?.policy?.monthlyPremium || 0);
+          if (prem > 0) {
+            policies += 1;
+            monthly += prem;
+          }
+        }
+      }
+      const ap = monthly * 12;
+      const agencyName = row.agency_name || 'Vithena Financial';
+      producers.push({
+        id: row.id,
+        name: row.name,
+        agencyName,
+        role: row.role,
+        policies,
+        monthly: Number(monthly.toFixed(2)),
+        ap: Number(ap.toFixed(2)),
+      });
+
+      const cur = agencyMap.get(agencyName) || { agencyName, agents: 0, policies: 0, monthly: 0, ap: 0 };
+      cur.agents += 1;
+      cur.policies += policies;
+      cur.monthly += monthly;
+      cur.ap += ap;
+      agencyMap.set(agencyName, cur);
+    }
+
+    producers.sort((a, b) => b.ap - a.ap || b.policies - a.policies || a.name.localeCompare(b.name));
+    const agencies = Array.from(agencyMap.values())
+      .map((a) => ({ ...a, monthly: Number(a.monthly.toFixed(2)), ap: Number(a.ap.toFixed(2)) }))
+      .sort((a, b) => b.ap - a.ap || b.agents - a.agents);
+
+    return res.json({ producers, agencies, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error('[leaderboard]', err.message);
+    return res.status(500).json({ error: 'Could not load leaderboard.' });
+  }
+});
+
+// Post formatted Daily AP Leaderboard straight to Discord
+app.post('/api/discord/post-leaderboard', requireDb, requireAuth, async (req, res) => {
+  try {
+    const isOwner = req.user?.role === 'owner' || String(req.user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+    if (!isOwner) return res.status(403).json({ error: 'Owner access required.' });
+    const webhookUrl = String(
+      req.body?.webhookUrl || process.env.DISCORD_LEADERBOARD_WEBHOOK_URL || process.env.DISCORD_POLICY_WEBHOOK_URL || ''
+    ).trim();
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
+      return res.status(400).json({ error: 'Discord webhook URL not configured.' });
+    }
+    const rows = Array.isArray(req.body?.producers) ? req.body.producers.slice(0, 10) : [];
+    const lines = rows.length
+      ? rows.map((p, i) => {
+          const badge = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `**#${i + 1}**`;
+          return `${badge} **${p.name}** · *${p.agencyName}* — **$${Math.round(Number(p.ap) || 0).toLocaleString()} AP** (${p.policies} pol)`;
+        })
+      : ['No submitted policies yet today — first one on the board sets the pace!'];
+
+    const r = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'Vithena Financial',
+        embeds: [{
+          title: '🏆 Daily AP Leaderboard',
+          color: 0x10b981,
+          description: lines.join('\n'),
+          footer: { text: 'Vithena Financial · Powered by iAgent' },
+          timestamp: new Date().toISOString(),
+        }],
+      }),
+    });
+    if (!r.ok) return res.status(502).json({ error: `Discord returned ${r.status}` });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[discord/post-leaderboard]', err.message);
+    return res.status(500).json({ error: 'Could not post leaderboard.' });
+  }
+});
+
+// Post Morning Huddle / Dialing Floor reminder to Discord
+app.post('/api/discord/post-huddle', requireDb, requireAuth, async (req, res) => {
+  try {
+    const isOwner = req.user?.role === 'owner' || String(req.user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+    if (!isOwner) return res.status(403).json({ error: 'Owner access required.' });
+    const webhookUrl = String(
+      req.body?.webhookUrl || process.env.DISCORD_ANNOUNCEMENTS_WEBHOOK_URL || process.env.DISCORD_POLICY_WEBHOOK_URL || ''
+    ).trim();
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
+      return res.status(400).json({ error: 'Discord webhook URL not configured.' });
+    }
+    const r = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'Vithena Financial',
+        content: String(req.body?.message || '☀️ **Morning Huddle starts in 15 minutes!** Hop into **VOICE → Morning Huddle** and pull up **iAgent**.'),
+        embeds: [{
+          title: '🎧 Daily Call Block & Huddle',
+          color: 0x34d399,
+          description: 'Bring your top 3 goals, check your **iAgent → Calendar & Tasks**, and lock in your daily activity!',
+          footer: { text: 'Vithena Financial · Powered by iAgent' },
+          timestamp: new Date().toISOString(),
+        }],
+      }),
+    });
+    if (!r.ok) return res.status(502).json({ error: `Discord returned ${r.status}` });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[discord/post-huddle]', err.message);
+    return res.status(500).json({ error: 'Could not post huddle reminder.' });
+  }
+});
+
 // Public non-sensitive list of Leaders for the application "Referred By" dropdown
 app.get('/api/leaders', requireDb, async (_req, res) => {
   try {
