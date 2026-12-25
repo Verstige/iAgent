@@ -4,6 +4,7 @@ import { mountCalendar } from './calendar.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import { initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
+import { attachRealtimeBridge } from './realtimeBridge.mjs';
 import express from 'express';
 import helmet from 'helmet';
 import fs from 'node:fs';
@@ -1133,9 +1134,10 @@ async function start() {
     await initBillingSchema(pool);
     await initGhlSchema(pool);
     startAiOutreachScheduler(pool);
-    app.listen(PORT, '0.0.0.0', () => {
+    const server = app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
     });
+    attachRealtimeBridge(server, pool);
   } catch (err) {
     console.error('[iAgent] Startup failed:', err);
     process.exit(1);

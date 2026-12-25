@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { CREDIT_COSTS, consumeCredits } from './billing.mjs';
+import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -676,12 +677,21 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
 
   async function runOutboundCallForLead({ ownerId, settings, clientId, clientName, clientPhone }) {
     const callId = makeId('call');
-    const result = await placeElevenLabsOutboundCall({
-      settings,
-      toNumber: clientPhone,
-      clientName,
-      clientId,
-    });
+    const baseUrl = process.env.PUBLIC_APP_URL || 'https://iagent-production-71267844.up.railway.app';
+    const result =
+      settings.voiceEngine === 'hd' && process.env.OPENAI_API_KEY && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
+        ? await placeOpenAIRealtimeOutboundCall({
+            callId,
+            toNumber: clientPhone,
+            fromNumber: settings.twilioFromNumber,
+            baseUrl,
+          })
+        : await placeElevenLabsOutboundCall({
+            settings,
+            toNumber: clientPhone,
+            clientName,
+            clientId,
+          });
     const summaryData =
       result.transcript.length > 0
         ? await summarizeTranscript({
@@ -1572,6 +1582,16 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
       console.error('[ai-outreach/admin/assign-phone]', err.message);
       return res.status(500).json({ error: 'Could not assign phone number.' });
     }
+  });
+
+  // TwiML webhook connecting Twilio Media Streams directly to our gpt-realtime-2.1 bridge
+  app.post('/api/ai-outreach/twiml/realtime/:callId', (req, res) => {
+    const callId = String(req.params.callId || '').trim();
+    const host = req.headers.host || 'iagent-production-71267844.up.railway.app';
+    const wsUrl = `wss://${host}/api/ai-outreach/ws/realtime/${encodeURIComponent(callId)}`;
+    return res
+      .type('text/xml')
+      .send(`<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${wsUrl}" /></Connect></Response>`);
   });
 
   // Real-time webhook for Twilio call status events (ringing, answered, completed, no-answer, busy, voicemail)
