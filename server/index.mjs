@@ -111,7 +111,7 @@ app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) 
     const monthly = Number(b.monthlyPremium) || 0;
     const ap = Number(b.annualizedPremium) || monthly * 12;
     const payload = {
-      username: 'iAgent Policy Bot',
+      username: 'Vithena Financial · iAgent',
       embeds: [
         {
           title: 'New Policy Submitted',
@@ -124,7 +124,7 @@ app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) 
             { name: 'Annualized (AP)', value: `$${ap.toFixed(2)}`, inline: true },
             { name: 'Date', value: new Date().toLocaleDateString('en-US'), inline: true },
           ],
-          footer: { text: 'iAgent · Client-safe submission (no PII)' },
+          footer: { text: 'Vithena Financial · Powered by iAgent · Client-safe (no PII)' },
         },
       ],
     };
