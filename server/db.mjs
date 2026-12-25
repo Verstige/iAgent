@@ -133,6 +133,14 @@ export async function initSchema(pool) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_tasks_owner_id ON tasks(owner_id);
+
+    CREATE TABLE IF NOT EXISTS agency_settings (
+      agency_key TEXT PRIMARY KEY,
+      agency_name TEXT NOT NULL DEFAULT '',
+      config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
   // Promote configured ADMIN_EMAIL or earliest owner account if no admin exists yet

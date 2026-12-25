@@ -4,6 +4,7 @@ import { mountCalendar } from './calendar.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import { initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
+import { registerAgencySettingsRoutes } from './agencySettings.mjs';
 import { attachRealtimeBridge } from './realtimeBridge.mjs';
 import express from 'express';
 import helmet from 'helmet';
@@ -1116,6 +1117,8 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
     return res.status(500).json({ error: 'Could not update user.' });
   }
 });
+
+registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader });
 
 // Serve built Vite frontend
 const indexHtmlPath = path.join(distDir, 'index.html');

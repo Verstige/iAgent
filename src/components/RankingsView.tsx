@@ -8,6 +8,7 @@ import {
   Layers,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
   Trophy,
@@ -22,9 +23,14 @@ import {
   getNextRank,
   OVERRIDE_BLUEPRINT_EXAMPLES,
 } from '../data/compensationData';
-import type { TeamMember } from '../types';
+import {
+  DEFAULT_AGENCY_SETTINGS,
+  type AgencySettingsConfig,
+  type TeamMember,
+} from '../types';
 import { formatCurrency } from '../utils/storage';
 import { GlassCard } from './GlassUI';
+import { AgencySettingsModal } from './AgencySettingsModal';
 
 export function RankingsView({
   activeUser,
@@ -38,7 +44,30 @@ export function RankingsView({
   const [producers, setProducers] = useState<Array<{ id: string; name: string; agencyName: string; policies: number; monthly: number; ap: number }>>([]);
   const [agencies, setAgencies] = useState<Array<{ agencyName: string; agents: number; policies: number; monthly: number; ap: number }>>([]);
   const [boardNotice, setBoardNotice] = useState<string | null>(null);
+  const [showAgencySettings, setShowAgencySettings] = useState(false);
+  const [agencyConfig, setAgencyConfig] = useState<AgencySettingsConfig>(DEFAULT_AGENCY_SETTINGS);
   const isOwner = activeUser.role === 'owner' || String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+  const canEditAgency = Boolean(
+    activeUser.isLeader ||
+      activeUser.isAdmin ||
+      activeUser.role === 'owner' ||
+      activeUser.role === 'leader' ||
+      isOwner
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/agency-settings', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.config) return;
+        setAgencyConfig(d.config);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeUser.agencyName]);
 
   useEffect(() => {
     let active = true;
@@ -65,11 +94,16 @@ export function RankingsView({
   const currentRank = getCurrentRank(compLevel);
   const nextRank = getNextRank(compLevel);
 
+  const activeGrid =
+    agencyConfig.customGrid && agencyConfig.customGrid.length > 0
+      ? agencyConfig.customGrid
+      : COMPENSATION_GRID;
+
   const filteredGrid = useMemo(() => {
-    if (track === 'producer') return COMPENSATION_GRID.filter((r) => r.track !== 'builder_only');
-    if (track === 'builder') return COMPENSATION_GRID.filter((r) => r.builderIP);
-    return COMPENSATION_GRID;
-  }, [track]);
+    if (track === 'producer') return activeGrid.filter((r) => r.track !== 'builder_only');
+    if (track === 'builder') return activeGrid.filter((r) => r.builderIP);
+    return activeGrid;
+  }, [track, activeGrid]);
 
   const builderSim = useMemo(
     () =>
@@ -256,7 +290,17 @@ export function RankingsView({
             </p>
           </div>
 
-          <div className="glass-subtle rounded-[24px] px-5 py-4 text-center shrink-0 min-w-[175px]">
+          <div className="flex flex-col items-end gap-2 shrink-0">
+            {canEditAgency ? (
+              <button
+                type="button"
+                onClick={() => setShowAgencySettings(true)}
+                className="glass-btn rounded-full px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-emerald-400/30 text-emerald-300"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" /> Customize Comp &amp; Goals
+              </button>
+            ) : null}
+            <div className="glass-subtle rounded-[24px] px-5 py-4 text-center shrink-0 min-w-[175px]">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
               Your Current Rank
             </p>
@@ -269,6 +313,7 @@ export function RankingsView({
                 Next: {nextRank.level}% ({formatCurrency(Math.max(0, (nextRank.producerIP || nextRank.builderIP || 0) - issuedPaidAP))} IP away)
               </p>
             ) : null}
+            </div>
           </div>
         </div>
       </GlassCard>
@@ -279,10 +324,11 @@ export function RankingsView({
           <div>
             <h2 className="text-[17px] font-bold flex items-center gap-2">
               <Layers className="w-4 h-4 text-[var(--accent)]" />
-              Compensation Grid (80% – 145%)
+              Compensation Grid ({agencyConfig.startingCompLevel}% – {agencyConfig.maxCompLevel}%)
             </h2>
             <p className="text-[12px] text-[var(--text-muted)]">
-              Hit required volume for 2 consecutive months to promote. 5% increments only.
+              {agencyConfig.advancePercent}% ({agencyConfig.advanceMonths}-mo) advance · Hit required volume for 2 consecutive months to promote.
+              {agencyConfig.customNote ? ` · ${agencyConfig.customNote}` : ''}
             </p>
           </div>
           <div className="flex items-center gap-1 glass-subtle rounded-full p-1">
@@ -544,6 +590,14 @@ export function RankingsView({
           </div>
         </GlassCard>
       </div>
+      {showAgencySettings ? (
+        <AgencySettingsModal
+          agencyName={activeUser.agencyName || 'Your Agency'}
+          initialConfig={agencyConfig}
+          onClose={() => setShowAgencySettings(false)}
+          onSaved={(next) => setAgencyConfig(next)}
+        />
+      ) : null}
     </div>
   );
 }

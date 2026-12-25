@@ -10,6 +10,8 @@ import {
   Info,
   Layers,
   ShieldCheck,
+  SlidersHorizontal,
+  Target,
   Trash2,
   TrendingUp,
   UserCheck,
@@ -19,12 +21,20 @@ import {
 } from 'lucide-react';
 import { CARRIERS, CARRIER_ORDER, PIPELINE_STAGES } from '../data/carriers';
 import { api } from '../services/api';
-import type { AgentApplication, CrmClient, TeamMember, TeamRole } from '../types';
+import {
+  DEFAULT_AGENCY_SETTINGS,
+  type AgencySettingsConfig,
+  type AgentApplication,
+  type CrmClient,
+  type TeamMember,
+  type TeamRole,
+} from '../types';
 import { computeBusinessMetrics } from '../utils/assistantEngine';
 import { formatCurrency, todayISO, uid } from '../utils/storage';
 import { getClientAnnualAP, isClientIssued, isClientWriting } from '../utils/productionMetrics';
 import { GlassCard, SegmentedControl } from './GlassUI';
 import { OverridesModal } from './OverridesModal';
+import { AgencySettingsModal } from './AgencySettingsModal';
 
 export function BusinessView({
   clients,
@@ -52,7 +62,33 @@ export function BusinessView({
   const [scope, setScope] = useState<'team' | 'personal'>('team');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showOverridesModal, setShowOverridesModal] = useState(false);
+  const [showAgencySettings, setShowAgencySettings] = useState(false);
+  const [agencyConfig, setAgencyConfig] = useState<AgencySettingsConfig>(DEFAULT_AGENCY_SETTINGS);
+  const [agencyCustomized, setAgencyCustomized] = useState(false);
   const [recruitedApps, setRecruitedApps] = useState<AgentApplication[]>([]);
+
+  const canEditAgency = Boolean(
+    activeUser.isLeader ||
+      activeUser.isAdmin ||
+      activeUser.role === 'owner' ||
+      activeUser.role === 'leader'
+  );
+
+  useEffect(() => {
+    if (!isCloud) return;
+    let active = true;
+    fetch('/api/agency-settings', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.config) return;
+        setAgencyConfig(d.config);
+        setAgencyCustomized(Boolean(d.isCustomized));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isCloud, activeUser.agencyName]);
 
   // Load applicants who picked this Leader (or anyone in their downline) under "Referred By"
   useEffect(() => {
@@ -191,6 +227,15 @@ export function BusinessView({
               { value: 'personal', label: 'My Personal Book' },
             ]}
           />
+          {canEditAgency ? (
+            <button
+              type="button"
+              onClick={() => setShowAgencySettings(true)}
+              className="glass-btn rounded-full px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-emerald-400/30 text-emerald-300"
+            >
+              <SlidersHorizontal className="w-4 h-4" /> Customize Agency
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setShowOverridesModal(true)}
@@ -743,6 +788,83 @@ export function BusinessView({
           </p>
         </GlassCard>
       )}
+
+      {/* Team Goals Progress Strip */}
+      <GlassCard variant="subtle" className="p-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[13px] font-bold">
+            <Target className="w-4 h-4 text-emerald-400" />
+            <span>{activeUser.agencyName || 'Agency'} Goals</span>
+            {agencyCustomized ? (
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+                Custom
+              </span>
+            ) : null}
+          </div>
+          <span className="text-[11.5px] text-[var(--text-muted)]">
+            Comp range: {agencyConfig.startingCompLevel}%–{agencyConfig.maxCompLevel}% · {agencyConfig.advancePercent}% ({agencyConfig.advanceMonths}-mo) advance
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              label: 'Monthly Team AP Goal',
+              current: metrics.issuedAP,
+              target: agencyConfig.monthlyTeamApGoal || 50000,
+            },
+            {
+              label: 'Annual Team AP Goal',
+              current: metrics.totalAP,
+              target: agencyConfig.annualTeamApGoal || 600000,
+            },
+            {
+              label: 'Per-Agent Monthly Goal',
+              current: Math.round(metrics.issuedAP / Math.max(1, metrics.scopeIds.size)),
+              target: agencyConfig.monthlyAgentApGoal || 10000,
+            },
+          ].map((g) => {
+            const pct = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
+            return (
+              <div key={g.label} className="rounded-2xl bg-white/[0.03] border border-white/10 p-3">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <span>{g.label}</span>
+                  <span className="font-bold text-emerald-400 tabular-nums">{pct}%</span>
+                </div>
+                <p className="text-[15px] font-bold tabular-nums mt-1">
+                  {formatCurrency(g.current)}{' '}
+                  <span className="text-[11.5px] font-medium text-[var(--text-muted)]">
+                    / {formatCurrency(g.target)}
+                  </span>
+                </p>
+                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mt-2">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {agencyConfig.customNote ? (
+          <p className="text-[12px] text-emerald-200/90 bg-emerald-500/10 border border-emerald-400/20 rounded-xl px-3 py-2">
+            {agencyConfig.customNote}
+          </p>
+        ) : null}
+      </GlassCard>
+
+      {showAgencySettings ? (
+        <AgencySettingsModal
+          agencyName={activeUser.agencyName || 'Your Agency'}
+          initialConfig={agencyConfig}
+          onClose={() => setShowAgencySettings(false)}
+          onSaved={(next, isCustom) => {
+            setAgencyConfig(next);
+            setAgencyCustomized(isCustom);
+            onToast('Agency settings updated', 'New commissions and goals apply to your team.', 'success');
+          }}
+        />
+      ) : null}
 
       {showOverridesModal ? (
         <OverridesModal

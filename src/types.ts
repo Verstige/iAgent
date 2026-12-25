@@ -368,6 +368,7 @@ export interface TeamMember {
   id: string;
   name: string;
   email: string;
+  agencyName?: string;
   phone?: string;
   npn: string;
   role: TeamRole;
@@ -392,6 +393,46 @@ export interface TeamMember {
   carrierContacts?: CarrierContact[];
   isDemo?: boolean;
 }
+
+export interface AgencySettingsConfig {
+  monthlyTeamApGoal: number;
+  annualTeamApGoal: number;
+  monthlyAgentApGoal: number;
+  startingCompLevel: number;
+  maxCompLevel: number;
+  compStep: number;
+  advancePercent: number;
+  advanceMonths: number;
+  customNote: string;
+  customGrid: Array<{
+    level: number;
+    title: string;
+    track: 'starter' | 'producer_or_builder' | 'builder_only';
+    producerIP?: number;
+    builderIP?: number;
+    builderLegs?: number;
+    legMinIP?: number;
+  }> | null;
+  customBonusTiers: Array<{
+    volumeIP: number;
+    bonus: number;
+    note?: string;
+  }> | null;
+}
+
+export const DEFAULT_AGENCY_SETTINGS: AgencySettingsConfig = {
+  monthlyTeamApGoal: 50000,
+  annualTeamApGoal: 600000,
+  monthlyAgentApGoal: 10000,
+  startingCompLevel: 80,
+  maxCompLevel: 145,
+  compStep: 5,
+  advancePercent: 75,
+  advanceMonths: 9,
+  customNote: '',
+  customGrid: null,
+  customBonusTiers: null,
+};
 
 export interface CrmAiCallRecord {
   id: string;
