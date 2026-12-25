@@ -16,7 +16,7 @@ import { api, type AuthUser } from '../services/api';
 import { ApplicationModal } from './ApplicationModal';
 import { GlassCard } from './GlassUI';
 
-const RAILWAY_APP_URL = 'https://iagent-production-71267844.up.railway.app';
+const RAILWAY_APP_URL = 'https://iagentsystem.com';
 
 export function LandingView({
   appearance,
@@ -693,7 +693,7 @@ function AuthModal({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [agencyName, setAgencyName] = useState('Family First Life');
+  const [agencyName, setAgencyName] = useState('');
   const [npn, setNpn] = useState('');
   const [inviteCode, setInviteCode] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -926,7 +926,7 @@ function AuthModal({
                     className="glass-input"
                     value={agencyName}
                     onChange={(e) => setAgencyName(e.target.value)}
-                    placeholder="Family First Life"
+                    placeholder="Your Agency / IMO"
                   />
                 </div>
                 <div>

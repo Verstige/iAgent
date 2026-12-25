@@ -14,10 +14,10 @@ function isoOffset(daysAgo: number): string {
 
 export const DEFAULT_SETTINGS: AgentSettings = {
   agentName: 'Jordan Vance',
-  agencyName: 'Family First Life',
+  agencyName: 'Independent Life Agency',
   npn: '20481922',
   phone: '(512) 555-0194',
-  email: 'jordan@ffl-iagent.example',
+  email: 'jordan@iagentsystem.com',
   activeUserId: 'user-owner',
   appearance: 'dark',
   defaultMode: 'agent',
@@ -28,7 +28,7 @@ export const DEMO_TEAM: TeamMember[] = [
   {
     id: 'user-owner',
     name: 'Jordan Vance',
-    email: 'jordan@ffl-iagent.example',
+    email: 'jordan@iagentsystem.com',
     phone: '(512) 555-0194',
     npn: '20481922',
     role: 'owner',

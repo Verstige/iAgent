@@ -84,7 +84,7 @@ export function exportJsonBackup(
   team?: TeamMember[]
 ) {
   const payload = {
-    app: 'iAgent — FFL Carrier Guide & CRM',
+    app: 'iAgent — Carrier Guide & CRM',
     exportedAt: new Date().toISOString(),
     clients,
     tasks,

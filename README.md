@@ -1,6 +1,6 @@
 # iAgent
 
-An iOS-style Liquid Glass agent copilot, CRM, and AI Voice & SMS Call Center for Family First Life agencies.
+An iOS-style Liquid Glass agent copilot, CRM, and AI Voice & SMS Call Center for modern life insurance agencies and IMOs.
 
 ## Core Features
 

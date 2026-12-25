@@ -90,7 +90,7 @@ export function ApplicationModal({
             <div>
               <h2 className="text-lg font-bold leading-none">New Agent Application</h2>
               <p className="text-[12px] text-[var(--text-muted)] mt-1">
-                Apply to join Family First Life · We’ll review and send your onboarding link.
+                Apply to join our agency · We’ll review and send your onboarding link.
               </p>
             </div>
           </div>
@@ -141,7 +141,7 @@ export function ApplicationModal({
                   save it straight to the Admin Console:
                 </p>
                 <a
-                  href="https://iagent-production-71267844.up.railway.app"
+                  href="https://iagentsystem.com"
                   className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold text-center"
                 >
                   Open Live iAgent App →

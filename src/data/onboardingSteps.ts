@@ -29,7 +29,7 @@ export const ONBOARDING_PHASES: OnboardingPhase[] = [
     phase: 2,
     title: 'HCMS Onboarding',
     shortTitle: 'HCMS',
-    subtitle: 'Complete your initial Family First Life profile & verify NIPR details.',
+    subtitle: 'Complete your initial agency profile & verify NIPR details.',
     badge: 'Start Here',
   },
   {
@@ -119,7 +119,7 @@ export const ONBOARDING_STEPS: OnboardingStepItem[] = [
     id: 'hcms_email',
     phase: 2,
     title: 'Open HCMS Onboarding Invitation Email',
-    summary: 'Subject: "Family First Life (FFL) – Onboarding for New Agent".',
+    summary: 'Subject: "Agency Onboarding for New Agent".',
     details: [
       'Check your spam/junk folder if you do not see it right away.',
       'Use a laptop or tablet for onboarding so every form renders properly.',
@@ -144,9 +144,9 @@ export const ONBOARDING_STEPS: OnboardingStepItem[] = [
     id: 'hcms_password',
     phase: 2,
     title: 'Set HCMS Password & Confirm Completion Email',
-    summary: 'Watch for "FFL – Onboarding Completed" and double-check all personal data.',
+    summary: 'Watch for "Onboarding Completed" and double-check all personal data.',
     details: [
-      'Save your email + password securely (you will reuse this login across FFL tools).',
+      'Save your email + password securely (you will reuse this login across agency tools).',
       'The original invite link stops working after completion.',
       'Review the confirmation email and alert Bailey immediately if any info is wrong.',
     ],
@@ -158,7 +158,7 @@ export const ONBOARDING_STEPS: OnboardingStepItem[] = [
     id: 'surelc_register',
     phase: 3,
     title: 'Register New SuranceBay / SureLC Account',
-    summary: 'Skip NLC for now! Open "FFL – Contracting Process" email and register a NEW account.',
+    summary: 'Skip NLC for now! Open the "Contracting Process" email and register a NEW account.',
     details: [
       'Check your welcome email from Bailey if you need the direct SureLC link.',
       'Click "Register New Account" and save your credentials safely.',
@@ -338,7 +338,6 @@ export const ONBOARDING_STEPS: OnboardingStepItem[] = [
     required: true,
     links: [
       { label: 'Americo Demo e-App Tool', url: 'https://tools-demo.americoagent.com/' },
-      { label: 'Demo e-App Video', url: 'https://ffl-limitless-bootcamp.teachable.com/courses/1792917/lectures/62699342' },
       { label: 'Integrity Lead Center', url: 'https://integrity.com/lifecenter/' },
     ],
   },
@@ -369,11 +368,11 @@ export const CARRIER_QUICKLINKS = [
 ];
 
 export const WEEKLY_CALL_SCHEDULE = [
-  { day: 'Monday', items: ['9:00 AM PST — FFL Builders Call', '10:30 AM PST — F90 Sales Psychology Training'] },
-  { day: 'Tuesday', items: ['10:30 AM PST — F90 Call Center Review'] },
-  { day: 'Wednesday', items: ['10:30 AM PST — F90 Leadership / Mindset Training'] },
-  { day: 'Thursday', items: ['8:00 AM PST — F90 Referrals Training', '9:00 AM PST — SRS Lift Off Call', '4:00 PM PST — Diligence Agencies Team Call'] },
-  { day: 'Friday', items: ['9:00 AM PST — Shawn Meaike (FFL CEO) Call', '10:30 AM PST — F90 Product Knowledge Training'] },
+  { day: 'Monday', items: ['9:00 AM PST — Agency Builders Call', '10:30 AM PST — Sales Psychology Training'] },
+  { day: 'Tuesday', items: ['10:30 AM PST — Call Center Review'] },
+  { day: 'Wednesday', items: ['10:30 AM PST — Leadership & Mindset Training'] },
+  { day: 'Thursday', items: ['8:00 AM PST — Referrals Training', '9:00 AM PST — Weekly Lift Off Call', '4:00 PM PST — Team Production Call'] },
+  { day: 'Friday', items: ['9:00 AM PST — Executive Leadership Call', '10:30 AM PST — Product Knowledge Training'] },
 ];
 
 export const RETENTION_CODES = [

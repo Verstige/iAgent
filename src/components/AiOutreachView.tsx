@@ -184,9 +184,9 @@ const DEFAULT_SETTINGS: OutreachSettings = {
   twilioFromNumber: '',
   agentName: 'Alex',
   agentPersona:
-    'You are a warm, professional, licensed insurance concierge calling on behalf of Family First Life.',
+    'You are a warm, professional, licensed insurance concierge calling on behalf of our licensed insurance agency.',
   smsTemplateFirstTouch:
-    'Hi {{firstName}}, this is {{agentName}} with Family First Life following up on your insurance request. Do you have 5 minutes today or tomorrow? Reply STOP to opt out.',
+    'Hi {{firstName}}, this is {{agentName}} following up on your insurance request. Do you have 5 minutes today or tomorrow? Reply STOP to opt out.',
   callingHoursStart: '09:00',
   callingHoursEnd: '19:00',
   timezone: 'America/New_York',

@@ -5,12 +5,12 @@ import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
 const DEFAULT_PERSONA =
-  'You are a warm, professional, licensed insurance concierge calling on behalf of Family First Life. ' +
+  'You are a warm, professional, licensed insurance concierge calling on behalf of our licensed insurance agency. ' +
   'Confirm you are speaking with the lead, ask about their coverage goals (final expense, mortgage protection, or family protection), ' +
   'confirm their best callback time if busy, and never quote binding rates or ask for SSN/bank numbers over the phone.';
 
 const DEFAULT_SMS_TEMPLATE =
-  'Hi {{firstName}}, this is {{agentName}} with Family First Life following up on your insurance request. ' +
+  'Hi {{firstName}}, this is {{agentName}} following up on your insurance request. ' +
   'Do you have 5 minutes today or tomorrow to review your options? Reply STOP to opt out.';
 
 export async function initAiOutreachSchema(pool) {
@@ -329,7 +329,7 @@ async function placeElevenLabsOutboundCall({ settings, toNumber, clientName, cli
       transcript: [
         {
           role: 'agent',
-          text: `Hi ${clientName.split(' ')[0]}, this is ${settings.agentName} calling from Family First Life about your recent coverage inquiry. Is now an okay minute?`,
+          text: `Hi ${clientName.split(' ')[0]}, this is ${settings.agentName} calling about your recent coverage inquiry. Is now an okay minute?`,
           ts: new Date().toISOString(),
         },
         {

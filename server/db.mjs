@@ -31,7 +31,7 @@ export async function initSchema(pool) {
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       name TEXT NOT NULL,
-      agency_name TEXT NOT NULL DEFAULT 'Family First Life',
+      agency_name TEXT NOT NULL DEFAULT 'Independent Agency',
       phone TEXT NOT NULL DEFAULT '',
       npn TEXT NOT NULL DEFAULT '',
       role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'leader', 'agent')),

@@ -363,7 +363,7 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   const name = String(req.body?.name || '').trim();
-  const agencyName = String(req.body?.agencyName || '').trim() || 'Family First Life';
+  const agencyName = String(req.body?.agencyName || '').trim() || 'Independent Agency';
   const npn = String(req.body?.npn || '').trim();
   const phone = String(req.body?.phone || '').trim();
   const inviteCodeInput = String(req.body?.inviteCode || '').trim().toUpperCase();
@@ -570,7 +570,7 @@ app.patch('/api/me', requireDb, requireAuth, async (req, res) => {
       `,
       [
         name || req.user.name,
-        agencyName || 'Family First Life',
+        agencyName || 'Independent Agency',
         phone,
         npn,
         appearance,

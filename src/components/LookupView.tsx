@@ -65,7 +65,7 @@ export function LookupView() {
             Carrier &amp; Knockout Lookup
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
-            Instant reference from your Family First Life Carrier Training Guide.
+            Instant reference from your Carrier Underwriting &amp; Rx Guide.
           </p>
         </div>
       </div>
