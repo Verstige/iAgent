@@ -794,7 +794,34 @@ function ClientDetailDrawer({
                 </div>
               ) : null}
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const monthly = Number(client.policy?.monthlyPremium || client.monthlyBudget || 0);
+                    try {
+                      const r = await fetch('/api/discord/submit-policy', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Life Carrier',
+                          product: client.policy?.productName || client.recommendedProduct || 'Final Expense',
+                          monthlyPremium: monthly,
+                          annualizedPremium: monthly * 12,
+                        }),
+                      });
+                      const d = await r.json().catch(() => ({}));
+                      if (!r.ok) throw new Error(d.error || 'Discord webhook not configured yet.');
+                      window.alert('Posted client-safe policy win to your agency Discord channel!');
+                    } catch (err) {
+                      window.alert(err instanceof Error ? err.message : 'Could not post to Discord.');
+                    }
+                  }}
+                  className="text-[12px] font-semibold text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  Post Win to Discord
+                </button>
                 <button
                   type="button"
                   onClick={() => {

@@ -81,6 +81,63 @@ export function HomeView({
         onToast={onToast}
       />
 
+      {/* Command Center Quick Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate('crm')}
+          className="text-left rounded-2xl border border-violet-500/20 bg-violet-500/10 p-3.5 transition hover:border-violet-400/50 cursor-pointer"
+        >
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-violet-400">
+            AI Call Center
+          </div>
+          <div className="mt-1 text-2xl font-bold">
+            {clients.filter((c) => c.stage === 'ai_call_center').length}
+          </div>
+          <div className="text-[11px] opacity-65">Leads queued in column</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('crm')}
+          className="text-left rounded-2xl border border-sky-500/20 bg-sky-500/10 p-3.5 transition hover:border-sky-400/50 cursor-pointer"
+        >
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-sky-400">
+            Follow Ups
+          </div>
+          <div className="mt-1 text-2xl font-bold">
+            {clients.filter((c) => c.stage === 'follow_up').length}
+          </div>
+          <div className="text-[11px] opacity-65">Ready for licensed review</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('calendar')}
+          className="text-left rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 transition hover:border-emerald-400/50 cursor-pointer"
+        >
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">
+            Callbacks Booked
+          </div>
+          <div className="mt-1 text-2xl font-bold">
+            {tasks.filter((t) => !t.completed && t.category === 'call').length}
+          </div>
+          <div className="text-[11px] opacity-65">On your Calendar</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('tasks')}
+          className="text-left rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3.5 transition hover:border-amber-400/50 cursor-pointer"
+        >
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-amber-400">
+            Overdue Tasks
+          </div>
+          <div className="mt-1 text-2xl font-bold">{overdueCount}</div>
+          <div className="text-[11px] opacity-65">{openTasksToday.length} due today</div>
+        </button>
+      </div>
+
       {/* Clean Social-Widget Stats Strip right below the Passport */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">

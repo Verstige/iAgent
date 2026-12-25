@@ -703,6 +703,17 @@ export default function App() {
       activeUser.role === 'leader'
   );
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        `iagent_walkthrough_draft_${activeUser.id}`,
+        JSON.stringify({ state: walkthrough, savedAt: new Date().toISOString() })
+      );
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [walkthrough, activeUser.id]);
+
   const canSeeAiOutreach =
     activeUser.role === 'owner' ||
     String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
