@@ -107,7 +107,6 @@ async function handleTwilioStream(twilioWs, callId, pool) {
     {
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        'OpenAI-Beta': 'realtime=v1',
       },
     }
   );
@@ -128,17 +127,24 @@ async function handleTwilioStream(twilioWs, callId, pool) {
     const sessionUpdate = {
       type: 'session.update',
       session: {
-        modalities: ['text', 'audio'],
-        voice,
+        type: 'realtime',
+        output_modalities: ['audio'],
         instructions: HD_CALL_INSTRUCTIONS(callRow?._agentName, callRow?.client_name),
-        input_audio_format: 'g711_ulaw',
-        output_audio_format: 'g711_ulaw',
-        input_audio_transcription: { model: 'whisper-1' },
-        turn_detection: {
-          type: 'server_vad',
-          threshold: 0.5,
-          prefix_padding_ms: 300,
-          silence_duration_ms: 700,
+        audio: {
+          input: {
+            format: { type: 'audio/pcmu' },
+            transcription: { model: 'whisper-1' },
+            turn_detection: {
+              type: 'server_vad',
+              threshold: 0.5,
+              prefix_padding_ms: 300,
+              silence_duration_ms: 700,
+            },
+          },
+          output: {
+            format: { type: 'audio/pcmu' },
+            voice,
+          },
         },
       },
     };
@@ -149,7 +155,7 @@ async function handleTwilioStream(twilioWs, callId, pool) {
       JSON.stringify({
         type: 'response.create',
         response: {
-          modalities: ['audio', 'text'],
+          output_modalities: ['audio'],
           instructions: `Greet ${callRow?.client_name || 'them'} warmly by name as ${callRow?._agentName || 'Alex'} calling for Julylan Johnson at Family First Life about the life insurance info they requested, and ask if now is an okay minute.`,
         },
       })
@@ -159,7 +165,14 @@ async function handleTwilioStream(twilioWs, callId, pool) {
   openaiWs.on('message', (raw) => {
     try {
       const evt = JSON.parse(raw.toString());
-      if (evt.type === 'response.audio.delta' && evt.delta && streamSid && twilioWs.readyState === WebSocket.OPEN) {
+      if (evt.type === 'error') {
+        console.error('[realtime/openai error]', JSON.stringify(evt.error || evt));
+      } else if (
+        (evt.type === 'response.output_audio.delta' || evt.type === 'response.audio.delta') &&
+        evt.delta &&
+        streamSid &&
+        twilioWs.readyState === WebSocket.OPEN
+      ) {
         twilioWs.send(
           JSON.stringify({
             event: 'media',
@@ -167,7 +180,10 @@ async function handleTwilioStream(twilioWs, callId, pool) {
             media: { payload: evt.delta },
           })
         );
-      } else if (evt.type === 'response.audio_transcript.done' && evt.transcript) {
+      } else if (
+        (evt.type === 'response.output_audio_transcript.done' || evt.type === 'response.audio_transcript.done') &&
+        evt.transcript
+      ) {
         transcript.push({ role: 'agent', text: String(evt.transcript).trim(), ts: new Date().toISOString() });
         void persistTranscript('in_progress');
       } else if (evt.type === 'conversation.item.input_audio_transcription.completed' && evt.transcript) {
