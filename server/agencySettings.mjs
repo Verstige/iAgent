@@ -16,7 +16,82 @@ export const DEFAULT_AGENCY_CONFIG = {
   customNote: '',
   customGrid: null,
   customBonusTiers: null,
+  discordServerName: '',
+  discordInviteUrl: '',
+  discordPolicyWebhookUrl: '',
+  discordLeaderboardWebhookUrl: '',
+  discordAnnouncementsWebhookUrl: '',
 };
+
+const isValidDiscordWebhook = (url) => {
+  const s = String(url || '').trim();
+  return (
+    s === '' ||
+    s.startsWith('https://discord.com/api/webhooks/') ||
+    s.startsWith('https://discordapp.com/api/webhooks/')
+  );
+};
+
+const cleanDiscordWebhook = (url) => {
+  const s = String(url || '').trim();
+  if (
+    s.startsWith('https://discord.com/api/webhooks/') ||
+    s.startsWith('https://discordapp.com/api/webhooks/')
+  ) {
+    return s.slice(0, 300);
+  }
+  return '';
+};
+
+const cleanInviteUrl = (url) => {
+  const s = String(url || '').trim();
+  if (s.startsWith('https://discord.gg/') || s.startsWith('https://discord.com/invite/')) {
+    return s.slice(0, 200);
+  }
+  return '';
+};
+
+export function isPlatformOwnerUser(user) {
+  return (
+    user?.role === 'owner' &&
+    String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com'
+  ) || String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+}
+
+export async function resolveAgencyDiscordConfig(pool, user) {
+  const agencyName = String(user?.agencyName || 'Independent Agency').trim();
+  const agencyKey = getAgencyKey(agencyName);
+  const q = await pool.query(
+    'SELECT config_json FROM agency_settings WHERE agency_key = $1 LIMIT 1',
+    [agencyKey]
+  );
+  const cfg = q.rows[0]?.config_json || {};
+  const isOwner = isPlatformOwnerUser(user);
+  const policyWebhook = cleanDiscordWebhook(cfg.discordPolicyWebhookUrl);
+  const leaderboardWebhook = cleanDiscordWebhook(cfg.discordLeaderboardWebhookUrl) || policyWebhook;
+  const announcementsWebhook = cleanDiscordWebhook(cfg.discordAnnouncementsWebhookUrl) || policyWebhook;
+  const serverName = String(cfg.discordServerName || '').trim() || (isOwner ? 'Vithena Financial' : agencyName);
+  return {
+    agencyName,
+    serverName,
+    policyWebhook:
+      policyWebhook || (isOwner ? cleanDiscordWebhook(process.env.DISCORD_POLICY_WEBHOOK_URL) : ''),
+    leaderboardWebhook:
+      leaderboardWebhook ||
+      (isOwner
+        ? cleanDiscordWebhook(
+            process.env.DISCORD_LEADERBOARD_WEBHOOK_URL || process.env.DISCORD_POLICY_WEBHOOK_URL
+          )
+        : ''),
+    announcementsWebhook:
+      announcementsWebhook ||
+      (isOwner
+        ? cleanDiscordWebhook(
+            process.env.DISCORD_ANNOUNCEMENTS_WEBHOOK_URL || process.env.DISCORD_POLICY_WEBHOOK_URL
+          )
+        : ''),
+  };
+}
 
 export function getAgencyKey(agencyName) {
   const normalized = String(agencyName || '').trim().toLowerCase();
@@ -92,6 +167,11 @@ export function sanitizeAgencyConfig(raw = {}) {
     customNote: String(src.customNote || '').trim().slice(0, 600),
     customGrid,
     customBonusTiers,
+    discordServerName: String(src.discordServerName || '').trim().slice(0, 80),
+    discordInviteUrl: cleanInviteUrl(src.discordInviteUrl),
+    discordPolicyWebhookUrl: cleanDiscordWebhook(src.discordPolicyWebhookUrl),
+    discordLeaderboardWebhookUrl: cleanDiscordWebhook(src.discordLeaderboardWebhookUrl),
+    discordAnnouncementsWebhookUrl: cleanDiscordWebhook(src.discordAnnouncementsWebhookUrl),
   };
 }
 
@@ -111,14 +191,28 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
           req.user?.role === 'owner' ||
           req.user?.role === 'leader'
       );
+      const fullConfig = sanitizeAgencyConfig(row?.config_json || {});
+      const safeConfig = canEdit
+        ? fullConfig
+        : {
+            ...fullConfig,
+            discordPolicyWebhookUrl: '',
+            discordLeaderboardWebhookUrl: '',
+            discordAnnouncementsWebhookUrl: '',
+          };
       return res.json({
         agencyKey,
         agencyName,
         canEdit,
         isCustomized: Boolean(row),
+        discordConnected: Boolean(
+          fullConfig.discordPolicyWebhookUrl ||
+            fullConfig.discordLeaderboardWebhookUrl ||
+            fullConfig.discordAnnouncementsWebhookUrl
+        ),
         updatedBy: row?.updated_by || '',
         updatedAt: row?.updated_at || null,
-        config: sanitizeAgencyConfig(row?.config_json || {}),
+        config: safeConfig,
       });
     } catch (err) {
       console.error('[agency-settings get]', err);
@@ -130,7 +224,17 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
     try {
       const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
       const agencyKey = getAgencyKey(agencyName);
-      const config = sanitizeAgencyConfig(req.body?.config || req.body || {});
+      const raw = req.body?.config || req.body || {};
+      if (
+        !isValidDiscordWebhook(raw.discordPolicyWebhookUrl) ||
+        !isValidDiscordWebhook(raw.discordLeaderboardWebhookUrl) ||
+        !isValidDiscordWebhook(raw.discordAnnouncementsWebhookUrl)
+      ) {
+        return res.status(400).json({
+          error: 'Discord webhook URLs must start with https://discord.com/api/webhooks/.',
+        });
+      }
+      const config = sanitizeAgencyConfig(raw);
       const updatedBy = String(req.user.name || req.user.email || 'Leader').trim();
       const q = await pool.query(
         `
@@ -159,6 +263,42 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
     } catch (err) {
       console.error('[agency-settings put]', err);
       return res.status(500).json({ error: 'Could not save agency settings.' });
+    }
+  });
+
+  app.post('/api/agency-settings/test-discord', requireDb, requireAuth, requireLeader, async (req, res) => {
+    try {
+      const webhookUrl = cleanDiscordWebhook(req.body?.webhookUrl);
+      if (!webhookUrl) {
+        return res.status(400).json({
+          error: 'Paste a valid https://discord.com/api/webhooks/... URL to test.',
+        });
+      }
+      const brand =
+        String(req.body?.serverName || req.user.agencyName || 'Your Agency').trim().slice(0, 80);
+      const r = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: brand,
+          embeds: [
+            {
+              title: '✅ Discord Server Connected',
+              color: 0x10b981,
+              description: `**${brand}** is now connected to **iAgent**. Policy wins, leaderboards, and huddle alerts from your team will post straight to your server.`,
+              footer: { text: `${brand} · Powered by iAgent` },
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        }),
+      });
+      if (!r.ok) {
+        return res.status(502).json({ error: `Discord returned HTTP ${r.status}. Check your webhook URL.` });
+      }
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[agency-settings test-discord]', err);
+      return res.status(500).json({ error: 'Could not reach Discord webhook.' });
     }
   });
 

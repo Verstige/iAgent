@@ -4,7 +4,11 @@ import { mountCalendar } from './calendar.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import { initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
-import { registerAgencySettingsRoutes } from './agencySettings.mjs';
+import {
+  isPlatformOwnerUser,
+  registerAgencySettingsRoutes,
+  resolveAgencyDiscordConfig,
+} from './agencySettings.mjs';
 import { attachRealtimeBridge } from './realtimeBridge.mjs';
 import express from 'express';
 import helmet from 'helmet';
@@ -108,21 +112,26 @@ mountGhlFeatures(app, pool, requireDb, requireAuth);
 app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) => {
   try {
     const b = req.body || {};
-    const webhookUrl = String(b.webhookUrl || process.env.DISCORD_POLICY_WEBHOOK_URL || '').trim();
-    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
-      return res.status(400).json({ error: 'Valid Discord Webhook URL is not configured yet.' });
+    const discordCfg = await resolveAgencyDiscordConfig(pool, req.user);
+    const requestedWebhook = String(b.webhookUrl || '').trim();
+    const webhookUrl = requestedWebhook || discordCfg.policyWebhook;
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/') && !webhookUrl.startsWith('https://discordapp.com/api/webhooks/')) {
+      return res.status(400).json({
+        error: 'No Discord server is connected for your agency yet. Ask your agency leader to add a webhook under Business → Customize Agency → Discord.',
+      });
     }
     const monthly = Number(b.monthlyPremium) || 0;
     const ap = Number(b.annualizedPremium) || monthly * 12;
     const agentName = String(b.agentName || req.user.name || 'Agent').trim();
-    const agencyName = String(b.agencyName || req.user.agencyName || 'Vithena Financial').trim();
+    const agencyName = String(b.agencyName || req.user.agencyName || discordCfg.agencyName).trim();
+    const botName = discordCfg.serverName || agencyName;
     const carrier = String(b.carrier || 'TBD').trim();
     const product = String(b.product || 'Life Insurance').trim();
     const status = String(b.status || 'Submitted').trim();
     const state = String(b.state || '—').trim().toUpperCase();
     const apLabel = `$${Math.round(ap).toLocaleString('en-US')}`;
     const payload = {
-      username: 'Vithena Financial',
+      username: botName,
       content: `🎉 **${agentName}** from **${agencyName}** — **${apLabel} AP!**`,
       embeds: [
         {
@@ -137,7 +146,7 @@ app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) 
             { name: 'Status', value: status, inline: true },
             { name: 'State', value: state || '—', inline: true },
           ],
-          footer: { text: `${agencyName} · Production Tracker` },
+          footer: { text: `${botName} · Production Tracker` },
           timestamp: new Date().toISOString(),
         },
       ],
@@ -219,13 +228,16 @@ app.get('/api/leaderboard', requireDb, requireAuth, async (_req, res) => {
 // Post formatted Daily AP Leaderboard straight to Discord
 app.post('/api/discord/post-leaderboard', requireDb, requireAuth, async (req, res) => {
   try {
-    const isOwner = req.user?.role === 'owner' || String(req.user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
-    if (!isOwner) return res.status(403).json({ error: 'Owner access required.' });
-    const webhookUrl = String(
-      req.body?.webhookUrl || process.env.DISCORD_LEADERBOARD_WEBHOOK_URL || process.env.DISCORD_POLICY_WEBHOOK_URL || ''
-    ).trim();
-    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
-      return res.status(400).json({ error: 'Discord webhook URL not configured.' });
+    const canPost =
+      isPlatformOwnerUser(req.user) ||
+      Boolean(req.user?.isLeader || req.user?.isAdmin || req.user?.role === 'leader' || req.user?.role === 'owner');
+    if (!canPost) return res.status(403).json({ error: 'Agency leader access required.' });
+    const discordCfg = await resolveAgencyDiscordConfig(pool, req.user);
+    const webhookUrl = String(req.body?.webhookUrl || discordCfg.leaderboardWebhook || '').trim();
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/') && !webhookUrl.startsWith('https://discordapp.com/api/webhooks/')) {
+      return res.status(400).json({
+        error: 'No Discord server is connected for your agency yet. Add your webhook under Business → Customize Agency → Discord.',
+      });
     }
     const rows = Array.isArray(req.body?.producers) ? req.body.producers.slice(0, 10) : [];
     const lines = rows.length
@@ -235,16 +247,17 @@ app.post('/api/discord/post-leaderboard', requireDb, requireAuth, async (req, re
         })
       : ['No submitted policies yet today — first one on the board sets the pace!'];
 
+    const botName = discordCfg.serverName || discordCfg.agencyName;
     const r = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        username: 'Vithena Financial',
+        username: botName,
         embeds: [{
           title: '🏆 Daily AP Leaderboard',
           color: 0x10b981,
           description: lines.join('\n'),
-          footer: { text: 'Vithena Financial · Powered by iAgent' },
+          footer: { text: `${botName} · Powered by iAgent` },
           timestamp: new Date().toISOString(),
         }],
       }),
@@ -260,25 +273,29 @@ app.post('/api/discord/post-leaderboard', requireDb, requireAuth, async (req, re
 // Post Morning Huddle / Dialing Floor reminder to Discord
 app.post('/api/discord/post-huddle', requireDb, requireAuth, async (req, res) => {
   try {
-    const isOwner = req.user?.role === 'owner' || String(req.user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
-    if (!isOwner) return res.status(403).json({ error: 'Owner access required.' });
-    const webhookUrl = String(
-      req.body?.webhookUrl || process.env.DISCORD_ANNOUNCEMENTS_WEBHOOK_URL || process.env.DISCORD_POLICY_WEBHOOK_URL || ''
-    ).trim();
-    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
-      return res.status(400).json({ error: 'Discord webhook URL not configured.' });
+    const canPost =
+      isPlatformOwnerUser(req.user) ||
+      Boolean(req.user?.isLeader || req.user?.isAdmin || req.user?.role === 'leader' || req.user?.role === 'owner');
+    if (!canPost) return res.status(403).json({ error: 'Agency leader access required.' });
+    const discordCfg = await resolveAgencyDiscordConfig(pool, req.user);
+    const webhookUrl = String(req.body?.webhookUrl || discordCfg.announcementsWebhook || '').trim();
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/') && !webhookUrl.startsWith('https://discordapp.com/api/webhooks/')) {
+      return res.status(400).json({
+        error: 'No Discord server is connected for your agency yet. Add your webhook under Business → Customize Agency → Discord.',
+      });
     }
+    const botName = discordCfg.serverName || discordCfg.agencyName;
     const r = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        username: 'Vithena Financial',
+        username: botName,
         content: String(req.body?.message || '☀️ **Morning Huddle starts in 15 minutes!** Hop into **VOICE → Morning Huddle** and pull up **iAgent**.'),
         embeds: [{
           title: '🎧 Daily Call Block & Huddle',
           color: 0x34d399,
           description: 'Bring your top 3 goals, check your **iAgent → Calendar & Tasks**, and lock in your daily activity!',
-          footer: { text: 'Vithena Financial · Powered by iAgent' },
+          footer: { text: `${botName} · Powered by iAgent` },
           timestamp: new Date().toISOString(),
         }],
       }),

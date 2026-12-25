@@ -153,7 +153,7 @@ export function RankingsView({
                 <Building2 className="w-3.5 h-3.5" /> Agencies
               </button>
             </div>
-            {isOwner && (
+            {canEditAgency && (
               <>
                 <button
                   type="button"

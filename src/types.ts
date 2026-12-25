@@ -418,6 +418,11 @@ export interface AgencySettingsConfig {
     bonus: number;
     note?: string;
   }> | null;
+  discordServerName?: string;
+  discordInviteUrl?: string;
+  discordPolicyWebhookUrl?: string;
+  discordLeaderboardWebhookUrl?: string;
+  discordAnnouncementsWebhookUrl?: string;
 }
 
 export const DEFAULT_AGENCY_SETTINGS: AgencySettingsConfig = {
@@ -432,6 +437,11 @@ export const DEFAULT_AGENCY_SETTINGS: AgencySettingsConfig = {
   customNote: '',
   customGrid: null,
   customBonusTiers: null,
+  discordServerName: '',
+  discordInviteUrl: '',
+  discordPolicyWebhookUrl: '',
+  discordLeaderboardWebhookUrl: '',
+  discordAnnouncementsWebhookUrl: '',
 };
 
 export interface CrmAiCallRecord {

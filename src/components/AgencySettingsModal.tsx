@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, Gift, Plus, RotateCcw, Save, SlidersHorizontal, Target, Trash2, X } from 'lucide-react';
+import { Award, Gift, MessageSquare, Plus, RotateCcw, Save, Send, SlidersHorizontal, Target, Trash2, X } from 'lucide-react';
 import {
   COMPENSATION_GRID,
   MONTHLY_BONUS_TIERS,
@@ -20,7 +20,7 @@ export function AgencySettingsModal({
   onClose: () => void;
   onSaved: (config: AgencySettingsConfig, isCustomized: boolean) => void;
 }) {
-  const [tab, setTab] = useState<'goals' | 'commissions' | 'bonuses'>('goals');
+  const [tab, setTab] = useState<'goals' | 'commissions' | 'bonuses' | 'discord'>('goals');
   const [draft, setDraft] = useState<AgencySettingsConfig>(initialConfig);
   const [gridRows, setGridRows] = useState<CompRankTier[]>(
     initialConfig.customGrid && initialConfig.customGrid.length > 0
@@ -33,8 +33,38 @@ export function AgencySettingsModal({
       : MONTHLY_BONUS_TIERS
   );
   const [saving, setSaving] = useState(false);
+  const [testingDiscord, setTestingDiscord] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const testDiscord = async () => {
+    const url = (draft.discordPolicyWebhookUrl || '').trim();
+    if (!url) {
+      setError('Paste your Policy Wins Webhook URL first to send a test message.');
+      return;
+    }
+    setTestingDiscord(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/agency-settings/test-discord', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhookUrl: url,
+          serverName: draft.discordServerName || agencyName,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not reach Discord webhook.');
+      setNotice('Test message sent to your Discord server!');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Test failed.');
+    } finally {
+      setTestingDiscord(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -130,6 +160,7 @@ export function AgencySettingsModal({
             { id: 'goals' as const, label: 'Team Goals', icon: Target },
             { id: 'commissions' as const, label: 'Commission Grid', icon: Award },
             { id: 'bonuses' as const, label: 'Monthly Bonuses', icon: Gift },
+            { id: 'discord' as const, label: 'Discord Server', icon: MessageSquare },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -454,6 +485,98 @@ export function AgencySettingsModal({
                   </button>
                 </div>
               ))}
+            </div>
+          ) : null}
+          {tab === 'discord' ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/25 p-3.5 text-xs text-indigo-100/90 space-y-1">
+                <p className="font-bold text-indigo-300">Connect your own agency Discord server</p>
+                <p className="text-[var(--text-secondary)]">
+                  When connected, all <strong>Post Win to Discord</strong>, <strong>Leaderboard</strong>, and{' '}
+                  <strong>Huddle</strong> buttons from your team route exclusively to your server under your agency name.
+                  To get a webhook: open Discord → Channel Settings → Integrations → Webhooks → Copy Webhook URL.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                    Display Name in Discord
+                  </span>
+                  <input
+                    type="text"
+                    className="glass-input mt-1"
+                    placeholder={agencyName || 'Your Agency Name'}
+                    value={draft.discordServerName || ''}
+                    onChange={(e) => setDraft((d) => ({ ...d, discordServerName: e.target.value }))}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                    Server Invite Link (Optional)
+                  </span>
+                  <input
+                    type="url"
+                    className="glass-input mt-1"
+                    placeholder="https://discord.gg/your-invite"
+                    value={draft.discordInviteUrl || ''}
+                    onChange={(e) => setDraft((d) => ({ ...d, discordInviteUrl: e.target.value }))}
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  Policy Wins Webhook URL (Required for Discord buttons)
+                </span>
+                <div className="flex flex-col sm:flex-row gap-2 mt-1">
+                  <input
+                    type="url"
+                    className="glass-input flex-1 text-xs"
+                    placeholder="https://discord.com/api/webhooks/..."
+                    value={draft.discordPolicyWebhookUrl || ''}
+                    onChange={(e) => setDraft((d) => ({ ...d, discordPolicyWebhookUrl: e.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    disabled={testingDiscord}
+                    onClick={() => void testDiscord()}
+                    className="glass-btn rounded-xl px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer border border-emerald-400/30 text-emerald-300"
+                  >
+                    <Send className="w-3.5 h-3.5" /> {testingDiscord ? 'Sending…' : 'Send Test'}
+                  </button>
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  Leaderboard Channel Webhook (Optional — defaults to Policy Wins)
+                </span>
+                <input
+                  type="url"
+                  className="glass-input mt-1 text-xs"
+                  placeholder="https://discord.com/api/webhooks/..."
+                  value={draft.discordLeaderboardWebhookUrl || ''}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, discordLeaderboardWebhookUrl: e.target.value }))
+                  }
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  Announcements / Huddle Webhook (Optional — defaults to Policy Wins)
+                </span>
+                <input
+                  type="url"
+                  className="glass-input mt-1 text-xs"
+                  placeholder="https://discord.com/api/webhooks/..."
+                  value={draft.discordAnnouncementsWebhookUrl || ''}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, discordAnnouncementsWebhookUrl: e.target.value }))
+                  }
+                />
+              </label>
             </div>
           ) : null}
         </div>

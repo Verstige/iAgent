@@ -31,7 +31,8 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
   const [notice, setNotice] = useState<string | null>(null);
   const isOwner =
     activeUser.role === 'owner' ||
-    String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+    String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com' ||
+    Boolean(activeUser.isLeader || activeUser.isAdmin || activeUser.role === 'leader');
 
   const loadBoard = async () => {
     setLoading(true);
