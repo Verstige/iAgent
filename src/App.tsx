@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Camera,
   Home,
+  Link2,
   LogOut,
   Moon,
   PieChart,
@@ -33,6 +34,7 @@ import { CarriersView } from './components/CarriersView';
 import { CrmView } from './components/CrmView';
 import { DemographicsView } from './components/DemographicsView';
 import { EducationView } from './components/EducationView';
+import { FunnelsView } from './components/FunnelsView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
@@ -88,6 +90,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
   { id: 'tasks', label: 'Tasks', Icon: Bell },
+  { id: 'funnels', label: 'Funnels & Workflows', Icon: Link2 },
   { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
   { id: 'payments', label: 'Payments', Icon: Banknote },
@@ -885,54 +888,70 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Nav Items */}
-              <nav className="flex flex-col gap-1">
-                {navItems.map(({ id, label, Icon }) => {
-                  const active = tab === id;
-                  const isLockedPro =
-                    !canSeeAiOutreach && (id === 'ai_outreach' || id === 'social');
+              {/* Nav Items organized into clean sections */}
+              <nav className="flex flex-col gap-3">
+                {[
+                  { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                  { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
+                  { heading: 'Agency', ids: ['leaderboard', 'rankings', 'business', 'payments'] },
+                  { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
+                ].map((group) => {
+                  const groupItems = navItems.filter((item) => group.ids.includes(item.id));
+                  if (groupItems.length === 0) return null;
                   return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => {
-                        if (isLockedPro) {
-                          pushToast(
-                            `${label} is a PRO Feature`,
-                            'Subscription required to unlock this module.',
-                            'warning'
-                          );
-                          return;
-                        }
-                        if (id === 'onboarding') setOpenExamOnOnboarding(false);
-                        setTab(id);
-                      }}
-                      className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-[13.5px] font-semibold transition-all cursor-pointer ${
-                        active
-                          ? 'primary-glass-btn'
-                          : isLockedPro
-                          ? 'opacity-45 text-[var(--text-muted)] hover:opacity-70'
-                          : 'text-[var(--text-secondary)] hover:bg-white/45 dark:hover:bg-white/8 hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="w-4 h-4" />
-                        {label}
-                      </span>
-                      {isLockedPro ? (
-                        <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
-                          PRO
-                        </span>
-                      ) : id === 'tasks' && openDueCount > 0 ? (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
-                            active ? 'bg-white/25 text-white' : 'bg-rose-500 text-white'
-                          }`}
-                        >
-                          {openDueCount}
-                        </span>
-                      ) : null}
-                    </button>
+                    <div key={group.heading} className="flex flex-col gap-0.5">
+                      <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] opacity-70">
+                        {group.heading}
+                      </div>
+                      {groupItems.map(({ id, label, Icon }) => {
+                        const active = tab === id;
+                        const isLockedPro =
+                          !canSeeAiOutreach && (id === 'ai_outreach' || id === 'social');
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => {
+                              if (isLockedPro) {
+                                pushToast(
+                                  `${label} is a PRO Feature`,
+                                  'Subscription required to unlock this module.',
+                                  'warning'
+                                );
+                                return;
+                              }
+                              if (id === 'onboarding') setOpenExamOnOnboarding(false);
+                              setTab(id);
+                            }}
+                            className={`w-full rounded-2xl px-3.5 py-2 flex items-center justify-between text-[13px] font-semibold transition-all cursor-pointer ${
+                              active
+                                ? 'primary-glass-btn'
+                                : isLockedPro
+                                ? 'opacity-45 text-[var(--text-muted)] hover:opacity-70'
+                                : 'text-[var(--text-secondary)] hover:bg-white/45 dark:hover:bg-white/8 hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <Icon className="w-4 h-4" />
+                              {label}
+                            </span>
+                            {isLockedPro ? (
+                              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
+                                PRO
+                              </span>
+                            ) : id === 'tasks' && openDueCount > 0 ? (
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                                  active ? 'bg-white/25 text-white' : 'bg-rose-500 text-white'
+                                }`}
+                              >
+                                {openDueCount}
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
                   );
                 })}
               </nav>
@@ -1380,6 +1399,10 @@ export default function App() {
           ) : null}
 
           {tab === 'lookup' ? <LookupView /> : null}
+
+          {tab === 'funnels' ? (
+            <FunnelsView activeUser={activeUser} onToast={pushToast} />
+          ) : null}
 
           {tab === 'calendar' ? (
             <CalendarView

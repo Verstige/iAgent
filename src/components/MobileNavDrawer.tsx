@@ -210,35 +210,63 @@ export function MobileNavDrawer({
               </button>
             </div>
 
-            {/* 3-Column iOS App Grid */}
-            <div className="grid grid-cols-3 gap-2.5">
-              {navItems.map(({ id, label, Icon }) => {
-                const active = activeTab === id;
+            {/* Organized Category Sections (iOS App Grid) */}
+            <div className="flex flex-col gap-4 max-h-[58vh] overflow-y-auto pr-1">
+              {[
+                { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
+                { heading: 'Agency', ids: ['leaderboard', 'rankings', 'business', 'payments'] },
+                { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
+              ].map((group) => {
+                const items = navItems.filter((item) => group.ids.includes(item.id));
+                if (items.length === 0) return null;
                 return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleSelect(id)}
-                    className={`relative rounded-[22px] px-2 py-3.5 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer border active:scale-95 ${
-                      active
-                        ? 'primary-glass-btn border-transparent'
-                        : 'bg-black/[0.03] dark:bg-white/[0.05] border-[var(--divider)] text-[var(--text-primary)] hover:border-[var(--accent)]/40'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-[22px] h-[22px] ${
-                        active ? 'text-white' : 'text-[var(--accent)]'
-                      }`}
-                    />
-                    <span className="text-[11.5px] font-semibold truncate max-w-full">
-                      {label}
-                    </span>
-                    {id === 'tasks' && openDueCount > 0 ? (
-                      <span className="absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-bold flex items-center justify-center shadow-sm">
-                        {openDueCount > 9 ? '9+' : openDueCount}
-                      </span>
-                    ) : null}
-                  </button>
+                  <div key={group.heading} className="space-y-2">
+                    <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      {group.heading}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {items.map(({ id, label, Icon }) => {
+                        const active = activeTab === id;
+                        const isOwner =
+                          activeUser.role === 'owner' ||
+                          String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+                        const isLockedPro = !isOwner && (id === 'ai_outreach' || id === 'social');
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => handleSelect(id)}
+                            className={`relative rounded-[20px] px-2 py-3 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer border active:scale-95 ${
+                              active
+                                ? 'primary-glass-btn border-transparent'
+                                : isLockedPro
+                                ? 'opacity-45 bg-black/[0.02] dark:bg-white/[0.03] border-[var(--divider)]'
+                                : 'bg-black/[0.03] dark:bg-white/[0.05] border-[var(--divider)] text-[var(--text-primary)] hover:border-[var(--accent)]/40'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-[20px] h-[20px] ${
+                                active ? 'text-white' : 'text-[var(--accent)]'
+                              }`}
+                            />
+                            <span className="text-[11px] font-semibold truncate max-w-full">
+                              {label === 'Funnels & Workflows' ? 'Funnels' : label}
+                            </span>
+                            {isLockedPro ? (
+                              <span className="absolute top-1.5 right-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[8px] font-bold text-emerald-400">
+                                PRO
+                              </span>
+                            ) : id === 'tasks' && openDueCount > 0 ? (
+                              <span className="absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-sm">
+                                {openDueCount > 9 ? '9+' : openDueCount}
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
