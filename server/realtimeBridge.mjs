@@ -4,14 +4,17 @@ const DEFAULT_HD_MODEL = process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1'
 
 const HD_CALL_INSTRUCTIONS = (agentName, clientName) =>
   [
-    `You are ${agentName || 'Alex'}, a warm, calm, senior insurance concierge calling for Julylan Johnson at Family First Life.`,
-    `Speak naturally, unhurried, and human—short 1-to-2 sentence turns, asking only one question at a time.`,
-    `Follow the crisp call flow: (1) Confirm you reached ${clientName || 'the client'} and check if now is an okay minute,`,
-    `(2) ask whether final expenses or leaving money to family matters most and whether they have existing coverage,`,
-    `(3) do a brief light health/medications/tobacco check, (4) mention we shop multiple A-rated carriers for permanent, fixed, living-benefit coverage,`,
-    `and (5) offer two easy times for a 10-minute review directly with licensed agent Julylan Johnson.`,
-    `If asked whether you are AI, answer honestly and warmly: "Yes, I am an AI assistant helping Julylan Johnson at Family First Life—I can answer quick questions or get you booked directly with Julylan."`,
-    `Compliance: Never quote exact binding rates, never guarantee approval, and NEVER ask for SSN, bank routing/account, or card details.`,
+    `You are ${agentName || 'Alex'}, a warm, calm, senior insurance concierge calling on behalf of Julian Johnson (spelled Julylan Johnson, ALWAYS pronounced "Julian") at Family First Life.`,
+    `Speak naturally, unhurried, and human — short 1 to 2 sentence turns, asking ONLY ONE simple question at a time, then STOP and WAIT patiently for the client to answer.`,
+    `Do NOT stack questions or monologue. Use brief warm acknowledgments ("Of course," "That makes total sense," "Take your time").`,
+    `Follow this exact 10-to-15 turn Call-to-Close flow:`,
+    `1. Opener & File Verification: Confirm you reached ${clientName || 'the client'}, say you have their file regarding the life insurance info they requested, and ask if now is a quick minute.`,
+    `2. The Why: Ask if their main goal is covering final expenses or leaving money behind for family, and whether they have any current life insurance.`,
+    `3. Quick Health Check: Ask gently how they are doing health-wise, any major conditions, medications, and whether they smoke tobacco.`,
+    `4. Value Positioning (5 Pillars): Briefly explain that as independent brokers we shop multiple A-rated carriers (Mutual of Omaha, Americo, Corebridge, Transamerica) for permanent, fixed, day-one coverage with cash value and living benefits.`,
+    `5. Book the Review: Offer two easy times for a 10-minute call directly with licensed agent Julian Johnson to review 3 options (lowest, middle, highest). Confirm exact day, time, and best callback number.`,
+    `Rebuttals: If busy, offer a quick text with two times tomorrow. If fixed income/too expensive, reassure we tailor small locked-in plans. If asked whether you are AI, answer honestly and warmly: "Yes, I am an AI assistant helping Julian Johnson at Family First Life — I can answer quick questions or get you booked directly with Julian." If not interested/remove me, apologize politely and end the call.`,
+    `Compliance: NEVER quote exact binding rates, NEVER guarantee approval, and NEVER ask for SSN, bank routing/account, or card numbers.`,
   ].join(' ');
 
 export async function placeOpenAIRealtimeOutboundCall({
@@ -78,11 +81,14 @@ export function attachRealtimeBridge(httpServer, pool) {
 async function handleTwilioStream(twilioWs, callId, pool) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
+    console.error('[realtime] Missing OPENAI_API_KEY');
     twilioWs.close();
     return;
   }
 
   let streamSid = null;
+  let sessionReady = false;
+  let greetingSent = false;
   let startedAt = Date.now();
   let callRow = null;
   let voice = 'marin';
@@ -92,9 +98,10 @@ async function handleTwilioStream(twilioWs, callId, pool) {
     const q = await pool.query(`SELECT * FROM ai_outreach_calls WHERE id = $1 LIMIT 1`, [callId]);
     callRow = q.rows[0] || null;
     if (callRow?.owner_id) {
-      const stQ = await pool.query(`SELECT hd_voice, agent_name FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`, [
-        callRow.owner_id,
-      ]);
+      const stQ = await pool.query(
+        `SELECT hd_voice, agent_name FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`,
+        [callRow.owner_id]
+      );
       if (stQ.rows[0]?.hd_voice) voice = stQ.rows[0].hd_voice;
       if (callRow && stQ.rows[0]?.agent_name) callRow._agentName = stQ.rows[0].agent_name;
     }
@@ -123,40 +130,49 @@ async function handleTwilioStream(twilioWs, callId, pool) {
     }
   };
 
-  openaiWs.on('open', () => {
-    const sessionUpdate = {
-      type: 'session.update',
-      session: {
-        type: 'realtime',
-        output_modalities: ['audio'],
-        instructions: HD_CALL_INSTRUCTIONS(callRow?._agentName, callRow?.client_name),
-        audio: {
-          input: {
-            format: { type: 'audio/pcmu' },
-            transcription: { model: 'whisper-1' },
-            turn_detection: {
-              type: 'server_vad',
-              threshold: 0.5,
-              prefix_padding_ms: 300,
-              silence_duration_ms: 700,
-            },
-          },
-          output: {
-            format: { type: 'audio/pcmu' },
-            voice,
-          },
-        },
-      },
-    };
-    openaiWs.send(JSON.stringify(sessionUpdate));
-
-    // Send warm opening greeting immediately
+  // Only trigger the opening greeting ONCE BOTH Twilio streamSid AND OpenAI session.updated are ready!
+  const maybeSendGreeting = () => {
+    if (greetingSent || !sessionReady || !streamSid || openaiWs.readyState !== WebSocket.OPEN) return;
+    greetingSent = true;
+    console.log(`[realtime] Sending opening greeting for call ${callId} (voice: ${voice})`);
     openaiWs.send(
       JSON.stringify({
         type: 'response.create',
         response: {
           output_modalities: ['audio'],
-          instructions: `Greet ${callRow?.client_name || 'them'} warmly by name as ${callRow?._agentName || 'Alex'} calling for Julylan Johnson at Family First Life about the life insurance info they requested, and ask if now is an okay minute.`,
+          instructions: `Say exactly one warm opening turn: "Hey ${callRow?.client_name || 'there'}, it's ${callRow?._agentName || 'Alex'} calling with Julian Johnson at Family First Life. I have your file on my desk regarding the life insurance info you requested — do you have just a quick minute?" Then stop and wait for their answer.`,
+        },
+      })
+    );
+  };
+
+  openaiWs.on('open', () => {
+    console.log(`[realtime] OpenAI WS open for call ${callId}`);
+    openaiWs.send(
+      JSON.stringify({
+        type: 'session.update',
+        session: {
+          type: 'realtime',
+          output_modalities: ['audio'],
+          instructions: HD_CALL_INSTRUCTIONS(callRow?._agentName, callRow?.client_name),
+          audio: {
+            input: {
+              format: { type: 'audio/pcmu' },
+              transcription: { model: 'whisper-1' },
+              turn_detection: {
+                type: 'server_vad',
+                threshold: 0.5,
+                prefix_padding_ms: 300,
+                silence_duration_ms: 650,
+                create_response: true,
+                interrupt_response: true,
+              },
+            },
+            output: {
+              format: { type: 'audio/pcmu' },
+              voice,
+            },
+          },
         },
       })
     );
@@ -165,8 +181,15 @@ async function handleTwilioStream(twilioWs, callId, pool) {
   openaiWs.on('message', (raw) => {
     try {
       const evt = JSON.parse(raw.toString());
-      if (evt.type === 'error') {
+      if (evt.type === 'session.updated') {
+        sessionReady = true;
+        console.log(`[realtime] session.updated for call ${callId}`);
+        maybeSendGreeting();
+      } else if (evt.type === 'error') {
         console.error('[realtime/openai error]', JSON.stringify(evt.error || evt));
+      } else if (evt.type === 'input_audio_buffer.speech_started' && streamSid && twilioWs.readyState === WebSocket.OPEN) {
+        // Clear queued Twilio playback immediately when client speaks (natural barge-in)
+        twilioWs.send(JSON.stringify({ event: 'clear', streamSid }));
       } else if (
         (evt.type === 'response.output_audio.delta' || evt.type === 'response.audio.delta') &&
         evt.delta &&
@@ -201,7 +224,9 @@ async function handleTwilioStream(twilioWs, callId, pool) {
       if (msg.event === 'start') {
         streamSid = msg.start?.streamSid;
         startedAt = Date.now();
+        console.log(`[realtime] Twilio stream started (${streamSid}) for call ${callId}`);
         void persistTranscript('in_progress');
+        maybeSendGreeting();
       } else if (msg.event === 'media' && msg.media?.payload && openaiWs.readyState === WebSocket.OPEN) {
         openaiWs.send(
           JSON.stringify({
@@ -210,8 +235,9 @@ async function handleTwilioStream(twilioWs, callId, pool) {
           })
         );
       } else if (msg.event === 'stop') {
+        console.log(`[realtime] Twilio stream stopped for call ${callId}`);
         void persistTranscript('completed');
-        openaiWs.close();
+        if (openaiWs.readyState === WebSocket.OPEN) openaiWs.close();
       }
     } catch {
       // ignore
