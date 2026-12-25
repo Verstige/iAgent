@@ -8,6 +8,7 @@ const CYCLE_DAYS = 30;
 // Twilio 10DLC SMS + carrier pass-through + OpenAI ≈ $0.015/msg
 export const CREDIT_COSTS = {
   ai_call_per_min: 5,
+  ai_call_hd_per_min: 10,
   ai_call_summary: 1,
   ai_sms_send: 1,
   ai_sms_draft: 1,

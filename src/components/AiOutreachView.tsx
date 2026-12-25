@@ -110,6 +110,8 @@ interface OutreachSettings {
   maxDailyCalls: number;
   maxAttemptsPerLead: number;
   recordCalls: boolean;
+  voiceEngine?: 'standard' | 'hd';
+  hdVoice?: string;
 }
 
 interface QueueItem {
@@ -191,6 +193,8 @@ const DEFAULT_SETTINGS: OutreachSettings = {
   maxDailyCalls: 25,
   maxAttemptsPerLead: 3,
   recordCalls: true,
+  voiceEngine: 'standard',
+  hdVoice: 'marin',
 };
 
 type SubTab = 'queue' | 'calls' | 'sms' | 'briefing' | 'billing' | 'settings';
@@ -1885,6 +1889,63 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               onChange={(e) => setSettings((s) => ({ ...s, smsTemplateFirstTouch: e.target.value }))}
               className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
             />
+          </div>
+
+          <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/5 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold">iAgent Voice Engine Tier</div>
+                <div className="text-[11px] opacity-65">
+                  Switch live between Standard and Flagship HD voice models anytime.
+                </div>
+              </div>
+              <GlassBadge tone={settings.voiceEngine === 'hd' ? 'violet' : 'green'}>
+                {settings.voiceEngine === 'hd' ? 'Flagship HD · 10 cr/min' : 'Standard · 5 cr/min'}
+              </GlassBadge>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setSettings((s) => ({ ...s, voiceEngine: 'standard' }))}
+                className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                  (settings.voiceEngine || 'standard') === 'standard'
+                    ? 'border-emerald-400 bg-emerald-500/15'
+                    : 'border-black/10 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                }`}
+              >
+                <div className="text-xs font-bold">iAgent Voice Standard</div>
+                <div className="mt-0.5 text-[11px] opacity-70">Natural, reliable, best value · 5 credits/min</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettings((s) => ({ ...s, voiceEngine: 'hd' }))}
+                className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                  settings.voiceEngine === 'hd'
+                    ? 'border-violet-400 bg-violet-500/15'
+                    : 'border-black/10 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                }`}
+              >
+                <div className="text-xs font-bold">iAgent Voice HD (Flagship)</div>
+                <div className="mt-0.5 text-[11px] opacity-70">Ultra-human tone &amp; pause handling · 10 credits/min</div>
+              </button>
+            </div>
+            {settings.voiceEngine === 'hd' && (
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold opacity-70">Flagship HD Voice</label>
+                <select
+                  value={settings.hdVoice || 'marin'}
+                  onChange={(e) => setSettings((s) => ({ ...s, hdVoice: e.target.value }))}
+                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                >
+                  <option value="marin">Marin — Warm, Natural (Female)</option>
+                  <option value="coral">Coral — Bright, Friendly (Female)</option>
+                  <option value="shimmer">Shimmer — Soft, Calm (Female)</option>
+                  <option value="sage">Sage — Poised, Clear (Neutral)</option>
+                  <option value="cedar">Cedar — Smooth, Confident (Male)</option>
+                  <option value="ash">Ash — Relaxed, Authentic (Male)</option>
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4">

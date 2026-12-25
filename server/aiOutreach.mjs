@@ -36,8 +36,13 @@ export async function initAiOutreachSchema(pool) {
       max_daily_calls INTEGER NOT NULL DEFAULT 25,
       max_attempts_per_lead INTEGER NOT NULL DEFAULT 3,
       record_calls BOOLEAN NOT NULL DEFAULT TRUE,
+      voice_engine TEXT NOT NULL DEFAULT 'standard',
+      hd_voice TEXT NOT NULL DEFAULT 'marin',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE ai_outreach_settings ADD COLUMN IF NOT EXISTS voice_engine TEXT NOT NULL DEFAULT 'standard';
+    ALTER TABLE ai_outreach_settings ADD COLUMN IF NOT EXISTS hd_voice TEXT NOT NULL DEFAULT 'marin';
 
     CREATE TABLE IF NOT EXISTS ai_outreach_queue (
       id TEXT PRIMARY KEY,
@@ -156,6 +161,8 @@ function mapSettings(row) {
       maxDailyCalls: 25,
       maxAttemptsPerLead: 3,
       recordCalls: true,
+      voiceEngine: 'standard',
+      hdVoice: 'marin',
     };
   }
   return {
@@ -178,6 +185,8 @@ function mapSettings(row) {
     maxDailyCalls: row.max_daily_calls,
     maxAttemptsPerLead: row.max_attempts_per_lead,
     recordCalls: row.record_calls,
+    voiceEngine: row.voice_engine || 'standard',
+    hdVoice: row.hd_voice || 'marin',
     updatedAt: row.updated_at,
   };
 }
@@ -505,8 +514,8 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           elevenlabs_agent_id, elevenlabs_phone_number_id, elevenlabs_voice_id,
           twilio_from_number, agent_name, agent_persona, sms_template_first_touch,
           calling_hours_start, calling_hours_end, timezone,
-          max_daily_calls, max_attempts_per_lead, record_calls, updated_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW())
+          max_daily_calls, max_attempts_per_lead, record_calls, voice_engine, hd_voice, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
         ON CONFLICT (owner_id) DO UPDATE SET
           enabled = EXCLUDED.enabled,
           auto_dial_enabled = EXCLUDED.auto_dial_enabled,
@@ -527,6 +536,8 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           max_daily_calls = EXCLUDED.max_daily_calls,
           max_attempts_per_lead = EXCLUDED.max_attempts_per_lead,
           record_calls = EXCLUDED.record_calls,
+          voice_engine = EXCLUDED.voice_engine,
+          hd_voice = EXCLUDED.hd_voice,
           updated_at = NOW()
         `,
         [
@@ -550,6 +561,8 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           Math.max(1, Math.min(500, Number(b.maxDailyCalls) || 25)),
           Math.max(1, Math.min(10, Number(b.maxAttemptsPerLead) || 3)),
           b.recordCalls !== false,
+          b.voiceEngine === 'hd' ? 'hd' : 'standard',
+          String(b.hdVoice || 'marin').trim(),
         ]
       );
       const settings = await loadSettings(req.user.id);
@@ -729,10 +742,11 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
       if (!clientPhone) {
         return res.status(400).json({ error: 'Client phone number is required to place an AI call.' });
       }
+      const callCost = settings.voiceEngine === 'hd' ? CREDIT_COSTS.ai_call_hd_per_min : CREDIT_COSTS.ai_call_per_min;
       const creditCheck = await consumeCredits(pool, req.user, {
-        action: 'ai_call_outbound',
-        amount: CREDIT_COSTS.ai_call_per_min,
-        meta: { clientName, clientPhone },
+        action: settings.voiceEngine === 'hd' ? 'ai_call_outbound_hd' : 'ai_call_outbound',
+        amount: callCost,
+        meta: { clientName, clientPhone, voiceEngine: settings.voiceEngine },
       });
       if (!creditCheck.allowed) {
         return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
