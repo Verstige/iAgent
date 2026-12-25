@@ -21,6 +21,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { AdminView } from './components/AdminView';
@@ -35,6 +36,7 @@ import { EducationView } from './components/EducationView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
+import { LeaderboardView } from './components/LeaderboardView';
 import { LookupView } from './components/LookupView';
 import { MobileNavDrawer } from './components/MobileNavDrawer';
 import { NotificationCenter } from './components/NotificationCenter';
@@ -89,6 +91,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
   { id: 'payments', label: 'Payments', Icon: Banknote },
+  { id: 'leaderboard', label: 'Leaderboard', Icon: Trophy },
   { id: 'rankings', label: 'Rankings', Icon: Award },
   { id: 'demographics', label: 'Demographics', Icon: PieChart },
   { id: 'business', label: 'Business', Icon: BarChart3 },
@@ -1142,6 +1145,10 @@ export default function App() {
               overrideEst={businessMetrics.overrideEst}
               onOpenRankings={() => setTab('rankings')}
             />
+          ) : null}
+
+          {tab === 'leaderboard' ? (
+            <LeaderboardView activeUser={activeUser} />
           ) : null}
 
           {tab === 'rankings' ? (

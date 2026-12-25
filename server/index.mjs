@@ -172,8 +172,8 @@ app.get('/api/leaderboard', requireDb, requireAuth, async (_req, res) => {
       for (const c of clients) {
         const status = String(c?.policy?.status || '').toLowerCase();
         const stage = String(c?.stage || '').toLowerCase();
-        if (['issued', 'submitted', 'pending_uw', 'approved'].includes(status) || ['issued', 'app_submitted', 'pending_uw'].includes(stage)) {
-          const prem = Number(c?.policy?.monthlyPremium || 0);
+        if (status === 'issued' || stage === 'issued') {
+          const prem = Number(c?.policy?.monthlyPremium || c?.monthlyBudget || 0);
           if (prem > 0) {
             policies += 1;
             monthly += prem;

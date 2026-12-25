@@ -26,6 +26,7 @@ export type AppTab =
   | 'business'
   | 'payments'
   | 'rankings'
+  | 'leaderboard'
   | 'demographics'
   | 'onboarding'
   | 'education'
