@@ -1594,10 +1594,35 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
             extracted_data = jsonb_set(COALESCE(extracted_data, '{}'::jsonb), '{answeredBy}', to_jsonb($3::text), true),
             ended_at = CASE WHEN $4 THEN COALESCE(ended_at, NOW()) ELSE ended_at END
         WHERE external_call_id = $5 OR client_phone = $6
-        RETURNING id
+        RETURNING id, owner_id, client_id, client_name, client_phone
         `,
         [nextStatus, Math.round(durationSec), answeredBy || 'unknown', isDone, callSid, String(b.To || '').trim()]
       );
+
+      // Missed-Call Text-Back (fires only when auto_sms_enabled master override is ON)
+      if (q.rowCount > 0 && (nextStatus === 'no_answer' || nextStatus === 'voicemail')) {
+        const callRow = q.rows[0];
+        const stQ = await pool.query(`SELECT * FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`, [callRow.owner_id]);
+        if (stQ.rowCount > 0 && stQ.rows[0].auto_sms_enabled && callRow.client_phone) {
+          const settings = mapSettings(stQ.rows[0]);
+          const first = String(callRow.client_name || 'there').split(/\s+/)[0];
+          const textBody = `Hi ${first}, sorry I just missed you! This is ${settings.agentName} following up on your coverage request. Is later today or tomorrow easier for a quick 5-minute chat? Reply STOP to opt out.`;
+          try {
+            const sent = await sendTwilioSms({
+              fromNumber: settings.twilioFromNumber,
+              toNumber: callRow.client_phone,
+              body: textBody,
+            });
+            await pool.query(
+              `INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id) VALUES ($1,$2,$3,$4,$5,'outbound',$6,TRUE,$7,$8)`,
+              [makeId('msg'), callRow.owner_id, callRow.client_id, callRow.client_name, callRow.client_phone, textBody, sent.status, sent.externalMessageId]
+            );
+          } catch {
+            // Do not fail Twilio status webhook on SMS error
+          }
+        }
+      }
+
       return res.status(200).json({ ok: true, matched: q.rowCount > 0, status: nextStatus, answeredBy: answeredBy || null });
     } catch (err) {
       console.error('[ai-outreach/webhooks/twilio-status]', err.message);

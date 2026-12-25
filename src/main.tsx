@@ -1,13 +1,28 @@
 import { ClientReviewView } from './components/ClientReviewView'
 import { IntakeView } from './components/IntakeView'
+import { PublicFunnelPage } from './components/PublicFunnelPage'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 
+const bookMatch = location.pathname.match(/^\/book\/([^/]+)\/?$/);
+const quoteMatch = location.pathname.match(/^\/quote\/([^/]+)\/?$/);
+const params = new URLSearchParams(location.search);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {new URLSearchParams(location.search).get('review') ? <ClientReviewView token={new URLSearchParams(location.search).get('review')!} /> : new URLSearchParams(location.search).get('intake') ? <IntakeView token={new URLSearchParams(location.search).get('intake')!} /> : <App />}
+    {bookMatch ? (
+      <PublicFunnelPage mode="book" agentId={decodeURIComponent(bookMatch[1])} />
+    ) : quoteMatch ? (
+      <PublicFunnelPage mode="quote" agentId={decodeURIComponent(quoteMatch[1])} />
+    ) : params.get('review') ? (
+      <ClientReviewView token={params.get('review')!} />
+    ) : params.get('intake') ? (
+      <IntakeView token={params.get('intake')!} />
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 )
 

@@ -3,6 +3,7 @@ import { mountIntake } from './intake.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import { initBillingSchema, mountBilling } from './billing.mjs';
+import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
 import express from 'express';
 import helmet from 'helmet';
 import fs from 'node:fs';
@@ -99,6 +100,7 @@ mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
 mountAiOutreach(app, pool, requireDb, requireAuth);
 mountBilling(app, pool, requireDb, requireAuth);
+mountGhlFeatures(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
 app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) => {
@@ -1129,6 +1131,7 @@ async function start() {
     await initSchema(pool);
     await initAiOutreachSchema(pool);
     await initBillingSchema(pool);
+    await initGhlSchema(pool);
     startAiOutreachScheduler(pool);
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
