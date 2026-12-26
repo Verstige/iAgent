@@ -2,7 +2,7 @@ import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
-import { initBillingSchema, mountBilling } from './billing.mjs';
+import { handleStripeWebhook, initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
 import {
   isPlatformOwnerUser,
@@ -43,6 +43,12 @@ app.use(
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
   })
+);
+// Stripe webhook requires raw body for HMAC signature verification (must be BEFORE express.json)
+app.post(
+  '/api/billing/stripe/webhook',
+  express.raw({ type: 'application/json' }),
+  (req, res) => handleStripeWebhook(req, res, pool)
 );
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: false }));

@@ -1,4 +1,19 @@
 import crypto from 'node:crypto';
+import Stripe from 'stripe';
+
+function getStripe() {
+  const key = String(process.env.STRIPE_SECRET_KEY || '').trim();
+  if (!key) return null;
+  return new Stripe(key);
+}
+
+function getAppBaseUrl(req) {
+  const envUrl = String(process.env.PUBLIC_APP_URL || process.env.APP_URL || '').trim();
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+  const proto = req?.headers?.['x-forwarded-proto'] || req?.protocol || 'https';
+  const host = req?.headers?.host || 'iagentsystem.com';
+  return `${proto}://${host}`;
+}
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 const CYCLE_DAYS = 30;
@@ -77,7 +92,7 @@ export const BILLING_PLANS = [
       'Everything in Pro',
       '4,500 AI Outreach credits / 30 days',
       '~900 AI call mins across your agency flow',
-      'Priority onboarding & Whop agency licensing',
+      'Priority onboarding & agency team licensing',
     ],
   },
 ];
@@ -141,6 +156,9 @@ export async function initBillingSchema(pool) {
       meta JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT NOT NULL DEFAULT '';
   `);
 }
 
@@ -282,7 +300,138 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       plans: publicPlans(),
       packs: publicPacks(),
       creditCosts: CREDIT_COSTS,
+      stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
     });
+  });
+
+  // Stripe Checkout: creates hosted Checkout Session for a subscription plan OR one-time credit pack
+  app.post('/api/billing/stripe/checkout', requireDb, requireAuth, async (req, res) => {
+    const stripe = getStripe();
+    if (!stripe) {
+      return res.status(400).json({ error: 'Stripe is not configured yet. Add STRIPE_SECRET_KEY first.' });
+    }
+    try {
+      const planId = req.body?.planId ? String(req.body.planId).trim() : '';
+      const packId = req.body?.packId ? String(req.body.packId).trim() : '';
+      if (!planId && !packId) {
+        return res.status(400).json({ error: 'planId or packId is required.' });
+      }
+      const row = await ensureBillingRow(pool, req.user);
+      const baseUrl = getAppBaseUrl(req);
+      let customerId = String(row?.stripe_customer_id || '').trim();
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: req.user.email,
+          name: req.user.name || undefined,
+          metadata: { userId: req.user.id, agencyName: req.user.agencyName || '' },
+        });
+        customerId = customer.id;
+        await pool.query(
+          `UPDATE user_billing SET stripe_customer_id = $1, updated_at = NOW() WHERE user_id = $2`,
+          [customerId, req.user.id]
+        );
+      }
+
+      if (packId) {
+        const pack = CREDIT_PACKS.find((p) => p.id === packId);
+        if (!pack) return res.status(404).json({ error: 'Credit pack not found.' });
+        const envPriceId = String(process.env[`STRIPE_PRICE_${pack.id.toUpperCase()}`] || '').trim();
+        const session = await stripe.checkout.sessions.create({
+          mode: 'payment',
+          customer: customerId,
+          line_items: [
+            envPriceId
+              ? { price: envPriceId, quantity: 1 }
+              : {
+                  price_data: {
+                    currency: 'usd',
+                    unit_amount: Math.round(pack.price * 100),
+                    product_data: {
+                      name: `iAgent ${pack.name} Top-Up`,
+                      description: `${pack.credits.toLocaleString()} non-expiring AI Outreach credits`,
+                    },
+                  },
+                  quantity: 1,
+                },
+          ],
+          metadata: {
+            kind: 'credit_pack',
+            userId: req.user.id,
+            packId: pack.id,
+            credits: String(pack.credits),
+          },
+          success_url: `${baseUrl}/?billing=success&pack=${encodeURIComponent(pack.id)}`,
+          cancel_url: `${baseUrl}/?billing=canceled`,
+        });
+        return res.json({ url: session.url, sessionId: session.id });
+      }
+
+      const plan = BILLING_PLANS.find((p) => p.id === planId);
+      if (!plan) return res.status(404).json({ error: 'Plan not found.' });
+      const envPriceId = String(process.env[`STRIPE_PRICE_${plan.id.toUpperCase()}`] || '').trim();
+      const session = await stripe.checkout.sessions.create({
+        mode: 'subscription',
+        customer: customerId,
+        allow_promotion_codes: true,
+        line_items: [
+          envPriceId
+            ? { price: envPriceId, quantity: 1 }
+            : {
+                price_data: {
+                  currency: 'usd',
+                  unit_amount: Math.round(plan.priceMonthly * 100),
+                  recurring: { interval: 'month' },
+                  product_data: {
+                    name: `iAgent ${plan.name} Plan`,
+                    description: `${plan.monthlyCredits.toLocaleString()} AI Outreach credits / month`,
+                  },
+                },
+                quantity: 1,
+              },
+        ],
+        subscription_data: {
+          metadata: {
+            userId: req.user.id,
+            planId: plan.id,
+          },
+        },
+        metadata: {
+          kind: 'subscription',
+          userId: req.user.id,
+          planId: plan.id,
+        },
+        success_url: `${baseUrl}/?billing=success&plan=${encodeURIComponent(plan.id)}`,
+        cancel_url: `${baseUrl}/?billing=canceled`,
+      });
+      return res.json({ url: session.url, sessionId: session.id });
+    } catch (err) {
+      console.error('[billing/stripe/checkout]', err);
+      return res.status(500).json({ error: err?.message || 'Could not start Stripe checkout.' });
+    }
+  });
+
+  // Stripe Billing Portal: self-serve card updates, plan changes & cancellation
+  app.post('/api/billing/stripe/portal', requireDb, requireAuth, async (req, res) => {
+    const stripe = getStripe();
+    if (!stripe) {
+      return res.status(400).json({ error: 'Stripe is not configured yet.' });
+    }
+    try {
+      const row = await ensureBillingRow(pool, req.user);
+      const customerId = String(row?.stripe_customer_id || '').trim();
+      if (!customerId) {
+        return res.status(400).json({ error: 'No Stripe customer found for this account yet.' });
+      }
+      const baseUrl = getAppBaseUrl(req);
+      const session = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: `${baseUrl}/`,
+      });
+      return res.json({ url: session.url });
+    } catch (err) {
+      console.error('[billing/stripe/portal]', err);
+      return res.status(500).json({ error: err?.message || 'Could not open billing portal.' });
+    }
   });
 
   app.get('/api/billing/me', requireDb, requireAuth, async (req, res) => {
@@ -314,7 +463,7 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       const q = await pool.query(`
         SELECT u.id, u.name, u.email, u.role, u.agency_name,
                b.plan_id, b.status, b.monthly_credits, b.credits_used, b.addon_credits, b.cycle_ends_at,
-               b.whop_membership_id
+               b.whop_membership_id, b.stripe_customer_id, b.stripe_subscription_id
         FROM users u
         LEFT JOIN user_billing b ON b.user_id = u.id
         ORDER BY u.created_at DESC
@@ -329,7 +478,8 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
           const isPaid = Boolean(
             hasBillingRow &&
               r.status === 'active' &&
-              String(r.whop_membership_id || '').trim().length > 0
+              (String(r.stripe_subscription_id || '').trim().length > 0 ||
+                String(r.whop_membership_id || '').trim().length > 0)
           );
           if (!hasBillingRow) {
             return {
@@ -486,4 +636,115 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       return res.status(500).json({ error: 'Whop webhook failed.' });
     }
   });
+}
+
+// Raw-body Stripe webhook handler (mounted BEFORE express.json() in server/index.mjs)
+export async function handleStripeWebhook(req, res, pool) {
+  const stripe = getStripe();
+  if (!stripe) return res.status(400).json({ error: 'Stripe not configured.' });
+  const sig = req.headers['stripe-signature'];
+  const webhookSecret = String(process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  let event;
+  try {
+    if (webhookSecret && sig) {
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } else if (webhookSecret) {
+      return res.status(400).json({ error: 'Missing stripe-signature header.' });
+    } else {
+      event = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body || '{}'));
+    }
+  } catch (err) {
+    console.error('[stripe/webhook] signature error:', err.message);
+    return res.status(400).json({ error: `Webhook signature verification failed: ${err.message}` });
+  }
+
+  try {
+    const type = event?.type || '';
+    const obj = event?.data?.object || {};
+
+    if (type === 'checkout.session.completed') {
+      const meta = obj.metadata || {};
+      const userId = String(meta.userId || '').trim();
+      const customerId = String(obj.customer || '').trim();
+      const subId = String(obj.subscription || '').trim();
+      if (!userId) return res.json({ received: true, skipped: 'no_userId' });
+
+      await ensureBillingRow(pool, { id: userId, role: 'agent' });
+
+      if (meta.kind === 'credit_pack') {
+        const pack = CREDIT_PACKS.find((p) => p.id === meta.packId);
+        const credits = pack ? pack.credits : Math.max(0, Number(meta.credits) || 0);
+        if (credits > 0) {
+          await pool.query(
+            `UPDATE user_billing
+             SET addon_credits = addon_credits + $1,
+                 stripe_customer_id = COALESCE(NULLIF($2, ''), stripe_customer_id),
+                 updated_at = NOW()
+             WHERE user_id = $3`,
+            [credits, customerId, userId]
+          );
+        }
+        return res.json({ received: true, credited: credits });
+      }
+
+      if (meta.kind === 'subscription' || obj.mode === 'subscription') {
+        const plan = getPlanById(meta.planId || 'starter');
+        await pool.query(
+          `UPDATE user_billing
+           SET plan_id = $1,
+               monthly_credits = $2,
+               status = 'active',
+               credits_used = 0,
+               cycle_started_at = NOW(),
+               cycle_ends_at = NOW() + INTERVAL '30 days',
+               stripe_customer_id = COALESCE(NULLIF($3, ''), stripe_customer_id),
+               stripe_subscription_id = COALESCE(NULLIF($4, ''), stripe_subscription_id),
+               updated_at = NOW()
+           WHERE user_id = $5`,
+          [plan.id, plan.monthlyCredits, customerId, subId, userId]
+        );
+        return res.json({ received: true, plan: plan.id });
+      }
+    }
+
+    if (type === 'invoice.paid') {
+      const subId = String(obj.subscription || '').trim();
+      const customerId = String(obj.customer || '').trim();
+      if (subId || customerId) {
+        await pool.query(
+          `UPDATE user_billing
+           SET status = 'active',
+               credits_used = 0,
+               cycle_started_at = NOW(),
+               cycle_ends_at = NOW() + INTERVAL '30 days',
+               updated_at = NOW()
+           WHERE (stripe_subscription_id = $1 AND $1 <> '')
+              OR (stripe_customer_id = $2 AND $2 <> '')`,
+          [subId, customerId]
+        );
+      }
+      return res.json({ received: true });
+    }
+
+    if (type === 'customer.subscription.deleted' || type === 'customer.subscription.updated') {
+      const subId = String(obj.id || '').trim();
+      const st = String(obj.status || '').toLowerCase();
+      const active = type === 'customer.subscription.updated' && (st === 'active' || st === 'trialing');
+      if (subId) {
+        await pool.query(
+          `UPDATE user_billing
+           SET status = $1,
+               updated_at = NOW()
+           WHERE stripe_subscription_id = $2`,
+          [active ? 'active' : 'inactive', subId]
+        );
+      }
+      return res.json({ received: true, status: active ? 'active' : 'inactive' });
+    }
+
+    return res.json({ received: true, ignored: type });
+  } catch (err) {
+    console.error('[stripe/webhook] handler error:', err);
+    return res.status(500).json({ error: 'Stripe webhook handler failed.' });
+  }
 }

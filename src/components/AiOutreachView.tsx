@@ -1614,20 +1614,37 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     </ul>
                   </div>
                   <div className="mt-4">
-                    {p.checkoutUrl ? (
-                      <a
-                        href={p.checkoutUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex w-full items-center justify-center rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
-                      >
-                        {isCurrent ? 'Manage on Whop' : `Select ${p.name} on Whop`}
-                      </a>
-                    ) : (
-                      <GlassButton className="w-full" variant={isCurrent ? 'secondary' : 'primary'} disabled>
-                        {isCurrent ? 'Current Plan' : 'Add WHOP_URL in .env'}
-                      </GlassButton>
-                    )}
+                    <GlassButton
+                      className="w-full"
+                      variant={isCurrent ? 'secondary' : 'primary'}
+                      onClick={async () => {
+                        try {
+                          const endpoint = isCurrent
+                            ? '/api/billing/stripe/portal'
+                            : '/api/billing/stripe/checkout';
+                          const res = await fetch(endpoint, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(isCurrent ? {} : { planId: p.id }),
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (res.ok && data.url) {
+                            window.location.href = data.url;
+                            return;
+                          }
+                          if (p.checkoutUrl) {
+                            window.open(p.checkoutUrl, '_blank', 'noreferrer');
+                            return;
+                          }
+                          alert(data.error || 'Stripe checkout is not configured yet.');
+                        } catch {
+                          alert('Could not start checkout. Please try again.');
+                        }
+                      }}
+                    >
+                      {isCurrent ? 'Manage Subscription' : `Upgrade to ${p.name}`}
+                    </GlassButton>
                   </div>
                 </GlassCard>
               );
@@ -1648,18 +1665,34 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     <div className="text-sm font-bold">{pk.name}</div>
                     <div className="text-xs opacity-65">${pk.price} one-time</div>
                   </div>
-                  {pk.checkoutUrl ? (
-                    <a
-                      href={pk.checkoutUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-full bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
-                    >
-                      Buy
-                    </a>
-                  ) : (
-                    <GlassBadge tone="amber">Set URL</GlassBadge>
-                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/billing/stripe/checkout', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ packId: pk.id }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok && data.url) {
+                          window.location.href = data.url;
+                          return;
+                        }
+                        if (pk.checkoutUrl) {
+                          window.open(pk.checkoutUrl, '_blank', 'noreferrer');
+                          return;
+                        }
+                        alert(data.error || 'Stripe checkout is not configured yet.');
+                      } catch {
+                        alert('Could not start checkout. Please try again.');
+                      }
+                    }}
+                    className="rounded-full bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                  >
+                    Buy
+                  </button>
                 </div>
               ))}
             </div>
