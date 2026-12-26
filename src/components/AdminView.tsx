@@ -78,6 +78,7 @@ export function AdminView({
     planName: string;
     monthlyPrice: number;
     status: string;
+    isPaid?: boolean;
     monthlyCredits: number;
     creditsUsed: number;
     addonCredits: number;
@@ -619,15 +620,15 @@ export function AdminView({
               <p className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
                 {formatCurrency(
                   customers
-                    .filter((c) => c.status === 'active')
+                    .filter((c) => c.isPaid && c.status === 'active')
                     .reduce((sum, c) => sum + (Number(c.monthlyPrice) || 0), 0)
                 )}
               </p>
             </GlassCard>
             <GlassCard className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Active Subscribers</p>
+              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Paid Subscribers</p>
               <p className="text-2xl font-bold mt-1 tabular-nums">
-                {customers.filter((c) => c.status === 'active').length}
+                {customers.filter((c) => c.isPaid && c.status === 'active').length}
               </p>
             </GlassCard>
             <GlassCard className="p-4 col-span-2 sm:col-span-1">
@@ -661,13 +662,27 @@ export function AdminView({
                       <td className="py-2.5 px-3">{c.agencyName || '—'}</td>
                       <td className="py-2.5 px-3 font-semibold">
                         {c.planName}
-                        <span className="text-[11px] text-[var(--text-muted)] ml-1">
-                          (${c.monthlyPrice}/mo)
-                        </span>
+                        {c.isPaid && c.monthlyPrice > 0 ? (
+                          <span className="text-[11px] text-[var(--text-muted)] ml-1">
+                            (${c.monthlyPrice}/mo)
+                          </span>
+                        ) : null}
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold uppercase">
-                          {c.status}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase ${
+                            c.status === 'owner'
+                              ? 'bg-sky-500/15 text-sky-400'
+                              : c.isPaid && c.status === 'active'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-amber-500/15 text-amber-400'
+                          }`}
+                        >
+                          {c.status === 'owner'
+                            ? 'Owner'
+                            : c.isPaid && c.status === 'active'
+                            ? 'Paid'
+                            : 'Unpaid / Free'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 tabular-nums">

@@ -157,10 +157,15 @@ export async function ensureBillingRow(pool, user) {
   await pool.query(
     `
     INSERT INTO user_billing (user_id, plan_id, status, monthly_credits, credits_used, addon_credits, cycle_started_at, cycle_ends_at)
-    VALUES ($1, $2, 'active', $3, 0, 0, NOW(), NOW() + INTERVAL '30 days')
+    VALUES ($1, $2, $3, $4, 0, 0, NOW(), NOW() + INTERVAL '30 days')
     ON CONFLICT (user_id) DO NOTHING
     `,
-    [user.id, defaultPlan.id, defaultPlan.monthlyCredits]
+    [
+      user.id,
+      defaultPlan.id,
+      isOwner ? 'active' : 'inactive',
+      isOwner ? defaultPlan.monthlyCredits : 0,
+    ]
   );
 
   let q = await pool.query('SELECT * FROM user_billing WHERE user_id = $1', [user.id]);
@@ -308,7 +313,8 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
     try {
       const q = await pool.query(`
         SELECT u.id, u.name, u.email, u.role, u.agency_name,
-               b.plan_id, b.status, b.monthly_credits, b.credits_used, b.addon_credits, b.cycle_ends_at
+               b.plan_id, b.status, b.monthly_credits, b.credits_used, b.addon_credits, b.cycle_ends_at,
+               b.whop_membership_id
         FROM users u
         LEFT JOIN user_billing b ON b.user_id = u.id
         ORDER BY u.created_at DESC
@@ -316,8 +322,36 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       `);
       return res.json({
         customers: q.rows.map((r) => {
+          const isOwner =
+            r.role === 'owner' ||
+            String(r.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+          const hasBillingRow = r.plan_id !== null && r.plan_id !== undefined;
+          const isPaid = Boolean(
+            hasBillingRow &&
+              r.status === 'active' &&
+              String(r.whop_membership_id || '').trim().length > 0
+          );
+          if (!hasBillingRow) {
+            return {
+              userId: r.id,
+              name: r.name,
+              email: r.email,
+              role: r.role,
+              agencyName: r.agency_name,
+              planId: isOwner ? 'owner' : 'free',
+              planName: isOwner ? 'Owner' : 'Free',
+              monthlyPrice: 0,
+              status: isOwner ? 'owner' : 'unpaid',
+              isPaid: false,
+              monthlyCredits: 0,
+              creditsUsed: 0,
+              addonCredits: 0,
+              remaining: isOwner ? 999999 : 0,
+              cycleEndsAt: null,
+            };
+          }
           const plan = getPlanById(r.plan_id || 'starter');
-          const monthlyCredits = Number(r.monthly_credits ?? plan.monthlyCredits);
+          const monthlyCredits = Number(r.monthly_credits ?? 0);
           const creditsUsed = Number(r.credits_used ?? 0);
           const addonCredits = Number(r.addon_credits ?? 0);
           return {
@@ -327,13 +361,14 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
             role: r.role,
             agencyName: r.agency_name,
             planId: plan.id,
-            planName: plan.name,
-            monthlyPrice: Number(plan.priceMonthly || plan.monthlyPrice || 0),
-            status: r.status || 'active',
+            planName: isOwner ? 'Owner' : isPaid ? plan.name : 'Free',
+            monthlyPrice: isPaid ? Number(plan.priceMonthly || 0) : 0,
+            status: isOwner ? 'owner' : isPaid ? 'active' : 'unpaid',
+            isPaid,
             monthlyCredits,
             creditsUsed,
             addonCredits,
-            remaining: Math.max(0, monthlyCredits - creditsUsed) + addonCredits,
+            remaining: isOwner ? 999999 : Math.max(0, monthlyCredits - creditsUsed) + addonCredits,
             cycleEndsAt: r.cycle_ends_at,
           };
         }),
