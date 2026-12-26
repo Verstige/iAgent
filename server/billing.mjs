@@ -44,7 +44,7 @@ export const BILLING_PLANS = [
       'Full iAgent CRM, Walkthrough & Rx Engine',
       '300 AI Outreach credits / 30 days',
       '~60 AI call mins or 300 AI SMS messages',
-      'Real-time call recordings & GPT summaries',
+      'Real-time call recordings & AI summaries',
     ],
   },
   {
@@ -208,8 +208,32 @@ export async function ensureBillingRow(pool, user) {
   return row;
 }
 
+export async function userHasProAccess(pool, user) {
+  if (isOwnerUser(user)) return true;
+  if (!pool || !user?.id) return false;
+  try {
+    const q = await pool.query(
+      `SELECT status, stripe_subscription_id, whop_membership_id FROM user_billing WHERE user_id = $1 LIMIT 1`,
+      [user.id]
+    );
+    const r = q.rows[0];
+    if (!r) return false;
+    return (
+      r.status === 'active' &&
+      (String(r.stripe_subscription_id || '').trim().length > 0 ||
+        String(r.whop_membership_id || '').trim().length > 0)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function formatBilling(row, user) {
   const isOwner = isOwnerUser(user);
+  const isPaid =
+    row?.status === 'active' &&
+    (String(row?.stripe_subscription_id || '').trim().length > 0 ||
+      String(row?.whop_membership_id || '').trim().length > 0);
   const monthlyRemaining = Math.max(0, row.monthly_credits - row.credits_used);
   const totalRemaining = isOwner ? 999999 : monthlyRemaining + row.addon_credits;
   const plan = getPlanById(row.plan_id);
@@ -218,6 +242,8 @@ export function formatBilling(row, user) {
     planName: plan.name,
     priceMonthly: plan.priceMonthly,
     status: row.status,
+    isPaid,
+    hasProAccess: isOwner || isPaid,
     unlimited: isOwner,
     monthlyCredits: row.monthly_credits,
     creditsUsed: row.credits_used,

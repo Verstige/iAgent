@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CREDIT_COSTS, consumeCredits } from './billing.mjs';
+import { CREDIT_COSTS, consumeCredits, userHasProAccess } from './billing.mjs';
 import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
@@ -412,13 +412,17 @@ function isOwnerUser(user) {
   );
 }
 
-function requireOwner(req, res, next) {
-  if (!isOwnerUser(req.user)) {
-    return res.status(403).json({
-      error: 'AI Outreach & Calling is currently in private beta for the Owner profile only.',
-    });
-  }
-  next();
+function requireProAccess(pool) {
+  return async (req, res, next) => {
+    if (isOwnerUser(req.user)) return next();
+    const allowed = await userHasProAccess(pool, req.user);
+    if (!allowed) {
+      return res.status(403).json({
+        error: 'An active iAgent subscription is required to use AI Outreach & Calling.',
+      });
+    }
+    next();
+  };
 }
 
 export function isWithinCallingHours(settings, now = new Date()) {
@@ -459,7 +463,7 @@ function aiRateLimit(req, res, next) {
 }
 
 export function mountAiOutreach(app, pool, requireDb, requireAuth) {
-  const guard = [requireDb, requireAuth, requireOwner];
+  const guard = [requireDb, requireAuth, requireProAccess(pool)];
 
   async function loadSettings(ownerId) {
     const q = await pool.query('SELECT * FROM ai_outreach_settings WHERE owner_id = $1', [ownerId]);

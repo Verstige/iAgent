@@ -720,7 +720,25 @@ export default function App() {
     }
   }, [walkthrough, activeUser.id]);
 
+  const [hasPaidProAccess, setHasPaidProAccess] = useState(false);
+
+  useEffect(() => {
+    if (!isCloud || !activeUser?.id) return;
+    let active = true;
+    fetch('/api/billing/me', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.billing) return;
+        setHasPaidProAccess(Boolean(d.billing.hasProAccess));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isCloud, activeUser?.id]);
+
   const canSeeAiOutreach =
+    hasPaidProAccess ||
     activeUser.role === 'owner' ||
     String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
 
@@ -1436,6 +1454,7 @@ export default function App() {
         openDueCount={openDueCount}
         appearance={settings.appearance}
         activeUser={activeUser}
+        hasProAccess={canSeeAiOutreach}
         onNavigate={(id) => {
           if (id === 'onboarding') setOpenExamOnOnboarding(false);
           setTab(id);

@@ -23,6 +23,7 @@ export function MobileNavDrawer({
   openDueCount,
   appearance,
   activeUser,
+  hasProAccess,
   onNavigate,
   onToggleAppearance,
   onOpenSettings,
@@ -32,6 +33,7 @@ export function MobileNavDrawer({
   openDueCount: number;
   appearance: AppearanceMode;
   activeUser: TeamMember;
+  hasProAccess?: boolean;
   onNavigate: (tab: AppTab) => void;
   onToggleAppearance: () => void;
   onOpenSettings: () => void;
@@ -229,6 +231,7 @@ export function MobileNavDrawer({
                       {items.map(({ id, label, Icon }) => {
                         const active = activeTab === id;
                         const isOwner =
+                          Boolean(hasProAccess) ||
                           activeUser.role === 'owner' ||
                           String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
                         const isLockedPro = !isOwner && (id === 'ai_outreach' || id === 'social');
