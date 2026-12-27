@@ -118,77 +118,84 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            <h1 className="text-xl sm:text-2xl font-bold text-white">
-              {mode === 'book'
-                ? `Book a Call with ${agent?.name || 'Your Advisor'}`
-                : 'Check Your Protection Options'}
-            </h1>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <h1 className="type-title-1">
+                {mode === 'book'
+                  ? `Book a Call with ${agent?.name || 'Your Advisor'}`
+                  : 'Check Your Protection Options'}
+              </h1>
+              <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
+                {mode === 'book'
+                  ? 'Pick a convenient date and time for a brief coverage review.'
+                  : 'Share a few basics and we will reach out with tailored options.'}
+              </p>
+            </div>
             {err && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-rose-200">
+              <div className="rounded-[12px] pill-decline px-3.5 py-2.5 text-[13px]" role="alert">
                 {err}
               </div>
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block font-semibold text-white/75">Full Name</label>
+                <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">Full Name</label>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jane Doe"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-white"
+                  className="glass-input"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-semibold text-white/75">Mobile Phone</label>
+                <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">Mobile Phone</label>
                 <input
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="(443) 555-1234"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-white"
+                  className="glass-input"
                 />
               </div>
             </div>
             <div>
-              <label className="mb-1 block font-semibold text-white/75">Email (Optional)</label>
+              <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">Email (Optional)</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="jane@example.com"
-                className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-white"
+                className="glass-input"
               />
             </div>
 
             {mode === 'book' ? (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div>
-                  <label className="mb-1 block font-semibold text-white/75">Preferred Date</label>
+                  <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">Preferred Date</label>
                   <input
                     type="date"
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-white"
+                    className="glass-input"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 font-semibold text-white/75">
-                    <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                  <label className="mb-2 flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--text-secondary)]">
+                    <Clock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                     Select a Time Slot
                   </label>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TIME_SLOTS.map((slot) => (
                       <button
                         key={slot.value}
                         type="button"
                         onClick={() => setTime(slot.value)}
-                        className={`rounded-xl border px-2 py-2 text-[12px] font-semibold transition cursor-pointer ${
+                        className={`rounded-[11px] border px-2 py-2.5 text-[12.5px] font-medium transition cursor-pointer tabular-nums ${
                           time === slot.value
-                            ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                            : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
+                            ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent shadow-sm'
+                            : 'bg-[var(--bg-fill)] text-[var(--text-secondary)] border-[var(--divider)] hover:bg-[var(--bg-fill-hover)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {slot.label}
@@ -198,22 +205,22 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block font-semibold text-white/75">State</label>
+                  <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">State</label>
                   <input
                     value={stateCode}
                     onChange={(e) => setStateCode(e.target.value.toUpperCase().slice(0, 2))}
                     placeholder="MD"
-                    className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-white"
+                    className="glass-input"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-white/75">Coverage Goal</label>
+                  <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">Coverage Goal</label>
                   <select
                     value={goal}
                     onChange={(e) => setGoal(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-slate-900 px-2.5 py-2.5 text-white"
+                    className="glass-input"
                   >
                     <option value="final_expense">Final Expense</option>
                     <option value="mortgage_protection">Mortgage Protection</option>
@@ -225,13 +232,13 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
             )}
 
             <div>
-              <label className="mb-1 block font-semibold text-white/75">Notes (Optional)</label>
+              <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--text-secondary)]">Notes (Optional)</label>
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Best time to reach you or questions..."
-                className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white"
+                placeholder="Best time to reach you or questions…"
+                className="glass-input resize-none"
               />
             </div>
 
@@ -243,8 +250,8 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
               <Calendar className="h-4 w-4" />
               {submitting ? 'Submitting…' : mode === 'book' ? 'Confirm Appointment' : 'Check My Options'}
             </button>
-            <div className="flex items-center justify-center gap-1.5 pt-1 text-[12px] text-white/50">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            <div className="flex items-center justify-center gap-1.5 pt-1 text-[12px] text-[var(--text-muted)] text-center">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]" />
               By submitting, you agree to be contacted by phone or text about your request.
             </div>
           </form>

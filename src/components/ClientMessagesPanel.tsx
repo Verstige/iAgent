@@ -200,7 +200,7 @@ ${cleanAgent}`;
             onClick={() => copyText('subject', 'Email Subject', currentTpl.subject)}
             className="text-[12px] font-semibold text-[var(--accent)] hover:underline shrink-0 cursor-pointer inline-flex items-center gap-1"
           >
-            {copiedKey === 'subject' ? <Check className="w-3 h-3 text-emerald-500" /> : <ClipboardCopy className="w-3 h-3" />}
+            {copiedKey === 'subject' ? <Check className="w-3 h-3 text-[var(--status-ok)]" /> : <ClipboardCopy className="w-3 h-3" />}
             Copy
           </button>
         </div>

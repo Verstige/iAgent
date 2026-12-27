@@ -708,23 +708,22 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
 
       {notice && (
         <div
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm ${
-            notice.type === 'ok'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          role="status"
+          className={`flex items-center gap-2 rounded-[14px] px-4 py-2.5 text-[13px] font-medium ${
+            notice.type === 'ok' ? 'pill-ok' : 'pill-decline'
           }`}
         >
-          {notice.type === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+          {notice.type === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
           <span>{notice.text}</span>
         </div>
       )}
 
       {activeCall && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-4 py-3 text-[13.5px]">
           <div className="flex items-center gap-3">
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--status-ok)] opacity-60" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--status-ok)]" />
             </span>
             <div>
               <div className="flex items-center gap-2 font-semibold">
@@ -1059,15 +1058,15 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
           </div>
 
           {queue.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-black/15 p-8 text-center text-sm opacity-70 dark:border-white/15">
-              No leads in the AI Outreach queue yet. Click <strong>Sync Column</strong> to pull leads from your
+            <div className="rounded-[18px] border border-dashed border-[var(--divider)] p-8 text-center text-[13.5px] text-[var(--text-muted)]">
+              No leads in the AI Outreach queue yet. Click <strong className="text-[var(--text-primary)]">Sync Column</strong> to pull leads from your
               selected pipeline stage.
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-black/10 opacity-60 dark:border-white/10">
+                  <tr className="border-b border-[var(--divider)] text-[12px] font-medium text-[var(--text-muted)]">
                     <th className="py-2 pr-3">Lead</th>
                     <th className="py-2 pr-3">Phone</th>
                     <th className="py-2 pr-3">Stage</th>
@@ -1078,7 +1077,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 </thead>
                 <tbody>
                   {queue.map((item) => (
-                    <tr key={item.id} className="border-b border-black/5 dark:border-white/5">
+                    <tr key={item.id} className="border-b border-[var(--divider)] last:border-b-0">
                       <td className="py-2.5 pr-3 font-semibold">{item.clientName}</td>
                       <td className="py-2.5 pr-3 opacity-75">{item.clientPhone || '—'}</td>
                       <td className="py-2.5 pr-3 capitalize opacity-75">{item.pipelineStage.replace('_', ' ')}</td>
@@ -1106,15 +1105,17 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                             onClick={() =>
                               void handleQueueStatus(item.id, item.status === 'paused' ? 'pending' : 'paused')
                             }
-                            className="rounded-lg bg-amber-500/15 p-1.5 text-amber-600 hover:bg-amber-500/25 dark:text-amber-300"
+                            className="rounded-full bg-[var(--status-warn-bg)] p-1.5 text-[var(--status-warn)] hover:opacity-85 transition-opacity cursor-pointer"
                             title={item.status === 'paused' ? 'Resume' : 'Pause'}
+                            aria-label={item.status === 'paused' ? 'Resume lead' : 'Pause lead'}
                           >
                             <Pause className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => void handleDeleteQueue(item.id)}
-                            className="rounded-lg bg-rose-500/15 p-1.5 text-rose-600 hover:bg-rose-500/25 dark:text-rose-300"
+                            className="rounded-full bg-[var(--status-danger-bg)] p-1.5 text-[var(--status-danger)] hover:opacity-85 transition-opacity cursor-pointer"
                             title="Remove"
+                            aria-label="Remove lead from queue"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1263,13 +1264,13 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       {selectedCall.transcript.map((turn, idx) => (
                         <div
                           key={idx}
-                          className={`rounded-xl px-3.5 py-2 text-xs ${
+                          className={`rounded-[14px] px-3.5 py-2.5 text-[13px] leading-relaxed ${
                             turn.role === 'agent'
-                              ? 'bg-[var(--bg-fill)] text-slate-900 dark:text-white'
-                              : 'bg-[var(--bg-fill)] text-[var(--text-primary)]'
+                              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                              : 'bg-[var(--bg-fill)] text-[var(--text-primary)] border border-[var(--divider)]'
                           }`}
                         >
-                          <div className="mb-0.5 text-[12px] font-semibold uppercase opacity-60">
+                          <div className="mb-0.5 text-[11.5px] font-medium opacity-70">
                             {turn.role === 'agent' ? 'AI Agent' : 'Client'}
                           </div>
                           {turn.text}
@@ -1286,38 +1287,40 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
 
       {/* SMS MESSENGER TAB (iMessage / Messenger-style live two-way texting) */}
       {subTab === 'sms' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 min-h-[520px]">
+        <GlassCard className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden p-0 min-h-[540px]">
           {/* Conversation Sidebar */}
-          <GlassCard className="flex flex-col gap-3 p-4 lg:col-span-4">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-bold uppercase tracking-wider opacity-65">
-                Messages ({smsThreads.length})
+          <div className="flex flex-col border-b lg:border-b-0 lg:border-r border-[var(--divider)] lg:col-span-4 min-h-0">
+            <div className="p-4 border-b border-[var(--divider)] space-y-3 shrink-0">
+              <div className="flex items-center justify-between">
+                <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Messages ({smsThreads.length})
+                </div>
+                <GlassBadge tone="green">Live</GlassBadge>
               </div>
-              <GlassBadge tone="green">Live</GlassBadge>
+
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const chosen = clients.find((c) => c.id === e.target.value);
+                  if (!chosen) return;
+                  setSmsName(chosen.name);
+                  setSmsPhone(chosen.phone || '');
+                  setActiveSmsPhone(chosen.phone || '');
+                }}
+                className="glass-input !py-2 !text-[13px]"
+              >
+                <option value="">+ Start chat with a CRM client…</option>
+                {clients.filter((c) => c.phone).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.phone}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                const chosen = clients.find((c) => c.id === e.target.value);
-                if (!chosen) return;
-                setSmsName(chosen.name);
-                setSmsPhone(chosen.phone || '');
-                setActiveSmsPhone(chosen.phone || '');
-              }}
-              className="glass-input !py-2 !text-[13px]"
-            >
-              <option value="">+ Start chat with a CRM client…</option>
-              {clients.filter((c) => c.phone).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.phone}
-                </option>
-              ))}
-            </select>
-
-            <div className="flex-1 space-y-1.5 overflow-y-auto max-h-[380px] pr-1">
+            <div className="flex-1 overflow-y-auto max-h-[380px] lg:max-h-[460px] divide-y divide-[var(--divider)]">
               {smsThreads.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-black/15 p-6 text-center text-xs opacity-60 dark:border-white/15">
+                <div className="p-6 text-center text-[13px] text-[var(--text-muted)]">
                   No conversations yet. Pick a CRM client above or enter a phone number on the right to start texting.
                 </div>
               ) : (
@@ -1332,34 +1335,40 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                         setSmsPhone(t.phone);
                         setSmsName(t.name);
                       }}
-                      className={`w-full rounded-2xl border p-3 text-left transition cursor-pointer ${
+                      className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer relative ${
                         selected
-                          ? 'border-emerald-400/50 bg-emerald-500/15'
-                          : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
+                          ? 'bg-[var(--accent-soft)]'
+                          : 'hover:bg-[var(--bg-fill)]/70'
                       }`}
                     >
+                      {selected && (
+                        <span
+                          className="hidden lg:block absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--accent)]"
+                          aria-hidden="true"
+                        />
+                      )}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-bold">{t.name}</span>
-                        <span className="shrink-0 text-[12px] opacity-55">
-                          {new Date(t.lastAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        <span className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">{t.name}</span>
+                        <span className="shrink-0 text-[12px] text-[var(--text-muted)] tabular-nums">
+                          {new Date(t.lastAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate text-[12px] opacity-70">{t.lastBody}</div>
+                      <div className="mt-0.5 truncate text-[12.5px] text-[var(--text-secondary)]">{t.lastBody}</div>
                     </button>
                   );
                 })
               )}
             </div>
-          </GlassCard>
+          </div>
 
           {/* Active Chat Window */}
-          <GlassCard className="flex flex-col p-0 overflow-hidden lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 px-4 py-3 dark:border-white/10">
-              <div>
-                <div className="text-sm font-bold">
+          <div className="flex flex-col overflow-hidden lg:col-span-8 min-h-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--divider)] px-4 sm:px-5 py-3.5 shrink-0">
+              <div className="min-w-0">
+                <div className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
                   {smsName || activeThread?.name || 'New Text Conversation'}
                 </div>
-                <div className="text-[12px] opacity-60">
+                <div className="text-[12.5px] text-[var(--text-muted)] truncate">
                   {smsPhone || activeThread?.phone || 'Enter a phone number below'} · iAgent Smart Messaging
                 </div>
               </div>
@@ -1373,9 +1382,9 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
 
             {/* Bubbles area */}
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-4 max-h-[340px] min-h-[260px]">
+            <div className="flex-1 space-y-3 overflow-y-auto px-4 sm:px-5 py-4 max-h-[360px] min-h-[260px]">
               {!activeThread || activeThread.messages.length === 0 ? (
-                <div className="flex h-full items-center justify-center py-12 text-xs opacity-60">
+                <div className="flex h-full items-center justify-center py-12 text-[13px] text-[var(--text-muted)] text-center">
                   Start the conversation below — every text is saved to your platform &amp; client history.
                 </div>
               ) : (
@@ -1384,17 +1393,17 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   return (
                     <div key={m.id} className={`flex flex-col ${out ? 'items-end' : 'items-start'}`}>
                       <div
-                        className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm ${
+                        className={`max-w-[82%] sm:max-w-[74%] px-4 py-2.5 text-[13.5px] leading-relaxed ${
                           out
-                            ? 'bg-emerald-500 text-slate-950 font-medium rounded-br-sm'
-                            : 'bg-[var(--bg-fill)] text-[var(--text-primary)] rounded-bl-sm'
+                            ? 'bg-[var(--accent)] text-[var(--accent-fg)] rounded-[18px] rounded-br-[6px]'
+                            : 'bg-[var(--bg-fill)] text-[var(--text-primary)] border border-[var(--divider)] rounded-[18px] rounded-bl-[6px]'
                         }`}
                       >
                         {m.body}
                       </div>
-                      <span className="mt-1 px-1 text-[12px] opacity-50">
+                      <span className="mt-1 px-1 text-[11.5px] text-[var(--text-muted)] tabular-nums">
                         {out ? (m.aiGenerated ? 'AI Sent' : 'You') : 'Client'} ·{' '}
-                        {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                       </span>
                     </div>
                   );
@@ -1403,22 +1412,22 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
 
             {/* Composer */}
-            <div className="space-y-2 border-t border-black/10 bg-black/5 p-3 dark:border-white/10 dark:bg-white/5">
+            <div className="space-y-2.5 border-t border-[var(--divider)] bg-[var(--glass-bg-subtle)] p-3.5 sm:p-4 shrink-0">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <input
                   value={smsName}
                   onChange={(e) => setSmsName(e.target.value)}
                   placeholder="Client name"
-                  className="rounded-xl border border-black/10 bg-[var(--input-bg)] px-3 py-2 text-[13px] border-[var(--input-border)] text-[var(--text-primary)]"
+                  className="glass-input !py-2 !text-[13px]"
                 />
                 <input
                   value={smsPhone}
                   onChange={(e) => setSmsPhone(e.target.value)}
                   placeholder="+1 (443) 555-1234"
-                  className="rounded-xl border border-black/10 bg-[var(--input-bg)] px-3 py-2 text-[13px] border-[var(--input-border)] text-[var(--text-primary)]"
+                  className="glass-input !py-2 !text-[13px]"
                 />
               </div>
-              <div className="flex items-end gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap items-end gap-2">
                 <textarea
                   value={smsDraft}
                   onChange={(e) => setSmsDraft(e.target.value)}
@@ -1430,20 +1439,22 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       void handleSendSms();
                     }
                   }}
-                  className="flex-1 resize-none rounded-2xl border border-black/10 bg-[var(--input-bg)] px-3.5 py-2.5 text-[13px] border-[var(--input-border)] text-[var(--text-primary)]"
+                  className="glass-input flex-1 min-w-[200px] resize-none !rounded-[16px] !py-2.5 !text-[13px]"
                 />
-                <GlassButton variant="secondary" onClick={() => void handleDraftSms()} disabled={busy === 'draft_sms'}>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  AI Draft
-                </GlassButton>
-                <GlassButton variant="primary" onClick={() => void handleSendSms()} disabled={busy === 'send_sms' || !smsPhone.trim() || !smsDraft.trim()}>
-                  <Send className="h-3.5 w-3.5" />
-                  Send
-                </GlassButton>
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+                  <GlassButton variant="secondary" onClick={() => void handleDraftSms()} disabled={busy === 'draft_sms'}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    AI Draft
+                  </GlassButton>
+                  <GlassButton variant="primary" onClick={() => void handleSendSms()} disabled={busy === 'send_sms' || !smsPhone.trim() || !smsDraft.trim()}>
+                    <Send className="h-3.5 w-3.5" />
+                    Send
+                  </GlassButton>
+                </div>
               </div>
             </div>
-          </GlassCard>
-        </div>
+          </div>
+        </GlassCard>
       )}
 
       {/* BRIEFING & ANALYTICS TAB */}
@@ -1463,8 +1474,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               <div className="mt-1 text-2xl font-bold">{analytics?.avgDurationSec ?? 0}s</div>
             </GlassCard>
             <GlassCard className="p-4">
-              <div className="text-[12px] font-semibold uppercase opacity-60">Positive Sentiment</div>
-              <div className="mt-1 text-2xl font-bold text-emerald-500">{analytics?.positiveRate ?? 0}%</div>
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Positive Sentiment</div>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--status-ok)]">{analytics?.positiveRate ?? 0}%</div>
             </GlassCard>
             <GlassCard className="p-4">
               <div className="text-[12px] font-semibold uppercase opacity-60">SMS Reply Rate</div>
@@ -1490,8 +1501,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </div>
 
             {!briefing ? (
-              <div className="rounded-xl border border-dashed border-black/15 p-6 text-center text-xs opacity-70 dark:border-white/15">
-                No morning briefing generated yet. Click <strong>Generate Briefing Now</strong> to analyze your business and create today&apos;s action list.
+              <div className="rounded-[16px] border border-dashed border-[var(--divider)] p-6 text-center text-[13px] text-[var(--text-muted)]">
+                No morning briefing generated yet. Click <strong className="text-[var(--text-primary)]">Generate Briefing Now</strong> to analyze your business and create today&apos;s action list.
               </div>
             ) : (
               <div className="space-y-3">
@@ -1725,9 +1736,9 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 <GlassBadge tone="violet">Admin</GlassBadge>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-black/10 opacity-60 dark:border-white/10">
+                    <tr className="border-b border-[var(--divider)] text-[12px] font-medium text-[var(--text-muted)]">
                       <th className="py-2 pr-3">Agent</th>
                       <th className="py-2 pr-3">Plan</th>
                       <th className="py-2 pr-3">Used / Monthly</th>
@@ -1737,22 +1748,22 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   </thead>
                   <tbody>
                     {customers.map((c) => (
-                      <tr key={c.userId} className="border-b border-black/5 dark:border-white/5">
-                        <td className="py-2 pr-3">
+                      <tr key={c.userId} className="border-b border-[var(--divider)] last:border-b-0">
+                        <td className="py-2.5 pr-3">
                           <div className="font-semibold">{c.name}</div>
-                          <div className="text-[12px] opacity-60">{c.email}</div>
+                          <div className="text-[12px] text-[var(--text-muted)]">{c.email}</div>
                         </td>
-                        <td className="py-2 pr-3">{c.planName}</td>
-                        <td className="py-2 pr-3">
+                        <td className="py-2.5 pr-3">{c.planName}</td>
+                        <td className="py-2.5 pr-3 tabular-nums">
                           {c.creditsUsed} / {c.monthlyCredits}
                         </td>
-                        <td className="py-2 pr-3 font-semibold">{c.remaining}</td>
-                        <td className="py-2 text-right">
+                        <td className="py-2.5 pr-3 font-semibold tabular-nums">{c.remaining}</td>
+                        <td className="py-2.5 text-right">
                           <div className="inline-flex gap-1.5">
                             <button
                               onClick={() => void handleAdjustCustomer(c.userId, { addCredits: 250 })}
                               disabled={busy === `cust_${c.userId}`}
-                              className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[12px] font-semibold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                              className="rounded-full pill-ok px-2.5 py-1 text-[12px] font-medium hover:opacity-85 cursor-pointer"
                             >
                               +250
                             </button>
@@ -1943,13 +1954,13 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
           </div>
 
           {/* Unified Voice Engine & Live Voice Picker Widget */}
-          <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/5 p-4 space-y-4">
+          <div className="rounded-[18px] border border-[var(--divider)] bg-[var(--bg-fill)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Volume2 className="h-4 w-4 text-emerald-400" />
+              <div className="flex items-center gap-2.5">
+                <Volume2 className="h-4 w-4 text-[var(--text-secondary)] shrink-0" />
                 <div>
-                  <div className="text-xs font-bold">iAgent Voice Engine &amp; Live Voice Picker</div>
-                  <div className="text-[12px] opacity-65">
+                  <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">iAgent Voice Engine &amp; Live Voice Picker</div>
+                  <div className="text-[12px] text-[var(--text-muted)]">
                     Pick Standard or Flagship HD, preview audio live, and save to switch outbound calls automatically.
                   </div>
                 </div>
@@ -1963,31 +1974,31 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               <button
                 type="button"
                 onClick={() => setSettings((s) => ({ ...s, voiceEngine: 'standard' }))}
-                className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                className={`rounded-[14px] border p-3.5 text-left transition cursor-pointer ${
                   (settings.voiceEngine || 'standard') === 'standard'
-                    ? 'border-emerald-400 bg-emerald-500/15'
-                    : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
+                    ? 'border-[var(--accent)] bg-[var(--bg-elevated)] shadow-sm'
+                    : 'border-[var(--divider)] bg-[var(--glass-bg-subtle)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
-                <div className="text-xs font-bold">iAgent Voice Standard</div>
-                <div className="mt-0.5 text-[12px] opacity-70">Natural, reliable, best value · 5 credits/min</div>
+                <div className="text-[13px] font-semibold text-[var(--text-primary)]">iAgent Voice Standard</div>
+                <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">Natural, reliable, best value · 5 credits/min</div>
               </button>
               <button
                 type="button"
                 onClick={() => setSettings((s) => ({ ...s, voiceEngine: 'hd' }))}
-                className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                className={`rounded-[14px] border p-3.5 text-left transition cursor-pointer ${
                   settings.voiceEngine === 'hd'
-                    ? 'border-violet-400 bg-[var(--bg-fill)]'
-                    : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
+                    ? 'border-[var(--accent)] bg-[var(--bg-elevated)] shadow-sm'
+                    : 'border-[var(--divider)] bg-[var(--glass-bg-subtle)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
-                <div className="text-xs font-bold">iAgent Voice HD (Flagship)</div>
-                <div className="mt-0.5 text-[12px] opacity-70">Ultra-human tone &amp; pause handling · 10 credits/min</div>
+                <div className="text-[13px] font-semibold text-[var(--text-primary)]">iAgent Voice HD (Flagship)</div>
+                <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">Ultra-human tone &amp; pause handling · 10 credits/min</div>
               </button>
             </div>
 
             {settings.voiceEngine === 'hd' ? (
-              <div className="space-y-3 border-t border-white/10 pt-3">
+              <div className="space-y-3 border-t border-[var(--divider)] pt-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div className="flex-1 min-w-[200px]">
                     <label className="mb-1 block text-[12px] font-semibold opacity-70">Flagship HD Voice</label>
@@ -2026,12 +2037,12 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     </GlassButton>
                   </div>
                 </div>
-                <div className="text-[12px] text-emerald-300/85">
+                <div className="text-[12px] text-[var(--status-ok)]">
                   Once saved, outbound calls automatically route through your Flagship HD voice engine.
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 border-t border-white/10 pt-3">
+              <div className="space-y-3 border-t border-[var(--divider)] pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-[12px] font-semibold opacity-70">Standard Voice &amp; Inflection Tuning</div>
                   <div className="flex items-center gap-2">
@@ -2109,11 +2120,11 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
           </div>
 
           {/* Live Dedicated Calling Line Search & Request Form */}
-          <div className="space-y-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+          <div className="space-y-3 rounded-[18px] border border-[var(--divider)] bg-[var(--bg-fill)] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold">Dedicated Calling Line Finder (Live)</div>
-                <div className="text-[12px] opacity-65">
+                <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">Dedicated Calling Line Finder (Live)</div>
+                <div className="text-[12px] text-[var(--text-muted)]">
                   Search available US Voice + SMS numbers by area code and claim directly onto your profile.
                 </div>
               </div>
@@ -2122,7 +2133,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   value={areaCode}
                   onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, '').slice(0, 3))}
                   placeholder="443"
-                  className="w-20 rounded-xl border border-black/10 bg-white/70 px-3 py-1.5 text-xs font-semibold dark:border-white/15 dark:bg-white/10"
+                  className="glass-input !w-20 !py-1.5 !text-[13px] font-medium tabular-nums"
                 />
                 <GlassButton
                   variant="secondary"
@@ -2152,7 +2163,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 {availableNumbers.map((n) => (
                   <div
                     key={n.phoneNumber}
-                    className="flex items-center justify-between rounded-xl border border-black/10 bg-white/60 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/5"
+                    className="flex items-center justify-between rounded-[14px] border border-[var(--divider)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[13px]"
                   >
                     <div>
                       <div className="font-bold">{n.friendlyName}</div>
@@ -2179,7 +2190,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                           setBusy(null);
                         }
                       }}
-                      className="rounded-full bg-emerald-500 px-3 py-1 text-[12px] font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                      className="primary-glass-btn rounded-full px-3 h-7 text-[12px] font-medium disabled:opacity-50 cursor-pointer"
                     >
                       {busy === `prov_${n.phoneNumber}` ? 'Claiming…' : 'Claim Line'}
                     </button>
@@ -2194,9 +2205,9 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <div className="space-y-2 rounded-2xl border border-[var(--glass-border-outer)] bg-[var(--bg-fill)] p-4">
               <div className="text-xs font-bold">Owner Provisioning Queue ({phoneRequests.length})</div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-black/10 opacity-60 dark:border-white/10">
+                    <tr className="border-b border-[var(--divider)] text-[12px] font-medium text-[var(--text-muted)]">
                       <th className="py-1.5 pr-3">Agent / Business</th>
                       <th className="py-1.5 pr-3">Area Code</th>
                       <th className="py-1.5 pr-3">Status</th>
@@ -2205,7 +2216,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   </thead>
                   <tbody>
                     {phoneRequests.map((req) => (
-                      <tr key={req.id} className="border-b border-black/5 dark:border-white/5">
+                      <tr key={req.id} className="border-b border-[var(--divider)] last:border-b-0">
                         <td className="py-2 pr-3">
                           <div className="font-semibold">{req.user_name || req.user_email}</div>
                           <div className="text-[12px] opacity-60">{req.business_name || req.user_email}</div>
@@ -2222,7 +2233,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                               value={assignInputs[req.id] ?? req.assigned_number ?? ''}
                               onChange={(e) => setAssignInputs((m) => ({ ...m, [req.id]: e.target.value }))}
                               placeholder="+14435551234"
-                              className="w-32 rounded-lg border border-black/10 bg-white/70 px-2 py-1 text-[12px] dark:border-white/15 dark:bg-white/10"
+                              className="glass-input !w-36 !py-1 !px-2.5 !rounded-[10px] !text-[12px]"
                             />
                             <button
                               type="button"
@@ -2240,7 +2251,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                                   showNotice('err', err instanceof Error ? err.message : 'Assign failed.');
                                 }
                               }}
-                              className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[12px] font-bold text-slate-950 hover:bg-emerald-400"
+                              className="primary-glass-btn rounded-full px-3 h-7 text-[12px] font-medium cursor-pointer"
                             >
                               Assign
                             </button>
