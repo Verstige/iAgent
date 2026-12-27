@@ -175,12 +175,12 @@ export function ClientReviewView({ token }: { token: string }) {
               <p className="text-[14px] font-bold leading-none">
                 {agent?.agencyName || data?.agencyName || 'iAgent'}
               </p>
-              <p className="text-[10.5px] uppercase tracking-[0.16em] text-[var(--text-muted)] mt-1">
+              <p className="text-[12px] uppercase tracking-[0.16em] text-[var(--text-muted)] mt-1">
                 Private Policy Preview
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 dark:text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 dark:text-emerald-300">
             <ShieldCheck className="w-3 h-3" /> Verified Link
           </span>
         </div>
@@ -207,7 +207,7 @@ export function ClientReviewView({ token }: { token: string }) {
                 aria-hidden="true"
               />
               <div className="relative flex items-center gap-4">
-                <div className="w-16 h-20 rounded-2xl overflow-hidden ring-2 ring-white/25 bg-gradient-to-br from-[#0a84ff]/25 to-slate-900/50 flex items-center justify-center shrink-0">
+                <div className="w-16 h-20 rounded-[16px] overflow-hidden bg-[var(--bg-fill)] border border-[var(--glass-border-outer)] flex items-center justify-center shrink-0">
                   {agent.avatarData ? (
                     <img src={agent.avatarData} alt={agent.name} className="w-full h-full object-cover" />
                   ) : (
@@ -215,22 +215,22 @@ export function ClientReviewView({ token }: { token: string }) {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                  <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
                     Your Licensed Producer
                   </p>
                   <h1 className="text-[20px] font-bold tracking-tight truncate mt-0.5">
                     {agent.name}
                   </h1>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--text-secondary)] mt-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-secondary)] mt-1">
                     {agent.npn ? (
                       <span className="tabular-nums">
-                        <strong className="text-[var(--text-muted)] uppercase text-[10px] mr-1">NPN</strong>
+                        <strong className="text-[var(--text-muted)] uppercase text-[12px] mr-1">NPN</strong>
                         {agent.npn}
                       </span>
                     ) : null}
                     {agent.licenseState ? (
                       <span>
-                        <strong className="text-[var(--text-muted)] uppercase text-[10px] mr-1">State</strong>
+                        <strong className="text-[var(--text-muted)] uppercase text-[12px] mr-1">State</strong>
                         {agent.licenseState}
                       </span>
                     ) : null}
@@ -240,7 +240,7 @@ export function ClientReviewView({ token }: { token: string }) {
                       {agent.phone ? (
                         <a
                           href={`tel:${agent.phone}`}
-                          className="glass-btn rounded-full px-3 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
+                          className="glass-btn rounded-full px-3 py-1 text-[12px] font-semibold inline-flex items-center gap-1"
                         >
                           <Phone className="w-3 h-3 text-emerald-500" /> Call
                         </a>
@@ -248,7 +248,7 @@ export function ClientReviewView({ token }: { token: string }) {
                       {agent.email ? (
                         <a
                           href={`mailto:${agent.email}`}
-                          className="glass-btn rounded-full px-3 py-1 text-[11px] font-semibold inline-flex items-center gap-1"
+                          className="glass-btn rounded-full px-3 py-1 text-[12px] font-semibold inline-flex items-center gap-1"
                         >
                           <Mail className="w-3 h-3 text-[var(--accent)]" /> Email
                         </a>
@@ -263,7 +263,7 @@ export function ClientReviewView({ token }: { token: string }) {
             <section className="glass-strong rounded-3xl p-5 sm:p-6 space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
+                  <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
                     {(data.snapshot.coverageGoal || 'Life Protection').replaceAll('_', ' ')}
                   </p>
                   <h2 className="text-[22px] font-bold tracking-tight mt-0.5 capitalize">
@@ -274,7 +274,7 @@ export function ClientReviewView({ token }: { token: string }) {
                   </p>
                 </div>
                 {adjusted ? (
-                  <span className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider bg-[var(--accent-soft)] text-[var(--accent)]">
                     Customized
                   </span>
                 ) : null}
@@ -283,25 +283,25 @@ export function ClientReviewView({ token }: { token: string }) {
               {/* Big Side-by-Side Numbers */}
               <div className="grid grid-cols-2 border-t border-b border-[var(--divider)] py-4 divide-x divide-[var(--divider)]">
                 <div className="pr-3">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                  <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                     Coverage
                   </p>
                   <p className="text-[30px] sm:text-[34px] font-bold tracking-tight tabular-nums leading-tight mt-0.5">
                     {fmt(coverage)}
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                     Protection amount
                   </p>
                 </div>
                 <div className="pl-4">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                  <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                     Monthly Budget
                   </p>
                   <p className="text-[30px] sm:text-[34px] font-bold tracking-tight tabular-nums leading-tight mt-0.5 text-emerald-500 dark:text-emerald-400">
                     {fmt(monthly)}
                     <span className="text-[13px] font-semibold text-[var(--text-muted)]">/mo</span>
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+                  <p className="text-[12px] text-[var(--text-muted)] mt-0.5 tabular-nums">
                     ~${daily.toFixed(2)}/day · {fmt(annual)}/yr
                   </p>
                 </div>
@@ -310,7 +310,7 @@ export function ClientReviewView({ token }: { token: string }) {
               {/* Real-Time Interactive Policy Customizer */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)] flex items-center gap-1.5">
+                  <p className="text-[12px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)] flex items-center gap-1.5">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent)]" />
                     Customize in Real Time
                   </p>
@@ -321,7 +321,7 @@ export function ClientReviewView({ token }: { token: string }) {
                         setCoverage(Math.max(10000, Number(data.snapshot.coverageAmount) || 100000));
                         setMonthly(Math.max(25, Number(data.snapshot.monthlyBudget) || 75));
                       }}
-                      className="text-[11px] font-semibold text-[var(--accent)] cursor-pointer hover:underline"
+                      className="text-[12px] font-semibold text-[var(--accent)] cursor-pointer hover:underline"
                     >
                       Reset
                     </button>
@@ -342,7 +342,7 @@ export function ClientReviewView({ token }: { token: string }) {
                     onChange={(e) => setCoverage(Number(e.target.value))}
                     className="w-full accent-[var(--accent)] cursor-pointer"
                   />
-                  <div className="flex justify-between text-[10.5px] text-[var(--text-muted)] mt-0.5">
+                  <div className="flex justify-between text-[12px] text-[var(--text-muted)] mt-0.5">
                     <span>$10k</span>
                     <span>$1M</span>
                   </div>
@@ -362,7 +362,7 @@ export function ClientReviewView({ token }: { token: string }) {
                     onChange={(e) => setMonthly(Number(e.target.value))}
                     className="w-full accent-emerald-500 cursor-pointer"
                   />
-                  <div className="flex justify-between text-[10.5px] text-[var(--text-muted)] mt-0.5">
+                  <div className="flex justify-between text-[12px] text-[var(--text-muted)] mt-0.5">
                     <span>$25/mo</span>
                     <span>$500/mo</span>
                   </div>
@@ -371,7 +371,7 @@ export function ClientReviewView({ token }: { token: string }) {
 
               {/* Policy Highlights */}
               <div className="glass-subtle rounded-2xl p-4 space-y-2">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)] flex items-center gap-1.5">
+                <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" /> What’s Included in This Option
                 </p>
                 <ul className="space-y-1.5">
@@ -437,7 +437,7 @@ export function ClientReviewView({ token }: { token: string }) {
                 </p>
               ) : null}
 
-              <p className="text-[10.5px] text-[var(--text-muted)] leading-relaxed pt-1">
+              <p className="text-[12px] text-[var(--text-muted)] leading-relaxed pt-1">
                 This private preview is for discussion only — budget numbers are not a binding carrier quote, offer of coverage, approval, or request to cancel existing coverage. Please keep this link confidential.
               </p>
             </form>

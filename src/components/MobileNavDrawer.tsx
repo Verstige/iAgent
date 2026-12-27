@@ -42,13 +42,12 @@ export function MobileNavDrawer({
   const [minimized, setMinimized] = useState(false);
   const lastScrollY = useRef(0);
 
-  // Auto-minimize floating dock smoothly when scrolling down; re-expand on scroll up
   useEffect(() => {
     const onScroll = () => {
       if (drawerOpen) return;
       const y = window.scrollY;
       const delta = y - lastScrollY.current;
-      if (y > 80 && delta > 14) {
+      if (y > 90 && delta > 14) {
         setMinimized(true);
       } else if (delta < -14 || y <= 40) {
         setMinimized(false);
@@ -89,24 +88,24 @@ export function MobileNavDrawer({
 
   return (
     <>
-      {/* Minimal Floating Mobile Dock — Auto-minimizes on scroll or manual hide */}
+      {/* Minimal Floating Mobile Dock — quiet frosted Liquid Glass */}
       <div className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 safe-pb">
         {minimized ? (
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="rounded-full px-4 py-2 bg-white/72 dark:bg-[#0b0e14]/78 backdrop-blur-2xl border border-white/30 dark:border-white/15 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex items-center gap-2 text-[12px] font-semibold text-[var(--text-primary)] cursor-pointer transition-all active:scale-95"
+            className="tab-dock rounded-full px-4 h-11 flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)] cursor-pointer transition-transform active:scale-95"
             aria-label="Open app menu"
           >
-            <Grid2x2 className="w-4 h-4 text-[var(--accent)]" />
+            <Grid2x2 className="w-4 h-4 text-[var(--text-secondary)]" />
             <span>Menu</span>
             {openDueCount > 0 ? (
-              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" />
+              <span className="w-2 h-2 rounded-full bg-[var(--status-danger)]" />
             ) : null}
           </button>
         ) : (
           <nav
-            className="max-w-[calc(100vw-24px)] rounded-full p-1.5 bg-white/74 dark:bg-[#0b0e14]/80 backdrop-blur-3xl border border-white/30 dark:border-white/15 shadow-[0_18px_46px_rgba(0,0,0,0.48)] flex items-center gap-0.5 transition-all"
+            className="tab-dock max-w-[calc(100vw-24px)] rounded-full p-1 flex items-center gap-0.5"
             aria-label="Primary mobile navigation"
           >
             {quickTabs.map(({ id, label, Icon }) => {
@@ -116,13 +115,13 @@ export function MobileNavDrawer({
                   key={id}
                   type="button"
                   onClick={() => handleSelect(id)}
-                  className={`rounded-full px-3 py-2 flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
+                  className={`rounded-full h-10 px-2.5 flex items-center gap-1 text-[12.5px] whitespace-nowrap transition-colors cursor-pointer active:scale-95 ${
                     active
-                      ? 'primary-glass-btn'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Icon className="w-[17px] h-[17px] shrink-0" />
+                  <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={active ? 2 : 1.75} />
                   <span>{shortLabel(id, label)}</span>
                 </button>
               );
@@ -133,20 +132,20 @@ export function MobileNavDrawer({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="relative rounded-full px-3 py-2 flex items-center gap-1 text-[11.5px] font-semibold text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-all cursor-pointer active:scale-95"
+              className="relative rounded-full h-10 px-2.5 flex items-center gap-1 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-fill)] transition-colors cursor-pointer active:scale-95"
               aria-label="Open all apps drawer"
             >
-              <Grid2x2 className="w-[17px] h-[17px] text-[var(--accent)]" />
-              <span>Apps</span>
+              <Grid2x2 className="w-[17px] h-[17px] text-[var(--text-secondary)]" />
+              <span>More</span>
               {openDueCount > 0 ? (
-                <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" />
+                <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[var(--status-danger)]" />
               ) : null}
             </button>
 
             <button
               type="button"
               onClick={() => setMinimized(true)}
-              className="rounded-full p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-all cursor-pointer"
+              className="rounded-full w-9 h-10 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               aria-label="Minimize navigation dock"
               title="Hide dock"
             >
@@ -156,28 +155,26 @@ export function MobileNavDrawer({
         )}
       </div>
 
-      {/* Frosted Translucent App Drawer Sheet */}
+      {/* Native-feeling App Sheet */}
       {drawerOpen ? (
         <div
-          className="md:hidden fixed inset-0 z-[95] flex items-end justify-center p-3 safe-pb"
+          className="md:hidden fixed inset-0 z-[95] flex items-end justify-center p-0 sm:p-3"
           role="dialog"
           aria-modal="true"
-          aria-label="Navigation app drawer"
+          aria-label="Navigation menu"
         >
-          {/* Blended opacity backdrop */}
           <div
-            className="absolute inset-0 bg-black/38 dark:bg-black/62 backdrop-blur-lg transition-opacity"
+            className="absolute inset-0 bg-black/35 dark:bg-black/60 backdrop-blur-sm transition-opacity"
             onClick={() => setDrawerOpen(false)}
           />
 
-          <div className="relative z-10 w-full max-w-[460px] rounded-[34px] border border-white/25 dark:border-white/15 bg-white/80 dark:bg-[#080a0f]/82 backdrop-blur-3xl shadow-[0_28px_80px_rgba(0,0,0,0.62)] p-5 flex flex-col gap-5 animate-in">
-            {/* Soft top handle */}
-            <div className="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto -mt-1" />
+          <div className="relative z-10 w-full max-w-[480px] rounded-t-[28px] sm:rounded-[28px] glass-elevated p-5 flex flex-col gap-5 animate-sheet safe-pb">
+            <div className="w-9 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto -mt-1" />
 
             {/* Profile header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-2xl overflow-hidden bg-[var(--accent-soft)] ring-1 ring-white/20 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-[13px] overflow-hidden bg-[var(--bg-fill)] flex items-center justify-center shrink-0">
                   {activeUser.avatarData ? (
                     <img
                       src={activeUser.avatarData}
@@ -185,35 +182,39 @@ export function MobileNavDrawer({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-[14px] font-bold text-[var(--accent)]">{initials}</span>
+                    <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+                      {initials}
+                    </span>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-[15px] font-bold truncate">{activeUser.name}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[16px] font-semibold tracking-tight truncate">
+                      {activeUser.name}
+                    </p>
                     {activeUser.isLeader || activeUser.role === 'owner' || activeUser.role === 'leader' ? (
-                      <span className="text-[8.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
-                        ★ Leader
+                      <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-[var(--pill-bg)] text-[var(--text-muted)] shrink-0">
+                        Leader
                       </span>
                     ) : null}
                   </div>
-                  <p className="text-[11.5px] text-[var(--text-muted)] truncate">
-                    Quick Navigation &amp; Tools
+                  <p className="text-[12.5px] text-[var(--text-muted)] truncate">
+                    Workspace navigation
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="glass-btn rounded-full p-2 cursor-pointer shrink-0"
-                aria-label="Close app drawer"
+                className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0"
+                aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Organized Category Sections (iOS App Grid) */}
-            <div className="flex flex-col gap-4 max-h-[58vh] overflow-y-auto pr-1">
+            {/* Organized Category Sections */}
+            <div className="flex flex-col gap-5 max-h-[56vh] overflow-y-auto pr-0.5">
               {[
                 { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                 { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
@@ -224,7 +225,7 @@ export function MobileNavDrawer({
                 if (items.length === 0) return null;
                 return (
                   <div key={group.heading} className="space-y-2">
-                    <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    <div className="px-1 text-[12px] font-medium text-[var(--text-muted)]">
                       {group.heading}
                     </div>
                     <div className="grid grid-cols-3 gap-2">
@@ -240,28 +241,29 @@ export function MobileNavDrawer({
                             key={id}
                             type="button"
                             onClick={() => handleSelect(id)}
-                            className={`relative rounded-[20px] px-2 py-3 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer border active:scale-95 ${
+                            className={`relative rounded-[16px] px-2 py-3.5 min-h-[68px] flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95 ${
                               active
-                                ? 'primary-glass-btn border-transparent'
+                                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                                 : isLockedPro
-                                ? 'opacity-45 bg-black/[0.02] dark:bg-white/[0.03] border-[var(--divider)]'
-                                : 'bg-black/[0.03] dark:bg-white/[0.05] border-[var(--divider)] text-[var(--text-primary)] hover:border-[var(--accent)]/40'
+                                ? 'opacity-45 bg-[var(--bg-fill)] text-[var(--text-muted)]'
+                                : 'bg-[var(--bg-fill)] text-[var(--text-primary)] hover:bg-[var(--bg-fill-hover)]'
                             }`}
                           >
                             <Icon
                               className={`w-[20px] h-[20px] ${
-                                active ? 'text-white' : 'text-[var(--accent)]'
+                                active ? 'text-[var(--accent-fg)]' : 'text-[var(--text-secondary)]'
                               }`}
+                              strokeWidth={active ? 2 : 1.75}
                             />
-                            <span className="text-[11px] font-semibold truncate max-w-full">
+                            <span className="text-[12px] font-medium truncate max-w-full">
                               {label === 'Funnels & Workflows' ? 'Funnels' : label}
                             </span>
                             {isLockedPro ? (
-                              <span className="absolute top-1.5 right-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[8px] font-bold text-emerald-400">
-                                PRO
+                              <span className="absolute top-1.5 right-1.5 rounded-full bg-[var(--pill-bg)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-muted)]">
+                                Pro
                               </span>
                             ) : id === 'tasks' && openDueCount > 0 ? (
-                              <span className="absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-sm">
+                              <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[12px] font-semibold flex items-center justify-center tabular-nums">
                                 {openDueCount > 9 ? '9+' : openDueCount}
                               </span>
                             ) : null}
@@ -279,22 +281,22 @@ export function MobileNavDrawer({
               <button
                 type="button"
                 onClick={() => handleSelect('walkthrough')}
-                className="primary-glass-btn rounded-2xl py-2.5 px-2 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="primary-glass-btn rounded-[14px] h-11 px-2 text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Compass className="w-3.5 h-3.5" /> New Contract
+                <Compass className="w-4 h-4" /> Contract
               </button>
               <button
                 type="button"
                 onClick={onToggleAppearance}
-                className="glass-btn rounded-2xl py-2.5 px-2 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="glass-btn rounded-[14px] h-11 px-2 text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {appearance === 'light' ? (
                   <>
-                    <Moon className="w-3.5 h-3.5" /> Dark
+                    <Moon className="w-4 h-4" /> Dark
                   </>
                 ) : (
                   <>
-                    <Sun className="w-3.5 h-3.5" /> Light
+                    <Sun className="w-4 h-4" /> Light
                   </>
                 )}
               </button>
@@ -304,9 +306,9 @@ export function MobileNavDrawer({
                   setDrawerOpen(false);
                   onOpenSettings();
                 }}
-                className="glass-btn rounded-2xl py-2.5 px-2 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="glass-btn rounded-[14px] h-11 px-2 text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Settings className="w-3.5 h-3.5" /> Settings
+                <Settings className="w-4 h-4" /> Settings
               </button>
             </div>
           </div>

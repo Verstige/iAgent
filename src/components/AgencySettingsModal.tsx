@@ -199,7 +199,7 @@ export function AgencySettingsModal({
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                     Monthly Team AP Goal ($)
                   </span>
                   <input
@@ -214,7 +214,7 @@ export function AgencySettingsModal({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                     Annual Team AP Goal ($)
                   </span>
                   <input
@@ -229,7 +229,7 @@ export function AgencySettingsModal({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                     Per-Agent Monthly Goal ($)
                   </span>
                   <input
@@ -246,7 +246,7 @@ export function AgencySettingsModal({
               </div>
 
               <label className="block">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                   Team Announcement / Comp Note (Optional)
                 </span>
                 <textarea
@@ -265,7 +265,7 @@ export function AgencySettingsModal({
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Start Comp %</span>
+                  <span className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Start Comp %</span>
                   <input
                     type="number"
                     min={20}
@@ -278,7 +278,7 @@ export function AgencySettingsModal({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Max Comp %</span>
+                  <span className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Max Comp %</span>
                   <input
                     type="number"
                     min={20}
@@ -291,7 +291,7 @@ export function AgencySettingsModal({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Advance %</span>
+                  <span className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Advance %</span>
                   <input
                     type="number"
                     min={0}
@@ -304,7 +304,7 @@ export function AgencySettingsModal({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Advance Mos</span>
+                  <span className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Advance Mos</span>
                   <input
                     type="number"
                     min={1}
@@ -500,7 +500,7 @@ export function AgencySettingsModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                     Display Name in Discord
                   </span>
                   <input
@@ -512,7 +512,7 @@ export function AgencySettingsModal({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                     Server Invite Link (Optional)
                   </span>
                   <input
@@ -526,7 +526,7 @@ export function AgencySettingsModal({
               </div>
 
               <label className="block">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                   Policy Wins Webhook URL (Required for Discord buttons)
                 </span>
                 <div className="flex flex-col sm:flex-row gap-2 mt-1">
@@ -549,7 +549,7 @@ export function AgencySettingsModal({
               </label>
 
               <label className="block">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                   Leaderboard Channel Webhook (Optional — defaults to Policy Wins)
                 </span>
                 <input
@@ -564,7 +564,7 @@ export function AgencySettingsModal({
               </label>
 
               <label className="block">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                   Announcements / Huddle Webhook (Optional — defaults to Policy Wins)
                 </span>
                 <input

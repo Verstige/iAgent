@@ -134,22 +134,19 @@ export default function App() {
       root.classList.remove('dark');
     }
     const theme = getAccentTheme(settings.accentTheme);
-    root.style.setProperty('--accent', theme.accent);
-    root.style.setProperty('--accent-strong', theme.strong);
+    root.style.setProperty('--accent', isDark ? theme.accentDark : theme.accent);
+    root.style.setProperty('--accent-strong', isDark ? theme.strongDark : theme.strong);
+    root.style.setProperty('--accent-fg', isDark ? theme.fgDark : theme.fg);
     root.style.setProperty('--accent-soft', isDark ? theme.softDark : theme.softLight);
-    root.style.setProperty('--accent-btn-top', theme.btnTop);
-    root.style.setProperty('--accent-btn-bottom', theme.btnBottom);
-    root.style.setProperty('--accent-glow', theme.glow);
-    root.style.setProperty('--orb-1-dark', theme.orb1);
-    root.style.setProperty('--orb-2-dark', theme.orb2);
-    if (isDark) {
-      root.style.setProperty('--glass-border-outer', theme.softDark);
-    } else {
-      root.style.removeProperty('--glass-border-outer');
-    }
+    root.style.setProperty('--accent-btn-top', isDark ? theme.accentDark : theme.accent);
+    root.style.setProperty('--accent-btn-bottom', isDark ? theme.accentDark : theme.accent);
+    root.style.setProperty('--accent-glow', 'transparent');
+    root.style.setProperty('--orb-1-dark', 'transparent');
+    root.style.setProperty('--orb-2-dark', 'transparent');
+    root.style.removeProperty('--glass-border-outer');
 
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark ? '#000000' : '#eef4ff');
+    const metas = document.querySelectorAll('meta[name="theme-color"]');
+    metas.forEach((meta) => meta.setAttribute('content', isDark ? '#000000' : '#f5f5f7'));
   }, [settings.appearance, settings.accentTheme]);
 
   // Persist to localStorage only in Demo mode (Cloud mode persists directly to Postgres!)
@@ -762,15 +759,15 @@ export default function App() {
   // Initial loading splash
   if (authMode === 'checking') {
     return (
-      <div className="min-h-screen flex items-center justify-center relative">
+      <div className="min-h-screen flex items-center justify-center relative bg-[var(--bg-base)]">
         <div className="ambient-canvas" aria-hidden="true" />
-        <div className="relative z-10 glass-strong rounded-3xl px-6 py-5 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
-            <img src="/brand/iagent-mark-v3.png" alt="" className="w-10 h-10 rounded-2xl object-cover animate-pulse shadow-lg" />
+        <div className="relative z-10 flex items-center gap-3.5 px-6 py-4">
+          <div className="w-9 h-9 rounded-[11px] overflow-hidden bg-black shrink-0 shadow-[var(--shadow-sm)]">
+            <img src="/brand/iagent-mark-v3.png" alt="" className="w-full h-full object-cover opacity-90 animate-pulse" />
           </div>
           <div>
-            <p className="text-[15px] font-bold">iAgent</p>
-            <p className="text-[11.5px] text-[var(--text-muted)]">Loading workspace...</p>
+            <p className="text-[15px] font-semibold tracking-tight">iAgent</p>
+            <p className="text-[12.5px] text-[var(--text-muted)]">Loading workspace…</p>
           </div>
         </div>
       </div>
@@ -889,25 +886,31 @@ export default function App() {
       </div>
 
       <div className="relative z-10 flex min-h-screen">
-        {/* Desktop Floating Glass Sidebar */}
-        <aside className="hidden md:flex flex-col w-[240px] shrink-0 p-4 sticky top-0 h-screen">
-          <div className="glass-strong rounded-[28px] p-4 flex flex-col h-full justify-between">
-            <div className="flex flex-col gap-5">
+        {/* Desktop Quiet Glass Sidebar */}
+        <aside className="hidden md:flex flex-col w-[248px] shrink-0 p-3.5 sticky top-0 h-screen">
+          <div className="glass-surface rounded-[20px] p-3.5 flex flex-col h-full justify-between overflow-hidden">
+            <div className="flex flex-col gap-5 min-h-0 flex-1 overflow-y-auto pr-0.5">
               {/* Brand */}
-              <div className="flex items-center gap-2.5 px-1 pt-1">
-                <div className="w-10 h-10 rounded-2xl overflow-hidden bg-black ring-1 ring-emerald-500/35 shadow-[0_8px_24px_rgba(16,185,129,0.22)] flex items-center justify-center shrink-0">
-                  {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" /> : <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full object-cover" />}
+              <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-1 shrink-0">
+                <div className="w-9 h-9 rounded-[11px] overflow-hidden bg-black border border-black/10 dark:border-white/10 flex items-center justify-center shrink-0">
+                  {activeUser.agencyLogo ? (
+                    <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" />
+                  ) : (
+                    <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full object-cover" />
+                  )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[16px] font-bold tracking-tight leading-none truncate">{settings.agencyName || 'iAgent'}</p>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
-                    {isCloud ? 'Cloud Synced' : 'Demo Mode'}
+                  <p className="text-[15px] font-semibold tracking-tight leading-tight truncate text-[var(--text-primary)]">
+                    {settings.agencyName || 'iAgent'}
+                  </p>
+                  <p className="text-[12px] text-[var(--text-muted)] leading-tight truncate">
+                    {isCloud ? 'Cloud synced' : 'Demo mode'}
                   </p>
                 </div>
               </div>
 
-              {/* Nav Items organized into clean sections */}
-              <nav className="flex flex-col gap-3">
+              {/* Nav Items organized into quiet sections */}
+              <nav className="flex flex-col gap-3.5 pb-2" aria-label="Main navigation">
                 {[
                   { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
@@ -918,7 +921,7 @@ export default function App() {
                   if (groupItems.length === 0) return null;
                   return (
                     <div key={group.heading} className="flex flex-col gap-0.5">
-                      <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] opacity-70">
+                      <div className="px-2.5 pb-1.5 text-[12px] font-medium text-[var(--text-muted)]">
                         {group.heading}
                       </div>
                       {groupItems.map(({ id, label, Icon }) => {
@@ -932,7 +935,7 @@ export default function App() {
                             onClick={() => {
                               if (isLockedPro) {
                                 pushToast(
-                                  `${label} is a PRO Feature`,
+                                  `${label} is a Pro feature`,
                                   'Subscription required to unlock this module.',
                                   'warning'
                                 );
@@ -941,26 +944,28 @@ export default function App() {
                               if (id === 'onboarding') setOpenExamOnOnboarding(false);
                               setTab(id);
                             }}
-                            className={`w-full rounded-2xl px-3.5 py-2 flex items-center justify-between text-[13px] font-semibold transition-all cursor-pointer ${
+                            className={`w-full rounded-[10px] px-2.5 py-1.5 flex items-center justify-between text-[13.5px] transition-colors cursor-pointer ${
                               active
-                                ? 'primary-glass-btn'
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                                 : isLockedPro
-                                ? 'opacity-45 text-[var(--text-muted)] hover:opacity-70'
-                                : 'text-[var(--text-secondary)] hover:bg-white/45 dark:hover:bg-white/8 hover:text-[var(--text-primary)]'
+                                ? 'opacity-45 text-[var(--text-muted)] font-medium hover:opacity-70'
+                                : 'text-[var(--text-secondary)] font-medium hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)]'
                             }`}
                           >
-                            <span className="flex items-center gap-2.5">
-                              <Icon className="w-4 h-4" />
-                              {label}
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={active ? 2 : 1.75} />
+                              <span className="truncate">{label}</span>
                             </span>
                             {isLockedPro ? (
-                              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
-                                PRO
+                              <span className="rounded-full bg-[var(--pill-bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--text-muted)] shrink-0">
+                                Pro
                               </span>
                             ) : id === 'tasks' && openDueCount > 0 ? (
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
-                                  active ? 'bg-white/25 text-white' : 'bg-rose-500 text-white'
+                                className={`rounded-full px-1.5 min-w-[20px] text-center py-0.5 text-[12px] font-semibold tabular-nums shrink-0 ${
+                                  active
+                                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                                    : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
                                 }`}
                               >
                                 {openDueCount}
@@ -976,7 +981,7 @@ export default function App() {
             </div>
 
             {/* Bottom Controls */}
-            <div className="flex flex-col gap-2 pt-3 border-t border-[var(--divider)]">
+            <div className="flex flex-col gap-2.5 pt-3 border-t border-[var(--divider)] shrink-0">
               <div className="flex items-center gap-1.5">
                 <NotificationCenter
                   tasks={tasks}
@@ -997,7 +1002,7 @@ export default function App() {
                       appearance: settings.appearance === 'light' ? 'dark' : 'light',
                     })
                   }
-                  className="glass-btn flex-1 rounded-2xl py-2 px-3 text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 rounded-[11px] py-2 px-2.5 text-[12.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   {settings.appearance === 'light' ? (
                     <>
@@ -1012,18 +1017,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowSettings(true)}
-                  className="glass-btn rounded-2xl p-2 cursor-pointer"
+                  className="rounded-[11px] p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                   aria-label="Open settings"
                 >
                   <Settings className="w-4 h-4" />
                 </button>
               </div>
               {isCloud ? (
-                <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-[var(--text-muted)]">
+                <div className="flex items-center justify-between gap-2 px-2 py-1 text-[12px] text-[var(--text-muted)]">
                   <div className="min-w-0 flex items-center gap-1.5">
-                    <span className="truncate font-medium">{activeUser.name}</span>
+                    <span className="truncate font-medium text-[var(--text-secondary)]">{activeUser.name}</span>
                     {canSeeBusiness ? (
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+                      <span className="text-[12px] font-medium px-1.5 py-0.5 rounded-full bg-[var(--pill-bg)] text-[var(--text-muted)] shrink-0">
                         Leader
                       </span>
                     ) : null}
@@ -1031,16 +1036,17 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="hover:text-rose-500 cursor-pointer shrink-0"
-                    title="Log Out"
+                    className="hover:text-[var(--status-danger)] cursor-pointer shrink-0 p-1 rounded-lg transition-colors"
+                    title="Log out"
+                    aria-label="Log out"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex flex-col gap-1.5">
                   <select
-                    className="glass-input !py-1.5 !px-2.5 !text-[11.5px] font-semibold"
+                    className="glass-input !py-1.5 !px-2.5 !text-[12.5px] font-medium"
                     value={activeUser.id}
                     onChange={(e) => {
                       const nextUser = team.find((m) => m.id === e.target.value);
@@ -1061,9 +1067,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] text-center py-0.5 cursor-pointer"
+                    className="text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] text-center py-0.5 cursor-pointer transition-colors"
                   >
-                    Exit Demo → Sign In
+                    Exit demo
                   </button>
                 </div>
               )}
@@ -1071,27 +1077,28 @@ export default function App() {
           </div>
         </aside>
 
-        {/* Main Content Area */}
-        <main className="flex-1 min-w-0 px-4 pt-4 pb-28 md:px-6 md:py-5 lg:px-8 max-w-[1380px] mx-auto w-full">
+        {/* Main Content Area — generous breathing room on mobile & desktop */}
+        <main className="flex-1 min-w-0 px-4 pt-4 pb-32 md:px-8 md:py-7 lg:px-10 lg:py-8 max-w-[1280px] mx-auto w-full">
           {/* Mobile top header */}
-          <header className="md:hidden flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl overflow-hidden bg-black ring-1 ring-emerald-500/35 shadow-[0_6px_18px_rgba(16,185,129,0.2)] flex items-center justify-center shrink-0">
-                {activeUser.agencyLogo ? <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" /> : <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full object-cover" />}
+          <header className="md:hidden flex items-center justify-between mb-6 safe-pt">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-[11px] overflow-hidden bg-black border border-black/10 dark:border-white/10 flex items-center justify-center shrink-0">
+                {activeUser.agencyLogo ? (
+                  <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" />
+                ) : (
+                  <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full object-cover" />
+                )}
               </div>
-              <div>
-                <p className="text-[15px] font-bold leading-none">{settings.agencyName || 'iAgent'}</p>
-                <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1">
-                  <span>{isCloud ? activeUser.name : 'Demo Mode'}</span>
-                  {canSeeBusiness && isCloud ? (
-                    <span className="text-[8.5px] font-bold uppercase px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-                      Leader
-                    </span>
-                  ) : null}
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold tracking-tight leading-tight truncate">
+                  {settings.agencyName || 'iAgent'}
+                </p>
+                <p className="text-[12px] text-[var(--text-muted)] leading-tight truncate">
+                  {isCloud ? activeUser.name : 'Demo mode'}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <NotificationCenter
                 compact
                 tasks={tasks}
@@ -1112,22 +1119,22 @@ export default function App() {
                     appearance: settings.appearance === 'light' ? 'dark' : 'light',
                   })
                 }
-                className="glass-btn rounded-full p-2 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
                 aria-label="Toggle theme"
               >
                 {settings.appearance === 'light' ? (
-                  <Moon className="w-4 h-4" />
+                  <Moon className="w-[18px] h-[18px]" />
                 ) : (
-                  <Sun className="w-4 h-4" />
+                  <Sun className="w-[18px] h-[18px]" />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => setShowSettings(true)}
-                className="glass-btn rounded-full p-2 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
                 aria-label="Open settings"
               >
-                <Settings className="w-4 h-4" />
+                <Settings className="w-[18px] h-[18px]" />
               </button>
             </div>
           </header>

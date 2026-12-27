@@ -154,7 +154,7 @@ export function DemographicsHeroBuilder({
 
   const funeralAdequacy = useMemo(() => {
     if (coverageAmount >= 16000) return { label: 'Covers All-In Burial + Plot', pct: 100, color: '#10b981' };
-    if (coverageAmount >= 9995) return { label: 'Covers Burial w/ Vault (NFDA)', pct: 82, color: '#0a84ff' };
+    if (coverageAmount >= 9995) return { label: 'Covers Burial w/ Vault (NFDA)', pct: 82, color: 'var(--accent)' };
     if (coverageAmount >= 6280) return { label: 'Covers Cremation w/ Viewing', pct: 58, color: '#f59e0b' };
     return { label: 'Covers Direct Cremation Only', pct: 34, color: '#fb7185' };
   }, [coverageAmount]);
@@ -262,7 +262,7 @@ export function DemographicsHeroBuilder({
     <GlassCard variant="strong" className="p-5 sm:p-7 md:p-8 relative overflow-hidden flex flex-col gap-6">
       {/* Animated Ambient Gradient Glows */}
       <div
-        className="absolute -top-32 -right-28 w-96 h-96 rounded-full pointer-events-none blur-3xl opacity-22 bg-[#0a84ff] animate-pulse"
+        className="absolute -top-32 -right-28 w-96 h-96 rounded-full pointer-events-none blur-3xl opacity-22 bg-[var(--accent)] animate-pulse"
         aria-hidden="true"
       />
       <div
@@ -302,7 +302,7 @@ export function DemographicsHeroBuilder({
 
       {/* Quick Age-Cohort Switcher Chips (18–29 through 75+) */}
       <div className="relative flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] mr-1">
+        <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)] mr-1">
           Quick Age:
         </span>
         {AGE_BAND_ANALYTICS.map((b) => {
@@ -312,7 +312,7 @@ export function DemographicsHeroBuilder({
               key={b.id}
               type="button"
               onClick={() => applyBand(b)}
-              className={`rounded-full px-3 py-1 text-[11.5px] font-bold cursor-pointer transition-all border ${
+              className={`rounded-full px-3 py-1 text-[12px] font-bold cursor-pointer transition-all border ${
                 active
                   ? 'primary-glass-btn border-transparent'
                   : 'glass-subtle border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -340,7 +340,7 @@ export function DemographicsHeroBuilder({
                   key={opt.id}
                   type="button"
                   onClick={() => setLens(opt.id)}
-                  className={`rounded-full px-3 py-1.5 text-[11.5px] font-bold cursor-pointer transition-all ${
+                  className={`rounded-full px-3 py-1.5 text-[12px] font-bold cursor-pointer transition-all ${
                     lens === opt.id
                       ? 'primary-glass-btn'
                       : 'bg-black/5 dark:bg-white/6 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -359,8 +359,8 @@ export function DemographicsHeroBuilder({
                     setHorizon(yrs);
                     setFocusYear(yrs);
                   }}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
-                    horizon === yrs ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)]'
+                  className={`rounded-full px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-colors ${
+                    horizon === yrs ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {yrs}Y
@@ -372,42 +372,42 @@ export function DemographicsHeroBuilder({
           {/* Transparent Big Live KPIs at Active Scrubbed Year */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-b border-[var(--divider)] py-3.5">
             <div>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                 Yr {safeFocusYear} · Age {activePt.age}
               </p>
               <p className="text-[24px] sm:text-[26px] font-bold tracking-tight tabular-nums text-[var(--text-primary)] leading-tight">
                 {formatCurrency(activePt.coverage)}
               </p>
-              <p className="text-[10px] text-[#0a84ff] font-semibold">Active Coverage</p>
+              <p className="text-[12px] text-[var(--accent)] font-semibold">Active Coverage</p>
             </div>
             <div>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                 Est. Cash Value
               </p>
               <p className="text-[24px] sm:text-[26px] font-bold tracking-tight tabular-nums text-emerald-500 dark:text-emerald-400 leading-tight">
                 {formatCurrency(activePt.cashValue)}
               </p>
-              <p className="text-[10px] text-[var(--text-muted)]">
+              <p className="text-[12px] text-[var(--text-muted)]">
                 {lens === 'iul' ? 'S&P 500® 0% floor' : lens === 'whole_life' ? 'Steady buildup' : 'No cash value'}
               </p>
             </div>
             <div>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                 Total Paid In
               </p>
               <p className="text-[24px] sm:text-[26px] font-bold tracking-tight tabular-nums text-amber-500 dark:text-amber-400 leading-tight">
                 {formatCurrency(activePt.paidIn)}
               </p>
-              <p className="text-[10px] text-[var(--text-muted)] tabular-nums">${monthlyBudget}/mo × {safeFocusYear * 12}</p>
+              <p className="text-[12px] text-[var(--text-muted)] tabular-nums">${monthlyBudget}/mo × {safeFocusYear * 12}</p>
             </div>
             <div>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                 Net Family Value
               </p>
               <p className="text-[24px] sm:text-[26px] font-bold tracking-tight tabular-nums leading-tight">
                 {netBenefit >= 0 ? '+' : ''}{shortMoney(netBenefit)}
               </p>
-              <p className="text-[10px] text-[var(--text-muted)]">Benefit + CV − Paid</p>
+              <p className="text-[12px] text-[var(--text-muted)]">Benefit + CV − Paid</p>
             </div>
           </div>
 
@@ -425,8 +425,8 @@ export function DemographicsHeroBuilder({
             >
               <defs>
                 <linearGradient id="demoCovGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0a84ff" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#0a84ff" stopOpacity="0" />
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="demoCvGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#10b981" stopOpacity="0.48" />
@@ -502,7 +502,7 @@ export function DemographicsHeroBuilder({
               <path
                 d={linePath((p) => p.coverage)}
                 fill="none"
-                stroke="#0a84ff"
+                stroke="var(--accent)"
                 strokeWidth="2.4"
                 strokeDasharray={lens === 'term' ? '6 4' : undefined}
                 strokeOpacity="0.88"
@@ -551,7 +551,7 @@ export function DemographicsHeroBuilder({
                 cx={xAt(safeFocusYear)}
                 cy={yAt(activePt.coverage)}
                 r="5"
-                fill="#0a84ff"
+                fill="var(--accent)"
                 stroke="#ffffff"
                 strokeWidth="2"
               />
@@ -576,14 +576,14 @@ export function DemographicsHeroBuilder({
 
           {/* Legend + Interactive Year Scrubber */}
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
               <div className="flex flex-wrap items-center gap-3.5">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500 dark:text-emerald-400">
-                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-sky-400 to-emerald-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]" />
                   Cash Value
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0a84ff]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0a84ff]" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]" />
                   Coverage Benefit
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
@@ -591,7 +591,7 @@ export function DemographicsHeroBuilder({
                   Monthly Payments Paid
                 </span>
               </div>
-              <span className="text-[10.5px] text-[var(--text-muted)]">Drag graph or slider</span>
+              <span className="text-[12px] text-[var(--text-muted)]">Drag graph or slider</span>
             </div>
 
             <input
@@ -605,7 +605,7 @@ export function DemographicsHeroBuilder({
             />
           </div>
 
-          <p className="text-[10.5px] text-[var(--text-muted)] flex items-start gap-1.5 leading-snug">
+          <p className="text-[12px] text-[var(--text-muted)] flex items-start gap-1.5 leading-snug">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
             Illustrative planning projection (not a carrier illustration or guaranteed return). Actual
             Whole Life dividends and IUL S&amp;P 500® caps/charges vary by carrier.
@@ -629,7 +629,7 @@ export function DemographicsHeroBuilder({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <div className="flex justify-between text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <div className="flex justify-between text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   <span>Age</span>
                   <span className="text-[var(--accent)] tabular-nums">{age} yrs</span>
                 </div>
@@ -644,7 +644,7 @@ export function DemographicsHeroBuilder({
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <div className="flex justify-between text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   <span>Monthly Budget</span>
                   <span className="text-emerald-500 tabular-nums">${monthlyBudget}/mo</span>
                 </div>
@@ -661,9 +661,9 @@ export function DemographicsHeroBuilder({
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <div className="flex justify-between text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 <span>Face Coverage Amount</span>
-                <span className="text-[#0a84ff] tabular-nums">{formatCurrency(coverageAmount)}</span>
+                <span className="text-[var(--accent)] tabular-nums">{formatCurrency(coverageAmount)}</span>
               </div>
               <input
                 type="range"
@@ -681,7 +681,7 @@ export function DemographicsHeroBuilder({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div>
-                <label className="block text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Gender
                 </label>
                 <select
@@ -695,7 +695,7 @@ export function DemographicsHeroBuilder({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   State
                 </label>
                 <select
@@ -711,7 +711,7 @@ export function DemographicsHeroBuilder({
                 </select>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <label className="block text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Tobacco
                 </label>
                 <select
@@ -730,7 +730,7 @@ export function DemographicsHeroBuilder({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Primary Goal
                 </label>
                 <select
@@ -750,7 +750,7 @@ export function DemographicsHeroBuilder({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Monthly Income / SS ($)
                 </label>
                 <input
@@ -769,7 +769,7 @@ export function DemographicsHeroBuilder({
           <div className="rounded-2xl border border-[var(--divider)] bg-black/[0.025] dark:bg-white/[0.03] p-3.5 flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3 divide-x divide-[var(--divider)]">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Income Ratio
                 </p>
                 <p
@@ -783,25 +783,25 @@ export function DemographicsHeroBuilder({
                 >
                   {incomePct.toFixed(1)}%
                 </p>
-                <p className="text-[10.5px] text-[var(--text-muted)]">
+                <p className="text-[12px] text-[var(--text-muted)]">
                   {incomePct <= 6 ? 'Ideal persistency' : incomePct <= 10 ? 'Check comfort' : 'High lapse risk'}
                 </p>
               </div>
               <div className="pl-3">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Annual AP
                 </p>
                 <p className="text-2xl font-bold tabular-nums leading-tight mt-0.5 text-[var(--accent)]">
                   {formatCurrency(monthlyBudget * 12)}
                 </p>
-                <p className="text-[10.5px] text-[var(--text-muted)]">
+                <p className="text-[12px] text-[var(--text-muted)]">
                   Est. 75% adv @ 90%: {formatCurrency(Math.round(monthlyBudget * 12 * 0.9 * 0.75))}
                 </p>
               </div>
             </div>
 
             <div className="space-y-1 pt-2 border-t border-[var(--divider)]">
-              <div className="flex justify-between text-[11px]">
+              <div className="flex justify-between text-[12px]">
                 <span className="font-semibold text-[var(--text-secondary)]">NFDA Burial Check</span>
                 <span className="font-bold" style={{ color: funeralAdequacy.color }}>
                   {funeralAdequacy.label}
@@ -815,7 +815,7 @@ export function DemographicsHeroBuilder({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--divider)] text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--divider)] text-[12px]">
               <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-muted)]">
                 <CalendarClock className="w-3.5 h-3.5 text-[var(--accent)]" /> SS Draft:
               </span>
@@ -827,9 +827,9 @@ export function DemographicsHeroBuilder({
                   max={31}
                   value={birthDay}
                   onChange={(e) => setBirthDay(Math.max(1, Math.min(31, Number(e.target.value) || 1)))}
-                  className="glass-input !w-12 !py-0.5 !px-1.5 !text-[11.5px] text-center tabular-nums"
+                  className="glass-input !w-12 !py-0.5 !px-1.5 !text-[12px] text-center tabular-nums"
                 />
-                <label className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-muted)] cursor-pointer">
+                <label className="inline-flex items-center gap-1 text-[12px] text-[var(--text-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={legacySsi}

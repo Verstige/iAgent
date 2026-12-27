@@ -167,7 +167,7 @@ export function ClientProfilesSection({
         {/* Analytical Snapshot Bar (transparent, hairline-divided) */}
         <div className="grid grid-cols-2 md:grid-cols-4 border-t border-b border-[var(--divider)] py-4 gap-4 md:gap-0 md:divide-x divide-[var(--divider)]">
           <div className="md:pr-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Avg Age
             </p>
             <p className="text-3xl font-bold tracking-tight tabular-nums mt-0.5">
@@ -176,7 +176,7 @@ export function ClientProfilesSection({
             </p>
           </div>
           <div className="md:px-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Avg Monthly Draft
             </p>
             <p className="text-3xl font-bold tracking-tight tabular-nums mt-0.5 text-[var(--accent)]">
@@ -185,7 +185,7 @@ export function ClientProfilesSection({
             </p>
           </div>
           <div className="md:px-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Avg Target AP
             </p>
             <p className="text-3xl font-bold tracking-tight tabular-nums mt-0.5 text-emerald-500 dark:text-emerald-400">
@@ -193,7 +193,7 @@ export function ClientProfilesSection({
             </p>
           </div>
           <div className="md:pl-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Avg Face Amount
             </p>
             <p className="text-3xl font-bold tracking-tight tabular-nums mt-0.5">
@@ -221,7 +221,7 @@ export function ClientProfilesSection({
               </button>
             );
           })}
-          <span className="text-[11.5px] text-[var(--text-muted)] ml-auto">
+          <span className="text-[12px] text-[var(--text-muted)] ml-auto">
             {visible.length} preset{visible.length === 1 ? '' : 's'}
           </span>
         </div>
@@ -243,7 +243,7 @@ export function ClientProfilesSection({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {prof.veteranProfile ? <span aria-hidden="true">★</span> : <CarrierDot carrierId={prof.recommendedCarrierId} size="sm" />}
-                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)] truncate">
+                      <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)] truncate">
                         {prof.badge}
                       </span>
                     </div>
@@ -262,7 +262,7 @@ export function ClientProfilesSection({
                           <Trash2 className="w-3 h-3" />
                         </span>
                       ) : null}
-                      <span className="text-[10.5px] font-semibold text-[var(--text-muted)] tabular-nums">
+                      <span className="text-[12px] font-semibold text-[var(--text-muted)] tabular-nums">
                         {prof.age}
                         {prof.gender === 'female' ? 'F' : prof.gender === 'male' ? 'M' : ''} · {prof.state}
                       </span>
@@ -273,12 +273,12 @@ export function ClientProfilesSection({
                     <h3 className="text-[14px] font-bold leading-snug group-hover:text-[var(--accent)] transition-colors">
                       {prof.title}
                     </h3>
-                    <p className="text-[11.5px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                       {prof.subtitle}
                     </p>
                   </div>
 
-                  <p className="text-[11px] text-[var(--text-muted)] leading-snug border-l-2 border-[var(--accent)]/40 pl-2">
+                  <p className="text-[12px] text-[var(--text-muted)] leading-snug border-l-2 border-[var(--accent)]/40 pl-2">
                     {prof.ruleSummary}
                   </p>
                 </div>
@@ -289,13 +289,13 @@ export function ClientProfilesSection({
                       <span className="text-[19px] font-bold tracking-tight tabular-nums">
                         ${prof.monthlyBudget}
                       </span>
-                      <span className="text-[10.5px] text-[var(--text-muted)]">/mo</span>
+                      <span className="text-[12px] text-[var(--text-muted)]">/mo</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[11.5px] font-bold text-emerald-500 dark:text-emerald-400 tabular-nums">
+                      <span className="text-[12px] font-bold text-emerald-500 dark:text-emerald-400 tabular-nums">
                         {prof.veteranProfile ? 'Example budget' : `${formatCurrency(annualAP)} AP`}
                       </span>
-                      <span className="block text-[10px] text-[var(--text-muted)] tabular-nums">
+                      <span className="block text-[12px] text-[var(--text-muted)] tabular-nums">
                         {formatCurrency(prof.coverageAmount)} face
                       </span>
                     </div>
@@ -311,7 +311,7 @@ export function ClientProfilesSection({
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--accent)] pt-0.5">
+                  <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--accent)] pt-0.5">
                     <span className="text-[var(--text-muted)] font-medium truncate">
                       {prof.veteranProfile ? 'Verify all starting inputs' : prof.tobacco === 'smoker'
                         ? 'Smoker'
@@ -362,7 +362,7 @@ export function ClientProfilesSection({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Profile Title *
               </label>
               <input
@@ -375,7 +375,7 @@ export function ClientProfilesSection({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Short Description
               </label>
               <input
@@ -388,7 +388,7 @@ export function ClientProfilesSection({
 
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Age
                 </label>
                 <input
@@ -401,7 +401,7 @@ export function ClientProfilesSection({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Gender
                 </label>
                 <select
@@ -415,7 +415,7 @@ export function ClientProfilesSection({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   State
                 </label>
                 <select
@@ -434,7 +434,7 @@ export function ClientProfilesSection({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Coverage Goal
                 </label>
                 <select
@@ -450,7 +450,7 @@ export function ClientProfilesSection({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Tobacco Status
                 </label>
                 <select
@@ -469,7 +469,7 @@ export function ClientProfilesSection({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Face Amount ($)
                 </label>
                 <input
@@ -482,7 +482,7 @@ export function ClientProfilesSection({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Monthly Budget ($/mo)
                 </label>
                 <input
@@ -497,7 +497,7 @@ export function ClientProfilesSection({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Lead Carrier
               </label>
               <select
@@ -514,7 +514,7 @@ export function ClientProfilesSection({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Quick Rule / Coaching Note
               </label>
               <input

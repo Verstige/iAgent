@@ -157,7 +157,7 @@ export function ApplicationModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Full Legal Name *
                 </label>
                 <input
@@ -169,7 +169,7 @@ export function ApplicationModal({
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Email *
                 </label>
                 <input
@@ -182,7 +182,7 @@ export function ApplicationModal({
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Phone *
                 </label>
                 <input
@@ -194,7 +194,7 @@ export function ApplicationModal({
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Resident State *
                 </label>
                 <select
@@ -210,7 +210,7 @@ export function ApplicationModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Licensing Status *
                 </label>
                 <select
@@ -225,7 +225,7 @@ export function ApplicationModal({
               </div>
               {licensedStatus === 'licensed' ? (
                 <div>
-                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                  <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                     NPN (if known)
                   </label>
                   <input
@@ -237,7 +237,7 @@ export function ApplicationModal({
                 </div>
               ) : null}
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Availability
                 </label>
                 <select
@@ -250,7 +250,7 @@ export function ApplicationModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Referred By (Leader)
                 </label>
                 {leaders.length > 0 ? (
@@ -296,7 +296,7 @@ export function ApplicationModal({
                 )}
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Monthly Income Goal
                 </label>
                 <input
@@ -307,7 +307,7 @@ export function ApplicationModal({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Prior Sales / Work Experience
                 </label>
                 <textarea
@@ -319,7 +319,7 @@ export function ApplicationModal({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                <label className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">
                   Why do you want to become an insurance agent?
                 </label>
                 <textarea
@@ -332,7 +332,7 @@ export function ApplicationModal({
               </div>
             </div>
 
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[12px] text-[var(--text-muted)]">
               Do not enter SSNs, DOB, or banking details on this form — sensitive contracting info is
               only collected later inside official HCMS / SureLC / NLC portals.
             </p>

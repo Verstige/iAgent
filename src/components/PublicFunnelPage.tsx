@@ -82,40 +82,35 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
   };
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-4 text-slate-100"
-      style={{
-        background:
-          'radial-gradient(circle at 20% 10%, rgba(16,185,129,0.24), transparent 42%), radial-gradient(circle at 80% 90%, rgba(5,150,105,0.16), transparent 45%), linear-gradient(180deg, #050d0a 0%, #071410 100%)',
-      }}
-    >
-      <div className="w-full max-w-lg rounded-3xl border border-emerald-400/25 bg-[#06110d]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-2xl">
-        <div className="mb-5 flex items-center gap-3">
-          <img src="/brand/iagent-mark-v4.svg" alt="iAgent" className="h-10 w-10 rounded-xl" />
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-base)] text-[var(--text-primary)]">
+      <div className="ambient-canvas" aria-hidden="true" />
+      <div className="relative z-10 w-full max-w-lg glass-strong rounded-[24px] p-6 sm:p-8">
+        <div className="mb-6 flex items-center gap-3">
+          <img src="/brand/iagent-mark-v4.svg" alt="iAgent" className="h-10 w-10 rounded-[11px]" />
           <div>
-            <div className="text-base font-bold text-white">{agent?.agencyName || 'Vithena Financial'}</div>
-            <div className="text-[11.5px] font-medium text-emerald-400">
-              {mode === 'book' ? 'Schedule Your Free Coverage Review' : '60-Second Life Insurance Quote Check'}
+            <div className="text-[16px] font-semibold text-[var(--text-primary)]">{agent?.agencyName || 'Vithena Financial'}</div>
+            <div className="text-[12.5px] font-medium text-[var(--text-muted)]">
+              {mode === 'book' ? 'Schedule your free coverage review' : '60-second life insurance quote check'}
             </div>
           </div>
         </div>
 
         {agentError ? (
-          <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-5 text-center text-sm text-rose-200">
+          <div className="rounded-[16px] pill-decline p-5 text-center text-[13.5px]">
             {agentError}
           </div>
         ) : done ? (
           <div className="space-y-4 py-6 text-center">
-            <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
-            <h2 className="text-2xl font-bold text-white">
-              {mode === 'book' ? 'Appointment Confirmed!' : 'Quote Request Received!'}
+            <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--status-ok)]" />
+            <h2 className="type-title-1">
+              {mode === 'book' ? 'Appointment confirmed' : 'Quote request received'}
             </h2>
-            <p className="text-sm text-white/75">
-              {agent?.name || 'Your advisor'} will call you at <strong>{phone}</strong>.
+            <p className="text-[14px] text-[var(--text-secondary)]">
+              {agent?.name || 'Your advisor'} will call you at <strong className="text-[var(--text-primary)]">{phone}</strong>.
             </p>
             {mode === 'book' && (
-              <div className="mx-auto max-w-xs rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4 text-xs text-emerald-100 space-y-1">
-                <div className="font-bold text-emerald-300">Booking Summary</div>
+              <div className="mx-auto max-w-xs rounded-[16px] bg-[var(--bg-fill)] p-4 text-[13px] text-[var(--text-secondary)] space-y-1">
+                <div className="font-semibold text-[var(--text-primary)]">Booking summary</div>
                 <div>Date: {date}</div>
                 <div>Time: {TIME_SLOTS.find((s) => s.value === time)?.label || time}</div>
                 <div>Advisor: {agent?.name || 'Licensed Advisor'}</div>
@@ -190,7 +185,7 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
                         key={slot.value}
                         type="button"
                         onClick={() => setTime(slot.value)}
-                        className={`rounded-xl border px-2 py-2 text-[11px] font-semibold transition cursor-pointer ${
+                        className={`rounded-xl border px-2 py-2 text-[12px] font-semibold transition cursor-pointer ${
                           time === slot.value
                             ? 'border-emerald-400 bg-emerald-500 text-slate-950'
                             : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
@@ -243,12 +238,12 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+              className="primary-glass-btn mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 h-11 text-[14px] font-medium disabled:opacity-45 cursor-pointer"
             >
               <Calendar className="h-4 w-4" />
               {submitting ? 'Submitting…' : mode === 'book' ? 'Confirm Appointment' : 'Check My Options'}
             </button>
-            <div className="flex items-center justify-center gap-1.5 pt-1 text-[10.5px] text-white/50">
+            <div className="flex items-center justify-center gap-1.5 pt-1 text-[12px] text-white/50">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
               By submitting, you agree to be contacted by phone or text about your request.
             </div>

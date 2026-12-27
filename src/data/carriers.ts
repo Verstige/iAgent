@@ -367,13 +367,13 @@ export const PIPELINE_STAGES: Array<{
   color: string;
   bg: string;
 }> = [
-  { id: 'new_lead', label: 'New Lead', color: '#2563eb', bg: 'rgba(37,99,235,0.12)' },
-  { id: 'ai_call_center', label: 'AI Call Center', color: '#8b5cf6', bg: 'rgba(139,92,246,0.14)' },
-  { id: 'follow_up', label: 'Follow-Up', color: '#d97706', bg: 'rgba(217,119,6,0.12)' },
-  { id: 'quoted', label: 'Quoted', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)' },
-  { id: 'app_submitted', label: 'App Submitted', color: '#0d9488', bg: 'rgba(13,148,136,0.12)' },
-  { id: 'pending_uw', label: 'Pending UW', color: '#ea580c', bg: 'rgba(234,88,12,0.12)' },
-  { id: 'issued', label: 'Issued / In Force', color: '#059669', bg: 'rgba(5,150,105,0.12)' },
+  { id: 'new_lead', label: 'New Lead', color: '#475569', bg: 'rgba(71,85,105,0.10)' },
+  { id: 'ai_call_center', label: 'AI Call Center', color: '#5c5478', bg: 'rgba(92,84,120,0.11)' },
+  { id: 'follow_up', label: 'Follow-Up', color: '#9a5b13', bg: 'rgba(154,91,19,0.10)' },
+  { id: 'quoted', label: 'Quoted', color: '#475a7d', bg: 'rgba(71,90,125,0.10)' },
+  { id: 'app_submitted', label: 'App Submitted', color: '#2a626b', bg: 'rgba(42,98,107,0.10)' },
+  { id: 'pending_uw', label: 'Pending UW', color: '#8f5440', bg: 'rgba(143,84,64,0.10)' },
+  { id: 'issued', label: 'Issued / In Force', color: '#1f7a4d', bg: 'rgba(31,122,77,0.10)' },
 ];
 
 export const US_STATES = [

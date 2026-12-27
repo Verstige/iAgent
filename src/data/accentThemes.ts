@@ -1,150 +1,151 @@
 export interface AccentThemePreset {
   id: string;
   name: string;
+  /** Flat accent color used for light appearance (text, active indicator, primary fill) */
   accent: string;
+  /** Hover/pressed tone for light appearance */
   strong: string;
-  btnTop: string;
-  btnBottom: string;
-  softDark: string;
+  /** Foreground text on solid accent fill in light appearance */
+  fg: string;
+  /** Flat accent color used for dark appearance (WCAG AA on #1c1c1e / #000) */
+  accentDark: string;
+  /** Hover/pressed tone for dark appearance */
+  strongDark: string;
+  /** Foreground text on solid accent fill in dark appearance */
+  fgDark: string;
+  /** Subtle selection wash for light & dark */
   softLight: string;
-  glow: string;
-  orb1: string;
-  orb2: string;
+  softDark: string;
+  /** Swatch display color (kept calm and desaturated) */
+  swatch: string;
 }
 
+/**
+ * Curated, quiet Apple-standard accent presets.
+ * Flat tones, low-to-moderate saturation, zero neon glows or gradients.
+ * Default is Graphite (monochrome ink in light mode, crisp soft white in dark mode).
+ */
 export const ACCENT_THEMES: AccentThemePreset[] = [
   {
+    id: 'graphite',
+    name: 'Graphite',
+    accent: '#1d1d1f',
+    strong: '#3a3a3c',
+    fg: '#ffffff',
+    accentDark: '#f5f5f7',
+    strongDark: '#e5e5ea',
+    fgDark: '#1d1d1f',
+    softLight: 'rgba(29, 29, 31, 0.08)',
+    softDark: 'rgba(255, 255, 255, 0.12)',
+    swatch: '#3a3a3c',
+  },
+  {
     id: 'blue',
-    name: 'Electric Blue',
-    accent: '#0a84ff',
-    strong: '#0071e3',
-    btnTop: '#2694ff',
-    btnBottom: '#0066eb',
-    softDark: 'rgba(10, 132, 255, 0.18)',
-    softLight: 'rgba(0, 122, 255, 0.13)',
-    glow: 'rgba(10, 132, 255, 0.30)',
-    orb1: 'rgba(10, 132, 255, 0.18)',
-    orb2: 'rgba(0, 102, 255, 0.12)',
+    name: 'Slate Blue',
+    accent: '#2c5b85',
+    strong: '#224768',
+    fg: '#ffffff',
+    accentDark: '#8ab4d8',
+    strongDark: '#a3c6e4',
+    fgDark: '#101b24',
+    softLight: 'rgba(44, 91, 133, 0.10)',
+    softDark: 'rgba(138, 180, 216, 0.16)',
+    swatch: '#3d6e99',
   },
   {
-    id: 'emerald',
-    name: 'Emerald Mint',
-    accent: '#10b981',
-    strong: '#059669',
-    btnTop: '#34d399',
-    btnBottom: '#059669',
-    softDark: 'rgba(16, 185, 129, 0.18)',
-    softLight: 'rgba(5, 150, 105, 0.13)',
-    glow: 'rgba(16, 185, 129, 0.30)',
-    orb1: 'rgba(16, 185, 129, 0.18)',
-    orb2: 'rgba(5, 150, 105, 0.12)',
+    id: 'sage',
+    name: 'Sage',
+    accent: '#356352',
+    strong: '#294d40',
+    fg: '#ffffff',
+    accentDark: '#8bb8a6',
+    strongDark: '#a3c9ba',
+    fgDark: '#0f1f19',
+    softLight: 'rgba(53, 99, 82, 0.10)',
+    softDark: 'rgba(139, 184, 166, 0.16)',
+    swatch: '#437864',
   },
   {
-    id: 'violet',
-    name: 'Royal Violet',
-    accent: '#8b5cf6',
-    strong: '#7c3aed',
-    btnTop: '#a78bfa',
-    btnBottom: '#6d28d9',
-    softDark: 'rgba(139, 92, 246, 0.20)',
-    softLight: 'rgba(124, 58, 237, 0.13)',
-    glow: 'rgba(139, 92, 246, 0.32)',
-    orb1: 'rgba(139, 92, 246, 0.18)',
-    orb2: 'rgba(109, 40, 217, 0.12)',
-  },
-  {
-    id: 'coral',
-    name: 'Sunset Coral',
-    accent: '#f97316',
-    strong: '#ea580c',
-    btnTop: '#fb923c',
-    btnBottom: '#ea580c',
-    softDark: 'rgba(249, 115, 22, 0.20)',
-    softLight: 'rgba(234, 88, 12, 0.13)',
-    glow: 'rgba(249, 115, 22, 0.30)',
-    orb1: 'rgba(249, 115, 22, 0.17)',
-    orb2: 'rgba(234, 88, 12, 0.11)',
-  },
-  {
-    id: 'rose',
-    name: 'Crimson Rose',
-    accent: '#f43f5e',
-    strong: '#e11d48',
-    btnTop: '#fb7185',
-    btnBottom: '#e11d48',
-    softDark: 'rgba(244, 63, 94, 0.20)',
-    softLight: 'rgba(225, 29, 72, 0.13)',
-    glow: 'rgba(244, 63, 94, 0.32)',
-    orb1: 'rgba(244, 63, 94, 0.18)',
-    orb2: 'rgba(190, 18, 60, 0.12)',
-  },
-  {
-    id: 'cyan',
-    name: 'Cyber Cyan',
-    accent: '#06b6d4',
-    strong: '#0891b2',
-    btnTop: '#22d3ee',
-    btnBottom: '#0891b2',
-    softDark: 'rgba(6, 182, 212, 0.19)',
-    softLight: 'rgba(8, 145, 178, 0.13)',
-    glow: 'rgba(6, 182, 212, 0.30)',
-    orb1: 'rgba(6, 182, 212, 0.18)',
-    orb2: 'rgba(8, 145, 178, 0.12)',
-  },
-  {
-    id: 'gold',
-    name: 'Champagne Gold',
-    accent: '#eab308',
-    strong: '#ca8a04',
-    btnTop: '#facc15',
-    btnBottom: '#ca8a04',
-    softDark: 'rgba(234, 179, 8, 0.20)',
-    softLight: 'rgba(202, 138, 4, 0.13)',
-    glow: 'rgba(234, 179, 8, 0.28)',
-    orb1: 'rgba(234, 179, 8, 0.15)',
-    orb2: 'rgba(161, 98, 7, 0.10)',
+    id: 'teal',
+    name: 'Harbor',
+    accent: '#2a626b',
+    strong: '#204c53',
+    fg: '#ffffff',
+    accentDark: '#80b6bf',
+    strongDark: '#9bc7ce',
+    fgDark: '#0d1d20',
+    softLight: 'rgba(42, 98, 107, 0.10)',
+    softDark: 'rgba(128, 182, 191, 0.16)',
+    swatch: '#357882',
   },
   {
     id: 'indigo',
-    name: 'Indigo Glow',
-    accent: '#6366f1',
-    strong: '#4f46e5',
-    btnTop: '#818cf8',
-    btnBottom: '#4f46e5',
-    softDark: 'rgba(99, 102, 241, 0.20)',
-    softLight: 'rgba(79, 70, 229, 0.13)',
-    glow: 'rgba(99, 102, 241, 0.32)',
-    orb1: 'rgba(99, 102, 241, 0.18)',
-    orb2: 'rgba(67, 56, 202, 0.12)',
+    name: 'Dusk',
+    accent: '#484f78',
+    strong: '#383e5e',
+    fg: '#ffffff',
+    accentDark: '#9aa2cf',
+    strongDark: '#b2b8dc',
+    fgDark: '#131524',
+    softLight: 'rgba(72, 79, 120, 0.10)',
+    softDark: 'rgba(154, 162, 207, 0.16)',
+    swatch: '#5a6191',
   },
   {
-    id: 'magenta',
-    name: 'Hot Magenta',
-    accent: '#ec4899',
-    strong: '#db2777',
-    btnTop: '#f472b6',
-    btnBottom: '#db2777',
-    softDark: 'rgba(236, 72, 153, 0.20)',
-    softLight: 'rgba(219, 39, 119, 0.13)',
-    glow: 'rgba(236, 72, 153, 0.32)',
-    orb1: 'rgba(236, 72, 153, 0.18)',
-    orb2: 'rgba(190, 24, 93, 0.12)',
+    id: 'plum',
+    name: 'Plum',
+    accent: '#6b4968',
+    strong: '#543952',
+    fg: '#ffffff',
+    accentDark: '#c09cbd',
+    strongDark: '#d1b3ce',
+    fgDark: '#1f131e',
+    softLight: 'rgba(107, 73, 104, 0.10)',
+    softDark: 'rgba(192, 156, 189, 0.16)',
+    swatch: '#7d577a',
   },
   {
-    id: 'slate',
-    name: 'Silver Titanium',
-    accent: '#94a3b8',
-    strong: '#475569',
-    btnTop: '#64748b',
-    btnBottom: '#334155',
-    softDark: 'rgba(148, 163, 184, 0.20)',
-    softLight: 'rgba(71, 85, 105, 0.13)',
-    glow: 'rgba(148, 163, 184, 0.26)',
-    orb1: 'rgba(148, 163, 184, 0.14)',
-    orb2: 'rgba(100, 116, 139, 0.10)',
+    id: 'clay',
+    name: 'Clay',
+    accent: '#854d3b',
+    strong: '#693c2e',
+    fg: '#ffffff',
+    accentDark: '#d19885',
+    strongDark: '#deaf9f',
+    fgDark: '#23130e',
+    softLight: 'rgba(133, 77, 59, 0.10)',
+    softDark: 'rgba(209, 152, 133, 0.16)',
+    swatch: '#9c5d48',
+  },
+  {
+    id: 'bronze',
+    name: 'Bronze',
+    accent: '#6e593d',
+    strong: '#56452f',
+    fg: '#ffffff',
+    accentDark: '#c6af8d',
+    strongDark: '#d5c2a6',
+    fgDark: '#1f1810',
+    softLight: 'rgba(110, 89, 61, 0.10)',
+    softDark: 'rgba(198, 175, 141, 0.16)',
+    swatch: '#856c4b',
   },
 ];
 
+// Graceful migration from legacy saturated preset IDs
+const LEGACY_PRESET_MAP: Record<string, string> = {
+  emerald: 'sage',
+  violet: 'indigo',
+  coral: 'clay',
+  rose: 'plum',
+  cyan: 'teal',
+  gold: 'bronze',
+  magenta: 'plum',
+  slate: 'graphite',
+};
+
 export function getAccentTheme(id?: string): AccentThemePreset {
-  return ACCENT_THEMES.find((t) => t.id === id) || ACCENT_THEMES[0];
+  if (!id) return ACCENT_THEMES[0];
+  const mappedId = LEGACY_PRESET_MAP[id] || id;
+  return ACCENT_THEMES.find((t) => t.id === mappedId) || ACCENT_THEMES[0];
 }

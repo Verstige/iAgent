@@ -72,7 +72,7 @@ export function DemographicsView({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-0 lg:divide-x divide-[var(--divider)]">
           {RESEARCH_HEADLINES.map((h) => (
             <div key={h.id} className="lg:px-5 first:lg:pl-0 last:lg:pr-0 flex flex-col gap-1">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)] flex items-center gap-1.5">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)] flex items-center gap-1.5">
                 <span
                   className="w-2 h-2 rounded-full"
                   style={{ background: h.color, boxShadow: `0 0 8px ${h.color}` }}
@@ -85,8 +85,8 @@ export function DemographicsView({
               >
                 {h.value}
               </p>
-              <p className="text-[11.5px] text-[var(--text-secondary)]">{h.sub}</p>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]/75">
+              <p className="text-[12px] text-[var(--text-secondary)]">{h.sub}</p>
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]/75">
                 Source: {h.source}
               </span>
             </div>
@@ -139,7 +139,7 @@ export function DemographicsView({
         {/* Animated Cohort Dashboard Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           <div className="lg:col-span-4 glass-subtle rounded-[24px] p-5 flex flex-col items-center justify-between text-center gap-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
+            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
               Ages {band.label} · {band.generation}
             </p>
 
@@ -159,7 +159,7 @@ export function DemographicsView({
                   cy="55"
                   r={ringR}
                   fill="none"
-                  stroke="#0a84ff"
+                  stroke="var(--accent)"
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={ringCirc}
@@ -171,7 +171,7 @@ export function DemographicsView({
                 <span className="text-3xl font-bold tabular-nums leading-none">
                   {band.ownershipPct}%
                 </span>
-                <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-1">
+                <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-1">
                   Insured
                 </span>
               </div>
@@ -179,21 +179,21 @@ export function DemographicsView({
 
             <div className="w-full grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--divider)]">
               <div className="text-left">
-                <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Need-Gap</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Need-Gap</p>
                 <p className="text-lg font-bold text-amber-500 tabular-nums">{band.needGapPct}%</p>
               </div>
               <div className="text-right">
-                <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Avg Draft</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Avg Draft</p>
                 <p className="text-lg font-bold text-emerald-500 dark:text-emerald-400 tabular-nums">
                   ${band.avgMonthlyBudget}/mo
                 </p>
               </div>
               <div className="text-left">
-                <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Avg Mortgage</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Avg Mortgage</p>
                 <p className="text-[14px] font-bold tabular-nums">{formatCurrency(band.avgMortgage)}</p>
               </div>
               <div className="text-right">
-                <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Avg Face</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Avg Face</p>
                 <p className="text-[14px] font-bold tabular-nums">{formatCurrency(band.avgFaceAmount)}</p>
               </div>
             </div>
@@ -205,7 +205,7 @@ export function DemographicsView({
                 <HeartPulse className="w-4 h-4 text-rose-500" />
                 Health Prevalence (CDC-Aligned)
               </h3>
-              <p className="text-[11.5px] text-[var(--text-muted)]">
+              <p className="text-[12px] text-[var(--text-muted)]">
                 Expect higher underwriting pivot probability as cohorts shift past age 55.
               </p>
             </div>
@@ -213,7 +213,7 @@ export function DemographicsView({
             <div className="flex flex-col gap-3.5">
               {[
                 { label: 'Hypertension (High BP)', pct: band.hypertensionPct, color: '#f59e0b' },
-                { label: 'Diabetes (Diagnosed)', pct: band.diabetesPct, color: '#0a84ff' },
+                { label: 'Diabetes (Diagnosed)', pct: band.diabetesPct, color: 'var(--accent)' },
                 { label: 'Heart Disease History', pct: band.heartDiseasePct, color: '#fb7185' },
               ].map((item) => (
                 <div key={item.label} className="space-y-1.5">
@@ -237,13 +237,13 @@ export function DemographicsView({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--divider)] text-[11px]">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--divider)] text-[12px]">
               <div>
-                <p className="text-[var(--text-muted)] uppercase font-bold text-[9.5px]">$10k FE Avg</p>
+                <p className="text-[var(--text-muted)] uppercase font-bold text-[12px]">$10k FE Avg</p>
                 <p className="font-bold tabular-nums mt-0.5">{band.priceBenchmark10k}</p>
               </div>
               <div className="text-right">
-                <p className="text-[var(--text-muted)] uppercase font-bold text-[9.5px]">$15k FE Avg</p>
+                <p className="text-[var(--text-muted)] uppercase font-bold text-[12px]">$15k FE Avg</p>
                 <p className="font-bold tabular-nums mt-0.5">{band.priceBenchmark15k}</p>
               </div>
             </div>
@@ -252,10 +252,10 @@ export function DemographicsView({
           <div className="lg:col-span-4 glass-subtle rounded-[24px] p-5 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Lead Carrier Pairing
                 </span>
-                <div className="flex items-center gap-1.5 text-[11.5px] font-bold">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold">
                   <CarrierDot carrierId={band.leadCarrierId} size="sm" />
                   <span>{leadCarrier.shortName}</span>
                   <span className="text-[var(--text-muted)] font-normal">/</span>
@@ -269,7 +269,7 @@ export function DemographicsView({
               </p>
 
               <div className="rounded-xl p-3 bg-[var(--accent-soft)] border border-[var(--accent)]/25 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1">
                   <MessageSquareQuote className="w-3 h-3" /> Discovery Opener
                 </p>
                 <p className="text-[12px] italic leading-snug text-[var(--text-primary)]">
@@ -278,10 +278,10 @@ export function DemographicsView({
               </div>
 
               <div className="rounded-xl p-3 bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--divider)] space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-500">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-rose-500">
                   Top Objection: {band.topObjection}
                 </p>
-                <p className="text-[11.5px] leading-snug text-[var(--text-secondary)]">
+                <p className="text-[12px] leading-snug text-[var(--text-secondary)]">
                   {band.rebuttal}
                 </p>
               </div>
@@ -351,7 +351,7 @@ export function DemographicsView({
                       }}
                     />
                   </div>
-                  <p className="text-[10.5px] text-[var(--text-muted)] leading-snug">
+                  <p className="text-[12px] text-[var(--text-muted)] leading-snug">
                     {tier.range} · {tier.note}
                   </p>
                 </div>
@@ -378,7 +378,7 @@ export function DemographicsView({
                   <p className="text-[13px] font-bold">
                     {row.group} → <span className="text-[var(--accent)]">{row.date}</span>
                   </p>
-                  <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">{row.tip}</p>
+                  <p className="text-[12px] text-[var(--text-muted)] mt-0.5">{row.tip}</p>
                 </div>
               </div>
             ))}
@@ -392,14 +392,14 @@ export function DemographicsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {MARKET_SEGMENTS.map((seg) => (
             <div key={seg.title} className="glass-subtle rounded-2xl p-4 flex flex-col gap-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {seg.title}
               </p>
               <p className="text-3xl font-bold tabular-nums leading-none" style={{ color: seg.color }}>
                 {seg.metric}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--text-secondary)]">{seg.sub}</p>
-              <p className="text-[11.5px] text-[var(--text-muted)] leading-snug mt-0.5">
+              <p className="text-[12px] font-semibold text-[var(--text-secondary)]">{seg.sub}</p>
+              <p className="text-[12px] text-[var(--text-muted)] leading-snug mt-0.5">
                 {seg.detail}
               </p>
             </div>

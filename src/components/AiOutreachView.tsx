@@ -42,11 +42,11 @@ interface AiOutreachViewProps {
 }
 
 const TONE_CLASSES: Record<string, string> = {
-  green: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  amber: 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  red: 'border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300',
-  blue: 'border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300',
-  violet: 'border-violet-500/30 bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  green: 'pill-ok',
+  amber: 'pill-depends',
+  red: 'pill-decline',
+  blue: 'pill-neutral',
+  violet: 'pill-neutral',
 };
 
 const GlassBadge: React.FC<{ tone?: string; children: React.ReactNode }> = ({
@@ -54,7 +54,7 @@ const GlassBadge: React.FC<{ tone?: string; children: React.ReactNode }> = ({
   children,
 }) => (
   <span
-    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
       TONE_CLASSES[tone] || TONE_CLASSES.blue
     }`}
   >
@@ -68,18 +68,16 @@ const GlassButton: React.FC<
   <button
     type="button"
     {...props}
-    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-      variant === 'primary'
-        ? 'bg-slate-900 text-white shadow hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-white/90'
-        : 'border border-black/10 bg-white/60 text-slate-800 hover:bg-white/85 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15'
+    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 h-9 text-[13px] font-medium transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+      variant === 'primary' ? 'primary-glass-btn' : 'glass-btn'
     } ${className}`}
   />
 );
 
 const SectionHeader: React.FC<{ title: string; subtitle: string }> = ({ title, subtitle }) => (
   <div>
-    <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-    <p className="mt-1 max-w-2xl text-sm opacity-70">{subtitle}</p>
+    <h1 className="type-large-title">{title}</h1>
+    <p className="mt-1.5 max-w-2xl text-[14px] text-[var(--text-secondary)] leading-relaxed">{subtitle}</p>
   </div>
 );
 
@@ -756,25 +754,25 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
 
       {/* 4-Step Self-Serve AI Outreach Setup Walkthrough */}
       {showSetupWizard && (
-        <GlassCard className="p-4 border border-emerald-400/20 bg-emerald-500/5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <GlassCard className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                Self-Serve Setup Guide · 4 Easy Steps
+              <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                Self-serve setup guide
               </div>
-              <div className="text-xs opacity-70">
-                Launch your automated calling line completely on your own — no manual setup required.
+              <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                Launch your automated calling line in 4 steps.
               </div>
             </div>
             <button
               type="button"
               onClick={() => setShowSetupWizard(false)}
-              className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold hover:bg-white/20"
+              className="rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] px-3 py-1 text-[12px] font-medium text-[var(--text-secondary)] cursor-pointer transition-colors"
             >
               Hide
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 num: 1,
@@ -809,24 +807,24 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 key={s.num}
                 type="button"
                 onClick={s.action}
-                className={`flex flex-col items-start rounded-2xl border p-3 text-left transition cursor-pointer ${
+                className={`flex flex-col items-start rounded-[16px] p-4 text-left transition-colors cursor-pointer ${
                   s.done
-                    ? 'border-emerald-500/40 bg-emerald-500/15'
-                    : 'border-black/10 bg-white/50 hover:bg-white/80 dark:border-white/10 dark:bg-white/5'
+                    ? 'bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)]'
+                    : 'bg-[var(--bg-fill)] border border-transparent hover:bg-[var(--bg-fill-hover)]'
                 }`}
               >
                 <div className="flex w-full items-center justify-between">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider opacity-70">
+                  <span className="text-[12px] font-medium text-[var(--text-muted)]">
                     Step {s.num}
                   </span>
                   {s.done ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    <CheckCircle2 className="h-4 w-4 text-[var(--status-ok)]" />
                   ) : (
-                    <span className="h-2 w-2 rounded-full bg-amber-400/80" />
+                    <span className="h-2 w-2 rounded-full bg-[var(--text-muted)] opacity-40" />
                   )}
                 </div>
-                <div className="mt-1 font-bold">{s.title}</div>
-                <div className="mt-0.5 text-[11px] opacity-65">{s.desc}</div>
+                <div className="mt-1.5 text-[14px] font-semibold text-[var(--text-primary)]">{s.title}</div>
+                <div className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">{s.desc}</div>
               </button>
             ))}
           </div>
@@ -834,113 +832,100 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
       )}
 
       {/* Provider readiness strip */}
-      <GlassCard className="p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="flex items-center justify-between rounded-xl border border-black/5 bg-white/40 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="h-4 w-4 text-violet-500" />
-              <div>
-                <div className="text-xs font-semibold">iAgent Intelligence</div>
-                <div className="text-[11px] opacity-65">Summaries & SMS Brain</div>
-              </div>
-            </div>
-            <GlassBadge tone={providers.openai ? 'green' : 'amber'}>
-              {providers.openai ? 'Connected' : 'Simulation'}
-            </GlassBadge>
-          </div>
-          <div className="flex items-center justify-between rounded-xl border border-black/5 bg-white/40 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
-            <div className="flex items-center gap-2.5">
-              <Volume2 className="h-4 w-4 text-sky-500" />
-              <div>
-                <div className="text-xs font-semibold">iAgent Voice Engine</div>
-                <div className="text-[11px] opacity-65">Real-Time Outbound AI</div>
-              </div>
-            </div>
-            <GlassBadge tone={providers.elevenlabs ? 'green' : 'amber'}>
-              {providers.elevenlabs ? 'Connected' : 'Simulation'}
-            </GlassBadge>
-          </div>
-          <div className="flex items-center justify-between rounded-xl border border-black/5 bg-white/40 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
-            <div className="flex items-center gap-2.5">
-              <MessageSquare className="h-4 w-4 text-emerald-500" />
-              <div>
-                <div className="text-xs font-semibold">iAgent Smart Messaging</div>
-                <div className="text-[11px] opacity-65">Two-Way Texting</div>
-              </div>
-            </div>
-            <GlassBadge tone={providers.twilio ? 'green' : 'amber'}>
-              {providers.twilio ? 'Connected' : 'Simulation'}
-            </GlassBadge>
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* Live Credits & Minutes Strip (always visible) */}
-      <GlassCard className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-5">
+      <div className="list-group grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--divider)]">
+        <div className="flex items-center justify-between px-5 py-4 border-t-0">
+          <div className="flex items-center gap-3">
+            <Sparkles className="h-4 w-4 text-[var(--text-secondary)]" />
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                Plan Credits
-              </div>
-              <div className="text-sm font-bold">
+              <div className="text-[13.5px] font-medium text-[var(--text-primary)]">iAgent Intelligence</div>
+              <div className="text-[12px] text-[var(--text-muted)]">Summaries &amp; SMS brain</div>
+            </div>
+          </div>
+          <GlassBadge tone={providers.openai ? 'green' : 'amber'}>
+            {providers.openai ? 'Connected' : 'Simulation'}
+          </GlassBadge>
+        </div>
+        <div className="flex items-center justify-between px-5 py-4 border-t-0">
+          <div className="flex items-center gap-3">
+            <Volume2 className="h-4 w-4 text-[var(--text-secondary)]" />
+            <div>
+              <div className="text-[13.5px] font-medium text-[var(--text-primary)]">iAgent Voice Engine</div>
+              <div className="text-[12px] text-[var(--text-muted)]">Real-time outbound AI</div>
+            </div>
+          </div>
+          <GlassBadge tone={providers.elevenlabs ? 'green' : 'amber'}>
+            {providers.elevenlabs ? 'Connected' : 'Simulation'}
+          </GlassBadge>
+        </div>
+        <div className="flex items-center justify-between px-5 py-4 border-t-0">
+          <div className="flex items-center gap-3">
+            <MessageSquare className="h-4 w-4 text-[var(--text-secondary)]" />
+            <div>
+              <div className="text-[13.5px] font-medium text-[var(--text-primary)]">Smart Messaging</div>
+              <div className="text-[12px] text-[var(--text-muted)]">Two-way texting</div>
+            </div>
+          </div>
+          <GlassBadge tone={providers.twilio ? 'green' : 'amber'}>
+            {providers.twilio ? 'Connected' : 'Simulation'}
+          </GlassBadge>
+        </div>
+      </div>
+
+      {/* Live Credits & Minutes Strip */}
+      <GlassCard className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-3 flex-1 min-w-0">
+            <div>
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Plan credits</div>
+              <div className="text-[15px] font-semibold tabular-nums mt-0.5">
                 {billing?.unlimited
-                  ? 'Unlimited (Owner)'
+                  ? 'Unlimited'
                   : billing
-                  ? `${billing.totalRemaining.toLocaleString()} / ${billing.monthlyCredits.toLocaleString()} left`
+                  ? `${billing.totalRemaining.toLocaleString()} left`
                   : 'Loading…'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                AI Call Minutes Used
-              </div>
-              <div className="text-sm font-bold">{liveUsage.totalMinutes.toFixed(1)} min</div>
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Minutes used</div>
+              <div className="text-[15px] font-semibold tabular-nums mt-0.5">{liveUsage.totalMinutes.toFixed(1)} min</div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                Calls Logged
-              </div>
-              <div className="text-sm font-bold">{liveUsage.totalCalls}</div>
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Calls logged</div>
+              <div className="text-[15px] font-semibold tabular-nums mt-0.5">{liveUsage.totalCalls}</div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                SMS Sent
-              </div>
-              <div className="text-sm font-bold">{liveUsage.outboundSms}</div>
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">SMS sent</div>
+              <div className="text-[15px] font-semibold tabular-nums mt-0.5">{liveUsage.outboundSms}</div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                Est. Credits Burned
-              </div>
-              <div className="text-sm font-bold">{liveUsage.estCreditsUsed}</div>
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Credits burned</div>
+              <div className="text-[15px] font-semibold tabular-nums mt-0.5">{liveUsage.estCreditsUsed}</div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
-                Voice Line Balance
-              </div>
-              <div className="text-sm font-bold">
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Line balance</div>
+              <div className="text-[15px] font-semibold tabular-nums mt-0.5">
                 {twilioBalance.balance !== null
                   ? `$${twilioBalance.balance.toFixed(2)} ${twilioBalance.currency}`
                   : '—'}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {billing && !billing.unlimited && billing.limitReached && (
-              <GlassBadge tone="red">Low / Empty — Add Credits</GlassBadge>
+              <GlassBadge tone="red">Add credits</GlassBadge>
             )}
             <GlassButton variant="secondary" onClick={() => setSubTab('billing')}>
               <Sparkles className="h-3.5 w-3.5" />
-              Plans &amp; Top-Up
+              Plans &amp; top-up
             </GlassButton>
           </div>
         </div>
         {billing && !billing.unlimited && (
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+          <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-fill-hover)]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-500 transition-all"
+              className="h-full rounded-full transition-all"
               style={{
+                background: 'var(--accent)',
                 width: `${Math.min(100, Math.round((billing.creditsUsed / Math.max(1, billing.monthlyCredits)) * 100))}%`,
               }}
             />
@@ -949,15 +934,15 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
       </GlassCard>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-1 rounded-[14px] p-1 bg-[var(--bg-fill)] overflow-x-auto max-w-full">
         {(
           [
-            { id: 'queue', label: `Pipeline Queue (${queue.length})`, icon: PhoneCall },
-            { id: 'calls', label: `Calls & Summaries (${calls.length})`, icon: Phone },
-            { id: 'sms', label: `SMS Threads (${messages.length})`, icon: MessageSquare },
-            { id: 'briefing', label: 'Briefing & Analytics', icon: Bot },
-            { id: 'billing', label: 'Plans & Credits', icon: Sparkles },
-            { id: 'settings', label: 'Agent Settings', icon: Settings },
+            { id: 'queue', label: `Queue (${queue.length})`, icon: PhoneCall },
+            { id: 'calls', label: `Calls (${calls.length})`, icon: Phone },
+            { id: 'sms', label: `SMS (${messages.length})`, icon: MessageSquare },
+            { id: 'briefing', label: 'Briefing', icon: Bot },
+            { id: 'billing', label: 'Plans & billing', icon: Sparkles },
+            { id: 'settings', label: 'Settings', icon: Settings },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -966,10 +951,10 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <button
               key={tab.id}
               onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 h-9 text-[13px] font-medium whitespace-nowrap transition-all cursor-pointer ${
                 active
-                  ? 'bg-slate-900 text-white shadow dark:bg-white dark:text-slate-900'
-                  : 'border border-black/10 bg-white/55 text-slate-700 hover:bg-white/80 dark:border-white/15 dark:bg-white/5 dark:text-white/80'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -984,7 +969,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         <div className="space-y-4">
           <GlassCard className="flex flex-wrap items-end gap-3 p-4">
             <div className="min-w-[160px] flex-1">
-              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
+              <label className="mb-1 block text-[12px] font-semibold uppercase tracking-wide opacity-65">
                 Pick Lead from CRM
               </label>
               <select
@@ -995,7 +980,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   setTestCallName(chosen.name);
                   setTestCallPhone(chosen.phone || '');
                 }}
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               >
                 <option value="">Choose a lead to auto-fill…</option>
                 {clients.map((c) => (
@@ -1006,25 +991,25 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               </select>
             </div>
             <div className="min-w-[140px] flex-1">
-              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
+              <label className="mb-1 block text-[12px] font-semibold uppercase tracking-wide opacity-65">
                 Quick Test Call — Name
               </label>
               <input
                 value={testCallName}
                 onChange={(e) => setTestCallName(e.target.value)}
                 placeholder="Julylan"
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               />
             </div>
             <div className="min-w-[180px] flex-1">
-              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide opacity-65">
+              <label className="mb-1 block text-[12px] font-semibold uppercase tracking-wide opacity-65">
                 Phone Number to Call
               </label>
               <input
                 value={testCallPhone}
                 onChange={(e) => setTestCallPhone(e.target.value)}
                 placeholder="+14435551234"
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               />
             </div>
             <GlassButton
@@ -1049,7 +1034,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               <select
                 value={settings.triggerStage}
                 onChange={(e) => setSettings((s) => ({ ...s, triggerStage: e.target.value }))}
-                className="rounded-xl border border-black/10 bg-white/70 px-3 py-1.5 text-xs font-medium dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px] !w-auto"
               >
                 {PIPELINE_STAGES.map((st) => (
                   <option key={st.value} value={st.value}>
@@ -1112,7 +1097,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                               })
                             }
                             disabled={!item.clientPhone}
-                            className="rounded-lg bg-sky-500/15 p-1.5 text-sky-600 hover:bg-sky-500/25 disabled:opacity-40 dark:text-sky-300"
+                            className="rounded-lg bg-[var(--bg-fill)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] disabled:opacity-40 dark:text-[var(--text-primary)]"
                             title="Call now with AI"
                           >
                             <PhoneCall className="h-3.5 w-3.5" />
@@ -1159,15 +1144,15 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   onClick={() => setSelectedCallId(c.id)}
                   className={`w-full rounded-xl border p-3 text-left transition ${
                     selectedCall?.id === c.id
-                      ? 'border-sky-500/50 bg-sky-500/10'
-                      : 'border-black/5 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                      ? 'border-[var(--glass-border-outer)] bg-[var(--bg-fill)]'
+                      : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold">{c.clientName}</span>
                     <GlassBadge tone={statusTone(c.status)}>{c.status}</GlassBadge>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] opacity-65">
+                  <div className="mt-1 flex items-center gap-2 text-[12px] opacity-65">
                     <span>{c.provider}</span>
                     <span>•</span>
                     <Clock className="h-3 w-3" />
@@ -1245,7 +1230,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
 
                 {selectedCall.provider === 'elevenlabs' && selectedCall.status === 'completed' && (
                   <div className="space-y-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide opacity-60">
+                    <div className="text-[12px] font-semibold uppercase tracking-wide opacity-60">
                       Call Recording
                     </div>
                     <audio
@@ -1257,8 +1242,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   </div>
                 )}
 
-                <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4">
-                  <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
+                <div className="rounded-2xl border border-[var(--glass-border-outer)] bg-[var(--bg-fill)] p-4">
+                  <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] dark:text-[var(--text-primary)]">
                     <Bot className="h-4 w-4" /> AI Call Summary
                   </div>
                   <p className="text-sm">{selectedCall.summary || 'Waiting for transcript…'}</p>
@@ -1280,11 +1265,11 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                           key={idx}
                           className={`rounded-xl px-3.5 py-2 text-xs ${
                             turn.role === 'agent'
-                              ? 'bg-sky-500/10 text-slate-900 dark:text-white'
-                              : 'bg-black/5 text-slate-800 dark:bg-white/10 dark:text-white/90'
+                              ? 'bg-[var(--bg-fill)] text-slate-900 dark:text-white'
+                              : 'bg-[var(--bg-fill)] text-[var(--text-primary)]'
                           }`}
                         >
-                          <div className="mb-0.5 text-[10px] font-semibold uppercase opacity-60">
+                          <div className="mb-0.5 text-[12px] font-semibold uppercase opacity-60">
                             {turn.role === 'agent' ? 'AI Agent' : 'Client'}
                           </div>
                           {turn.text}
@@ -1320,7 +1305,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 setSmsPhone(chosen.phone || '');
                 setActiveSmsPhone(chosen.phone || '');
               }}
-              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              className="glass-input !py-2 !text-[13px]"
             >
               <option value="">+ Start chat with a CRM client…</option>
               {clients.filter((c) => c.phone).map((c) => (
@@ -1350,16 +1335,16 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       className={`w-full rounded-2xl border p-3 text-left transition cursor-pointer ${
                         selected
                           ? 'border-emerald-400/50 bg-emerald-500/15'
-                          : 'border-black/5 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                          : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-xs font-bold">{t.name}</span>
-                        <span className="shrink-0 text-[10px] opacity-55">
+                        <span className="shrink-0 text-[12px] opacity-55">
                           {new Date(t.lastAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] opacity-70">{t.lastBody}</div>
+                      <div className="mt-0.5 truncate text-[12px] opacity-70">{t.lastBody}</div>
                     </button>
                   );
                 })
@@ -1374,7 +1359,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 <div className="text-sm font-bold">
                   {smsName || activeThread?.name || 'New Text Conversation'}
                 </div>
-                <div className="text-[11px] opacity-60">
+                <div className="text-[12px] opacity-60">
                   {smsPhone || activeThread?.phone || 'Enter a phone number below'} · iAgent Smart Messaging
                 </div>
               </div>
@@ -1402,12 +1387,12 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                         className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm ${
                           out
                             ? 'bg-emerald-500 text-slate-950 font-medium rounded-br-sm'
-                            : 'bg-black/10 text-slate-900 dark:bg-white/10 dark:text-white rounded-bl-sm'
+                            : 'bg-[var(--bg-fill)] text-[var(--text-primary)] rounded-bl-sm'
                         }`}
                       >
                         {m.body}
                       </div>
-                      <span className="mt-1 px-1 text-[10px] opacity-50">
+                      <span className="mt-1 px-1 text-[12px] opacity-50">
                         {out ? (m.aiGenerated ? 'AI Sent' : 'You') : 'Client'} ·{' '}
                         {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
@@ -1424,13 +1409,13 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   value={smsName}
                   onChange={(e) => setSmsName(e.target.value)}
                   placeholder="Client name"
-                  className="rounded-xl border border-black/10 bg-white/80 px-3 py-1.5 text-xs dark:border-white/15 dark:bg-slate-900/60"
+                  className="rounded-xl border border-black/10 bg-[var(--input-bg)] px-3 py-2 text-[13px] border-[var(--input-border)] text-[var(--text-primary)]"
                 />
                 <input
                   value={smsPhone}
                   onChange={(e) => setSmsPhone(e.target.value)}
                   placeholder="+1 (443) 555-1234"
-                  className="rounded-xl border border-black/10 bg-white/80 px-3 py-1.5 text-xs dark:border-white/15 dark:bg-slate-900/60"
+                  className="rounded-xl border border-black/10 bg-[var(--input-bg)] px-3 py-2 text-[13px] border-[var(--input-border)] text-[var(--text-primary)]"
                 />
               </div>
               <div className="flex items-end gap-2">
@@ -1445,7 +1430,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       void handleSendSms();
                     }
                   }}
-                  className="flex-1 resize-none rounded-2xl border border-black/10 bg-white/80 px-3.5 py-2 text-xs dark:border-white/15 dark:bg-slate-900/60"
+                  className="flex-1 resize-none rounded-2xl border border-black/10 bg-[var(--input-bg)] px-3.5 py-2.5 text-[13px] border-[var(--input-border)] text-[var(--text-primary)]"
                 />
                 <GlassButton variant="secondary" onClick={() => void handleDraftSms()} disabled={busy === 'draft_sms'}>
                   <Sparkles className="h-3.5 w-3.5" />
@@ -1466,24 +1451,24 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             <GlassCard className="p-4">
-              <div className="text-[10px] font-semibold uppercase opacity-60">Completed Calls</div>
+              <div className="text-[12px] font-semibold uppercase opacity-60">Completed Calls</div>
               <div className="mt-1 text-2xl font-bold">{analytics?.completedCalls ?? 0}</div>
             </GlassCard>
             <GlassCard className="p-4">
-              <div className="text-[10px] font-semibold uppercase opacity-60">Total Minutes</div>
+              <div className="text-[12px] font-semibold uppercase opacity-60">Total Minutes</div>
               <div className="mt-1 text-2xl font-bold">{analytics?.totalMinutes ?? 0}m</div>
             </GlassCard>
             <GlassCard className="p-4">
-              <div className="text-[10px] font-semibold uppercase opacity-60">Avg Call Length</div>
+              <div className="text-[12px] font-semibold uppercase opacity-60">Avg Call Length</div>
               <div className="mt-1 text-2xl font-bold">{analytics?.avgDurationSec ?? 0}s</div>
             </GlassCard>
             <GlassCard className="p-4">
-              <div className="text-[10px] font-semibold uppercase opacity-60">Positive Sentiment</div>
+              <div className="text-[12px] font-semibold uppercase opacity-60">Positive Sentiment</div>
               <div className="mt-1 text-2xl font-bold text-emerald-500">{analytics?.positiveRate ?? 0}%</div>
             </GlassCard>
             <GlassCard className="p-4">
-              <div className="text-[10px] font-semibold uppercase opacity-60">SMS Reply Rate</div>
-              <div className="mt-1 text-2xl font-bold text-sky-500">{analytics?.replyRate ?? 0}%</div>
+              <div className="text-[12px] font-semibold uppercase opacity-60">SMS Reply Rate</div>
+              <div className="mt-1 text-2xl font-bold text-[var(--text-secondary)]">{analytics?.replyRate ?? 0}%</div>
             </GlassCard>
           </div>
 
@@ -1491,7 +1476,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-sm font-bold">
-                  <Bot className="h-4 w-4 text-violet-500" />
+                  <Bot className="h-4 w-4 text-[var(--text-secondary)]" />
                   Daily 8:00 AM Executive Briefing &amp; Auto-Tasks
                 </div>
                 <div className="text-xs opacity-65">
@@ -1510,15 +1495,15 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4 text-sm">
-                  <div className="mb-1 text-[11px] font-semibold uppercase opacity-70">
+                <div className="rounded-2xl border border-[var(--glass-border-outer)] bg-[var(--bg-fill)] p-4 text-sm">
+                  <div className="mb-1 text-[12px] font-semibold uppercase opacity-70">
                     Briefing · {briefing.briefingDate}
                   </div>
                   {briefing.summary}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {briefing.highlights.map((h) => (
-                    <div key={h} className="rounded-xl border border-black/10 bg-white/45 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/5">
+                    <div key={h} className="rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-3.5 py-2.5 text-[13px]">
                       • {h}
                     </div>
                   ))}
@@ -1528,7 +1513,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     Recommended Auto-Tasks
                   </div>
                   {briefing.suggestedTasks.map((t, idx) => (
-                    <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-white/45 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/5">
+                    <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-3.5 py-2.5 text-[13px]">
                       <div>
                         <div className="font-semibold">{t.title}</div>
                         <div className="opacity-65">{t.notes}</div>
@@ -1568,21 +1553,22 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 </GlassBadge>
               </div>
               {!billing.unlimited && (
-                <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-fill-hover)]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-sky-500 to-violet-500 transition-all"
+                    className="h-full rounded-full transition-all"
                     style={{
+                      background: 'var(--accent)',
                       width: `${Math.min(100, Math.round((billing.creditsUsed / Math.max(1, billing.monthlyCredits)) * 100))}%`,
                     }}
                   />
                 </div>
               )}
-              <div className="mt-3 flex flex-wrap gap-3 text-[11px] opacity-70">
-                <span>AI Outbound Call: <strong>5 credits/min</strong></span>
-                <span>•</span>
-                <span>AI Call Summary: <strong>1 credit</strong></span>
-                <span>•</span>
-                <span>AI SMS Draft / Send: <strong>1 credit</strong></span>
+              <div className="mt-3.5 flex flex-wrap gap-3 text-[12.5px] text-[var(--text-muted)]">
+                <span>AI call: <strong className="text-[var(--text-primary)] font-medium">5 credits/min</strong></span>
+                <span>·</span>
+                <span>Summary: <strong className="text-[var(--text-primary)] font-medium">1 credit</strong></span>
+                <span>·</span>
+                <span>SMS draft / send: <strong className="text-[var(--text-primary)] font-medium">1 credit</strong></span>
               </div>
             </GlassCard>
           )}
@@ -1591,29 +1577,29 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             {plans.map((p) => {
               const isCurrent = billing?.planId === p.id;
               return (
-                <GlassCard key={p.id} className={`flex flex-col justify-between p-5 ${isCurrent ? 'ring-2 ring-sky-500/60' : ''}`}>
+                <GlassCard key={p.id} className={`flex flex-col justify-between p-6 ${isCurrent ? 'ring-1 ring-[var(--accent)]' : ''}`}>
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-base font-bold">{p.name}</span>
-                      <GlassBadge tone={p.id === 'growth' ? 'violet' : 'blue'}>{p.badge}</GlassBadge>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[16px] font-semibold text-[var(--text-primary)]">{p.name}</span>
+                      <GlassBadge tone={isCurrent ? 'green' : 'blue'}>{p.badge}</GlassBadge>
                     </div>
-                    <div className="mt-2 flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold">${p.priceMonthly}</span>
-                      <span className="text-xs opacity-60">/mo</span>
+                    <div className="mt-3 flex items-baseline gap-1">
+                      <span className="text-[32px] font-bold tracking-tight tabular-nums">${p.priceMonthly}</span>
+                      <span className="text-[13px] text-[var(--text-muted)]">/mo</span>
                     </div>
-                    <div className="mt-1 text-xs font-semibold text-sky-600 dark:text-sky-300">
+                    <div className="mt-1 text-[12.5px] font-medium text-[var(--text-secondary)] tabular-nums">
                       {p.monthlyCredits.toLocaleString()} credits · ~{p.estimatedCallMinutes} call mins
                     </div>
-                    <ul className="mt-3 space-y-1.5 text-xs opacity-80">
+                    <ul className="mt-4 space-y-2 text-[13px] text-[var(--text-secondary)]">
                       {p.features.map((f) => (
-                        <li key={f} className="flex items-start gap-1.5">
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                        <li key={f} className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]" />
                           <span>{f}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
-                  <div className="mt-4 flex flex-col gap-2">
+                  <div className="mt-5 flex flex-col gap-2">
                     <GlassButton
                       className="w-full"
                       variant={isCurrent ? 'secondary' : 'primary'}
@@ -1646,7 +1632,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                         href={p.checkoutUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex w-full items-center justify-center rounded-full border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                        className="glass-btn inline-flex w-full items-center justify-center rounded-full px-4 h-9 text-[13px] font-medium"
                       >
                         {isCurrent ? 'Manage on Whop' : 'Pay with Whop'}
                       </a>
@@ -1655,9 +1641,9 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                         type="button"
                         disabled
                         title="Add WHOP_PLAN_*_URL in Railway variables to enable Whop checkout"
-                        className="inline-flex w-full items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/40 cursor-not-allowed"
+                        className="inline-flex w-full items-center justify-center rounded-full bg-[var(--bg-fill)] px-4 h-9 text-[13px] font-medium text-[var(--text-muted)] opacity-55 cursor-not-allowed"
                       >
-                        Whop (Add Link)
+                        Whop (unavailable)
                       </button>
                     )}
                   </div>
@@ -1666,19 +1652,19 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             })}
           </div>
 
-          <GlassCard className="p-5">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wide opacity-60">
-              One-Time Credit Top-Up Packs (Never Expire)
+          <GlassCard className="p-6">
+            <div className="mb-4 text-[14px] font-semibold text-[var(--text-primary)]">
+              One-time credit packs <span className="font-normal text-[var(--text-muted)]">· never expire</span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {packs.map((pk) => (
                 <div
                   key={pk.id}
-                  className="flex flex-col gap-3 rounded-xl border border-black/10 bg-white/45 px-4 py-3 dark:border-white/10 dark:bg-white/5"
+                  className="flex flex-col gap-3.5 rounded-[16px] bg-[var(--bg-fill)] px-4 py-4"
                 >
                   <div>
-                    <div className="text-sm font-bold">{pk.name}</div>
-                    <div className="text-xs opacity-65">${pk.price} one-time</div>
+                    <div className="text-[14.5px] font-semibold text-[var(--text-primary)]">{pk.name}</div>
+                    <div className="text-[12.5px] text-[var(--text-muted)] tabular-nums">${pk.price} one-time</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -1701,7 +1687,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                           alert('Could not start Stripe checkout. Please try again.');
                         }
                       }}
-                      className="flex-1 rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                      className="primary-glass-btn flex-1 rounded-full px-3 h-9 text-[12.5px] font-medium cursor-pointer"
                     >
                       Stripe
                     </button>
@@ -1710,7 +1696,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                         href={pk.checkoutUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-center text-xs font-bold text-amber-300 hover:bg-amber-500/25"
+                        className="glass-btn flex-1 inline-flex items-center justify-center rounded-full px-3 h-9 text-[12.5px] font-medium"
                       >
                         Whop
                       </a>
@@ -1719,7 +1705,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                         type="button"
                         disabled
                         title="Add WHOP_PACK_*_URL in Railway variables to enable Whop checkout"
-                        className="flex-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/40 cursor-not-allowed"
+                        className="flex-1 rounded-full bg-[var(--bg-fill-hover)] px-3 h-9 text-[12.5px] font-medium text-[var(--text-muted)] opacity-55 cursor-not-allowed"
                       >
                         Whop
                       </button>
@@ -1754,7 +1740,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       <tr key={c.userId} className="border-b border-black/5 dark:border-white/5">
                         <td className="py-2 pr-3">
                           <div className="font-semibold">{c.name}</div>
-                          <div className="text-[11px] opacity-60">{c.email}</div>
+                          <div className="text-[12px] opacity-60">{c.email}</div>
                         </td>
                         <td className="py-2 pr-3">{c.planName}</td>
                         <td className="py-2 pr-3">
@@ -1766,14 +1752,14 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                             <button
                               onClick={() => void handleAdjustCustomer(c.userId, { addCredits: 250 })}
                               disabled={busy === `cust_${c.userId}`}
-                              className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                              className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[12px] font-semibold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
                             >
                               +250
                             </button>
                             <button
                               onClick={() => void handleAdjustCustomer(c.userId, { resetCycle: true })}
                               disabled={busy === `cust_${c.userId}`}
-                              className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                              className="rounded-lg bg-[var(--bg-fill)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] dark:text-[var(--text-primary)]"
                             >
                               Reset
                             </button>
@@ -1793,7 +1779,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
       {subTab === 'settings' && (
         <GlassCard className="space-y-4 p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
+            <label className="flex items-center justify-between rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3 text-[13px]">
               <div>
                 <div className="font-semibold">Enable AI Outreach</div>
                 <div className="opacity-65">Arms live webhooks & pipeline automation</div>
@@ -1804,7 +1790,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 onChange={(e) => setSettings((s) => ({ ...s, enabled: e.target.checked }))}
               />
             </label>
-            <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
+            <label className="flex items-center justify-between rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3 text-[13px]">
               <div>
                 <div className="font-semibold">Auto-Reply to Inbound SMS</div>
                 <div className="opacity-65">Responds naturally via iAgent Intelligence</div>
@@ -1816,7 +1802,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               />
             </label>
 
-            <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5">
+            <label className="flex items-center justify-between rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3 text-[13px]">
               <div>
                 <div className="font-semibold">Auto-Dial Queue During Work Hours</div>
                 <div className="opacity-65">Background scheduler dials pending leads automatically</div>
@@ -1834,7 +1820,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   type="time"
                   value={settings.callingHoursStart}
                   onChange={(e) => setSettings((s) => ({ ...s, callingHoursStart: e.target.value }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  className="glass-input !py-2 !text-[13px]"
                 />
               </div>
               <div>
@@ -1843,7 +1829,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   type="time"
                   value={settings.callingHoursEnd}
                   onChange={(e) => setSettings((s) => ({ ...s, callingHoursEnd: e.target.value }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  className="glass-input !py-2 !text-[13px]"
                 />
               </div>
               <div>
@@ -1851,7 +1837,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 <select
                   value={settings.timezone}
                   onChange={(e) => setSettings((s) => ({ ...s, timezone: e.target.value }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-2 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  className="glass-input !py-2 !text-[13px]"
                 >
                   <option value="America/New_York">ET</option>
                   <option value="America/Chicago">CT</option>
@@ -1866,7 +1852,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               <select
                 value={settings.openaiModel}
                 onChange={(e) => setSettings((s) => ({ ...s, openaiModel: e.target.value }))}
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               >
                 <option value="gpt-4o-mini">Standard (Fast &amp; Efficient)</option>
                 <option value="gpt-4o">Enhanced (Deep Analysis)</option>
@@ -1878,7 +1864,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               <input
                 value={settings.agentName}
                 onChange={(e) => setSettings((s) => ({ ...s, agentName: e.target.value }))}
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               />
             </div>
 
@@ -1888,7 +1874,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 value={settings.elevenlabsAgentId}
                 onChange={(e) => setSettings((s) => ({ ...s, elevenlabsAgentId: e.target.value }))}
                 placeholder="agent_..."
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               />
             </div>
             <div>
@@ -1897,7 +1883,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 value={settings.elevenlabsPhoneNumberId}
                 onChange={(e) => setSettings((s) => ({ ...s, elevenlabsPhoneNumberId: e.target.value }))}
                 placeholder="phnum_..."
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               />
             </div>
 
@@ -1907,7 +1893,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 value={settings.twilioFromNumber}
                 onChange={(e) => setSettings((s) => ({ ...s, twilioFromNumber: e.target.value }))}
                 placeholder="+1..."
-                className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                className="glass-input !py-2 !text-[13px]"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -1919,7 +1905,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   max={500}
                   value={settings.maxDailyCalls}
                   onChange={(e) => setSettings((s) => ({ ...s, maxDailyCalls: Number(e.target.value) || 25 }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  className="glass-input !py-2 !text-[13px]"
                 />
               </div>
               <div>
@@ -1930,7 +1916,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   max={10}
                   value={settings.maxAttemptsPerLead}
                   onChange={(e) => setSettings((s) => ({ ...s, maxAttemptsPerLead: Number(e.target.value) || 3 }))}
-                  className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                  className="glass-input !py-2 !text-[13px]"
                 />
               </div>
             </div>
@@ -1942,7 +1928,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               rows={3}
               value={settings.agentPersona}
               onChange={(e) => setSettings((s) => ({ ...s, agentPersona: e.target.value }))}
-              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              className="glass-input !py-2 !text-[13px]"
             />
           </div>
 
@@ -1952,7 +1938,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               rows={2}
               value={settings.smsTemplateFirstTouch}
               onChange={(e) => setSettings((s) => ({ ...s, smsTemplateFirstTouch: e.target.value }))}
-              className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+              className="glass-input !py-2 !text-[13px]"
             />
           </div>
 
@@ -1963,7 +1949,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 <Volume2 className="h-4 w-4 text-emerald-400" />
                 <div>
                   <div className="text-xs font-bold">iAgent Voice Engine &amp; Live Voice Picker</div>
-                  <div className="text-[11px] opacity-65">
+                  <div className="text-[12px] opacity-65">
                     Pick Standard or Flagship HD, preview audio live, and save to switch outbound calls automatically.
                   </div>
                 </div>
@@ -1980,23 +1966,23 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
                   (settings.voiceEngine || 'standard') === 'standard'
                     ? 'border-emerald-400 bg-emerald-500/15'
-                    : 'border-black/10 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                    : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
                 }`}
               >
                 <div className="text-xs font-bold">iAgent Voice Standard</div>
-                <div className="mt-0.5 text-[11px] opacity-70">Natural, reliable, best value · 5 credits/min</div>
+                <div className="mt-0.5 text-[12px] opacity-70">Natural, reliable, best value · 5 credits/min</div>
               </button>
               <button
                 type="button"
                 onClick={() => setSettings((s) => ({ ...s, voiceEngine: 'hd' }))}
                 className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
                   settings.voiceEngine === 'hd'
-                    ? 'border-violet-400 bg-violet-500/15'
-                    : 'border-black/10 bg-white/40 hover:bg-white/70 dark:border-white/10 dark:bg-white/5'
+                    ? 'border-violet-400 bg-[var(--bg-fill)]'
+                    : 'border-transparent bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
                 }`}
               >
                 <div className="text-xs font-bold">iAgent Voice HD (Flagship)</div>
-                <div className="mt-0.5 text-[11px] opacity-70">Ultra-human tone &amp; pause handling · 10 credits/min</div>
+                <div className="mt-0.5 text-[12px] opacity-70">Ultra-human tone &amp; pause handling · 10 credits/min</div>
               </button>
             </div>
 
@@ -2004,11 +1990,11 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
               <div className="space-y-3 border-t border-white/10 pt-3">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div className="flex-1 min-w-[200px]">
-                    <label className="mb-1 block text-[11px] font-semibold opacity-70">Flagship HD Voice</label>
+                    <label className="mb-1 block text-[12px] font-semibold opacity-70">Flagship HD Voice</label>
                     <select
                       value={settings.hdVoice || 'marin'}
                       onChange={(e) => setSettings((s) => ({ ...s, hdVoice: e.target.value }))}
-                      className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                      className="glass-input !py-2 !text-[13px]"
                     >
                       <option value="marin">Marin — Warm, Natural (Female)</option>
                       <option value="coral">Coral — Bright, Friendly (Female)</option>
@@ -2040,14 +2026,14 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     </GlassButton>
                   </div>
                 </div>
-                <div className="text-[11px] text-emerald-300/85">
+                <div className="text-[12px] text-emerald-300/85">
                   Once saved, outbound calls automatically route through your Flagship HD voice engine.
                 </div>
               </div>
             ) : (
               <div className="space-y-3 border-t border-white/10 pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-[11px] font-semibold opacity-70">Standard Voice &amp; Inflection Tuning</div>
+                  <div className="text-[12px] font-semibold opacity-70">Standard Voice &amp; Inflection Tuning</div>
                   <div className="flex items-center gap-2">
                     <GlassButton
                       variant="secondary"
@@ -2075,11 +2061,11 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold opacity-70">Voice</label>
+                    <label className="mb-1 block text-[12px] font-semibold opacity-70">Voice</label>
                     <select
                       value={settings.elevenlabsVoiceId}
                       onChange={(e) => setSettings((s) => ({ ...s, elevenlabsVoiceId: e.target.value }))}
-                      className="w-full rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-xs dark:border-white/15 dark:bg-white/10"
+                      className="glass-input !py-2 !text-[13px]"
                     >
                       <option value="">Select a voice…</option>
                       {voices.map((v) => (
@@ -2090,7 +2076,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold opacity-70">
+                    <label className="mb-1 block text-[12px] font-semibold opacity-70">
                       Speed: {voiceSpeed.toFixed(2)}x
                     </label>
                     <input
@@ -2104,7 +2090,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold opacity-70">
+                    <label className="mb-1 block text-[12px] font-semibold opacity-70">
                       Stability: {voiceStability.toFixed(2)} (lower = more expressive)
                     </label>
                     <input
@@ -2127,7 +2113,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-xs font-bold">Dedicated Calling Line Finder (Live)</div>
-                <div className="text-[11px] opacity-65">
+                <div className="text-[12px] opacity-65">
                   Search available US Voice + SMS numbers by area code and claim directly onto your profile.
                 </div>
               </div>
@@ -2170,7 +2156,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                   >
                     <div>
                       <div className="font-bold">{n.friendlyName}</div>
-                      <div className="text-[10.5px] opacity-65">
+                      <div className="text-[12px] opacity-65">
                         {n.locality ? `${n.locality}, ` : ''}{n.region}
                       </div>
                     </div>
@@ -2193,7 +2179,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                           setBusy(null);
                         }
                       }}
-                      className="rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                      className="rounded-full bg-emerald-500 px-3 py-1 text-[12px] font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
                     >
                       {busy === `prov_${n.phoneNumber}` ? 'Claiming…' : 'Claim Line'}
                     </button>
@@ -2205,7 +2191,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
           </div>
 
           {phoneRequests.length > 0 && (
-            <div className="space-y-2 rounded-2xl border border-violet-500/25 bg-violet-500/5 p-4">
+            <div className="space-y-2 rounded-2xl border border-[var(--glass-border-outer)] bg-[var(--bg-fill)] p-4">
               <div className="text-xs font-bold">Owner Provisioning Queue ({phoneRequests.length})</div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -2222,7 +2208,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       <tr key={req.id} className="border-b border-black/5 dark:border-white/5">
                         <td className="py-2 pr-3">
                           <div className="font-semibold">{req.user_name || req.user_email}</div>
-                          <div className="text-[11px] opacity-60">{req.business_name || req.user_email}</div>
+                          <div className="text-[12px] opacity-60">{req.business_name || req.user_email}</div>
                         </td>
                         <td className="py-2 pr-3 font-semibold">({req.preferred_area_code})</td>
                         <td className="py-2 pr-3">
@@ -2236,7 +2222,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                               value={assignInputs[req.id] ?? req.assigned_number ?? ''}
                               onChange={(e) => setAssignInputs((m) => ({ ...m, [req.id]: e.target.value }))}
                               placeholder="+14435551234"
-                              className="w-32 rounded-lg border border-black/10 bg-white/70 px-2 py-1 text-[11px] dark:border-white/15 dark:bg-white/10"
+                              className="w-32 rounded-lg border border-black/10 bg-white/70 px-2 py-1 text-[12px] dark:border-white/15 dark:bg-white/10"
                             />
                             <button
                               type="button"
@@ -2254,7 +2240,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                                   showNotice('err', err instanceof Error ? err.message : 'Assign failed.');
                                 }
                               }}
-                              className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400"
+                              className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[12px] font-bold text-slate-950 hover:bg-emerald-400"
                             >
                               Assign
                             </button>

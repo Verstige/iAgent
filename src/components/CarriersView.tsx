@@ -113,7 +113,7 @@ export function CarriersView({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)] flex items-center gap-1.5">
+          <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)] flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5" />
             Contracting &amp; Carrier Appointments
           </p>
@@ -185,7 +185,7 @@ export function CarriersView({
               key={carrier.key}
               variant={approved ? 'strong' : 'default'}
               className={`p-5 flex flex-col gap-3.5 transition-all ${
-                approved ? 'border-emerald-500/45 shadow-[0_0_24px_rgba(16,185,129,0.10)]' : ''
+                approved ? 'border-[var(--status-ok-border)]' : ''
               }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -196,7 +196,7 @@ export function CarriersView({
                     aria-label={`Mark ${carrier.name} ${approved ? 'not approved' : 'approved'}`}
                     className={`w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                       approved
-                        ? 'border-emerald-500 bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.35)]'
+                        ? 'border-[var(--status-ok)] bg-[var(--status-ok)] text-white'
                         : 'border-[var(--text-muted)]/40 hover:border-[var(--accent)]'
                     }`}
                   >
@@ -206,12 +206,12 @@ export function CarriersView({
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-[15.5px] font-bold truncate">{carrier.name}</h2>
                       {approved ? (
-                        <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
+                        <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
                           <CheckCircle2 className="w-2.5 h-2.5" /> Approved
                         </span>
                       ) : null}
                     </div>
-                    <p className="text-[11.5px] text-[var(--text-muted)]">
+                    <p className="text-[12px] text-[var(--text-muted)]">
                       {carrier.category} · Avg approval: {carrier.timeline}
                     </p>
                   </div>
@@ -222,7 +222,7 @@ export function CarriersView({
                     href={activeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
+                    className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
                   >
                     <ExternalLink className="w-3 h-3 text-[var(--accent)]" /> E-App
                   </a>
@@ -233,14 +233,14 @@ export function CarriersView({
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-7">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">
+                    <label className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
                       Writing / Agent #
                     </label>
                     {writingNum ? (
                       <button
                         type="button"
                         onClick={() => copyText(carrier.key, `${carrier.name} Agent #`, writingNum)}
-                        className="text-[10.5px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                        className="text-[12px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                       >
                         {copiedKey === carrier.key ? (
                           <>
@@ -270,7 +270,7 @@ export function CarriersView({
                       <Phone className="w-3 h-3 text-[var(--accent)]" /> {carrier.phone}
                     </a>
                   ) : (
-                    <span className="glass-subtle rounded-xl px-3 py-1.5 text-[11px] text-[var(--text-muted)] flex items-center justify-center">
+                    <span className="glass-subtle rounded-xl px-3 py-1.5 text-[12px] text-[var(--text-muted)] flex items-center justify-center">
                       Support via Gateway
                     </span>
                   )}
@@ -280,14 +280,14 @@ export function CarriersView({
               {/* Editable E-App URL */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">
+                  <label className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
                     e-App Link (Editable)
                   </label>
                   {customUrl && customUrl !== carrier.defaultUrl ? (
                     <button
                       type="button"
                       onClick={() => setEAppUrl(carrier.key, carrier.defaultUrl)}
-                      className="text-[10.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] inline-flex items-center gap-0.5 cursor-pointer"
+                      className="text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <RotateCcw className="w-2.5 h-2.5" /> Reset default
                     </button>
@@ -295,7 +295,7 @@ export function CarriersView({
                 </div>
                 <input
                   type="url"
-                  className="glass-input !py-1.5 !text-[11.5px]"
+                  className="glass-input !py-1.5 !text-[12px]"
                   placeholder="https://..."
                   value={customUrl !== undefined ? customUrl : carrier.defaultUrl}
                   onChange={(e) => setEAppUrl(carrier.key, e.target.value)}

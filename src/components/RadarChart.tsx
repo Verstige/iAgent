@@ -160,7 +160,7 @@ export function RadarChart({ initialVisible }: { initialVisible?: CarrierId[] })
         })}
       </svg>
 
-      <p className="text-[11px] text-[var(--text-muted)] text-center">
+      <p className="text-[12px] text-[var(--text-muted)] text-center">
         Agency fit scores, 1 to 5 (Carrier Training Guide). Tap a carrier above to show or hide it.
       </p>
     </div>

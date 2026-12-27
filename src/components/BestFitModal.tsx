@@ -94,7 +94,7 @@ export function BestFitModal({
     quote.fitStatus === 'optimal'
       ? '#10b981'
       : quote.fitStatus === 'meets_min'
-      ? '#0a84ff'
+      ? 'var(--accent)'
       : quote.fitStatus === 'below_min'
       ? '#f59e0b'
       : '#a855f7';
@@ -121,14 +121,14 @@ export function BestFitModal({
           aria-hidden="true"
         />
         <div
-          className="absolute -bottom-24 -left-20 w-60 h-60 rounded-full pointer-events-none blur-3xl opacity-15 bg-[#0a84ff]"
+          className="absolute -bottom-24 -left-20 w-60 h-60 rounded-full pointer-events-none blur-3xl opacity-15 bg-[var(--accent)]"
           aria-hidden="true"
         />
 
         {/* Top Header */}
         <div className="relative flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
               <Sparkles className="w-3.5 h-3.5" />
               Best-Fit Policy Match · Pivot Rung {result.pivotStep}/5
             </div>
@@ -188,36 +188,36 @@ export function BestFitModal({
         {/* Transparent Oversized Numbers Strip (Monthly / Annual AP / Est. Coverage) */}
         <div className="relative grid grid-cols-1 sm:grid-cols-3 border-t border-b border-[var(--divider)] py-5 gap-5 sm:gap-0 sm:divide-x divide-[var(--divider)] bg-transparent">
           <div className="sm:pr-5 flex flex-col gap-1">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
               Monthly Premium
             </p>
             <p className="text-[42px] sm:text-[46px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
               ${quote.monthlyPremium}
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)]">per month draft</p>
+            <p className="text-[12px] text-[var(--text-muted)]">per month draft</p>
           </div>
 
           <div className="sm:px-5 flex flex-col gap-1">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Annual Premium
             </p>
             <p className="text-[42px] sm:text-[46px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
               {formatCurrency(quote.annualPremium)}
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)]">annualized AP (×12)</p>
+            <p className="text-[12px] text-[var(--text-muted)]">annualized AP (×12)</p>
           </div>
 
           <div className="sm:pl-5 flex flex-col gap-1">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
               Est. Coverage
             </p>
             <p className="text-[38px] sm:text-[40px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
               {formatCurrency(quote.estimatedCoverage)}
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)]">
+            <p className="text-[12px] text-[var(--text-muted)]">
               ~${quote.ratePerThousandMonthly.toFixed(2)} / $1k mo
             </p>
           </div>
@@ -228,7 +228,7 @@ export function BestFitModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[12.5px] font-bold">Adjust Monthly Premium in Real Time</p>
-              <p className="text-[11.5px] text-[var(--text-muted)]">
+              <p className="text-[12px] text-[var(--text-muted)]">
                 Min required: <strong className="text-[var(--text-primary)]">${quote.minRequiredMonthly}/mo</strong> ({formatCurrency(quote.limits.minFace)} face) · Max cap {formatCurrency(quote.limits.maxFace)}
               </p>
             </div>
@@ -276,7 +276,7 @@ export function BestFitModal({
             onChange={(e) => applyMonthly(Number(e.target.value))}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-muted)]">
             <span>$15/mo</span>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -311,7 +311,7 @@ export function BestFitModal({
                 )}
                 {quote.fitLabel}
               </span>
-              <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+              <span className="text-[12px] font-semibold text-[var(--text-muted)] tabular-nums">
                 {quote.limits.label}
               </span>
             </div>
@@ -335,7 +335,7 @@ export function BestFitModal({
           <p className="text-[12.5px] italic text-[var(--text-secondary)]">
             “{activeEv.carrier.pitch}”
           </p>
-          <p className="text-[11px] text-[var(--text-muted)] flex items-start gap-1.5 leading-snug">
+          <p className="text-[12px] text-[var(--text-muted)] flex items-start gap-1.5 leading-snug">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
             {quote.limits.disclaimer}
           </p>

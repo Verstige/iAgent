@@ -143,19 +143,19 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
       {/* Summary KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <GlassCard className="p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Total Issued &amp; Paid AP</div>
+          <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Total Issued &amp; Paid AP</div>
           <div className="mt-1 text-2xl font-extrabold text-emerald-400">{formatCurrency(totalAP)}</div>
         </GlassCard>
         <GlassCard className="p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Total Policies</div>
+          <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Total Policies</div>
           <div className="mt-1 text-2xl font-extrabold">{totalPolicies}</div>
         </GlassCard>
         <GlassCard className="p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Active Producers</div>
+          <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Active Producers</div>
           <div className="mt-1 text-2xl font-extrabold">{producers.length}</div>
         </GlassCard>
         <GlassCard className="p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Agencies Tracked</div>
+          <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Agencies Tracked</div>
           <div className="mt-1 text-2xl font-extrabold">{agencies.length}</div>
         </GlassCard>
       </div>
@@ -176,7 +176,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
             >
               <div className="flex items-center justify-between">
                 <span className="text-2xl">{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
-                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-300">
                   {p.agencyName}
                 </span>
               </div>
@@ -234,7 +234,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-sm">{p.name}</span>
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-300">
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-300">
                           {p.agencyName}
                         </span>
                       </div>
@@ -245,7 +245,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
                   </div>
                   <div className="text-right">
                     <div className="text-lg font-extrabold text-emerald-400">{formatCurrency(p.ap)}</div>
-                    <div className="text-[10px] uppercase tracking-wider opacity-60">Issued &amp; Paid AP</div>
+                    <div className="text-[12px] uppercase tracking-wider opacity-60">Issued &amp; Paid AP</div>
                   </div>
                 </div>
               ))}

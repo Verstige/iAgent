@@ -140,12 +140,12 @@ export function AssistantSheet({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-[max(1.1rem,env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-11 h-11 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-3 flex items-center justify-center md:gap-2 cursor-pointer group shadow-lg"
-          aria-label="Open Agent Assistant"
-          title="Agent Assistant"
+          className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+64px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-11 h-11 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group shadow-[var(--shadow-md)]"
+          aria-label="Open Assistant"
+          title="Assistant"
         >
-          <Bot className="w-5 h-5 md:w-4 md:h-4 transition-transform group-hover:scale-110" />
-          <span className="hidden md:inline text-[13px] font-bold">Agent</span>
+          <Bot className="w-5 h-5 md:w-4 md:h-4" />
+          <span className="hidden md:inline text-[13px] font-medium">Assistant</span>
         </button>
       ) : null}
 
@@ -157,17 +157,17 @@ export function AssistantSheet({
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-[460px] h-full glass-elevated border-l border-[var(--glass-border)] flex flex-col overflow-hidden animate-in">
+          <div className="relative z-10 w-full max-w-[440px] h-full glass-elevated border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet">
             {/* Header */}
-            <div className="px-4 py-3.5 border-b border-[var(--divider)] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center shrink-0">
+            <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-[11px] bg-[var(--bg-fill)] text-[var(--text-primary)] flex items-center justify-center shrink-0">
                   <Bot className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[14.5px] font-bold leading-none">iAgent AI Assistant</p>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
-                    Local engine · Reads your CRM, tasks &amp; team ({context.clients.length} clients)
+                  <p className="text-[15px] font-semibold leading-tight">iAgent Assistant</p>
+                  <p className="text-[12px] text-[var(--text-muted)] mt-0.5 truncate">
+                    Local engine · {context.clients.length} clients indexed
                   </p>
                 </div>
               </div>
@@ -209,7 +209,7 @@ export function AssistantSheet({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-[13.5px] font-bold">{msg.title}</h4>
                         {msg.badge ? (
-                          <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                          <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                             {msg.badge}
                           </span>
                         ) : null}
@@ -241,7 +241,7 @@ export function AssistantSheet({
                               key={act.label}
                               type="button"
                               onClick={() => handleAction(act)}
-                              className="glass-btn rounded-full px-3 py-1 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              className="glass-btn rounded-full px-3 py-1 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               {act.type === 'copy_text' ? (
                                 <ClipboardCopy className="w-3 h-3" />
@@ -261,7 +261,7 @@ export function AssistantSheet({
                             key={fp}
                             type="button"
                             onClick={() => ask(fp)}
-                            className="rounded-full px-2.5 py-1 text-[11px] font-medium glass-subtle hover:border-[var(--accent)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+                            className="rounded-full px-2.5 py-1 text-[12px] font-medium glass-subtle hover:border-[var(--accent)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
                           >
                             {fp}
                           </button>
@@ -277,7 +277,7 @@ export function AssistantSheet({
                 <div className="flex flex-col gap-3 pt-2">
                   {ASSISTANT_QUICK_PROMPTS.map((grp) => (
                     <div key={grp.group} className="space-y-1.5">
-                      <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
+                      <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
                         {grp.group}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -286,7 +286,7 @@ export function AssistantSheet({
                             key={p}
                             type="button"
                             onClick={() => ask(p)}
-                            className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold cursor-pointer"
+                            className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
                           >
                             {p}
                           </button>

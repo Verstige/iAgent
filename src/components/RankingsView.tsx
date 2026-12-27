@@ -225,11 +225,11 @@ export function RankingsView({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold">{p.name}</span>
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-300">
                           {p.agencyName}
                         </span>
                       </div>
-                      <div className="text-[11px] opacity-65">
+                      <div className="text-[12px] opacity-65">
                         {p.policies} {p.policies === 1 ? 'policy' : 'policies'} · {formatCurrency(p.monthly)}/mo
                       </div>
                     </div>
@@ -238,7 +238,7 @@ export function RankingsView({
                     <div className="text-base font-extrabold text-emerald-500">
                       {formatCurrency(p.ap)}
                     </div>
-                    <div className="text-[10px] uppercase opacity-60">Annualized AP</div>
+                    <div className="text-[12px] uppercase opacity-60">Annualized AP</div>
                   </div>
                 </div>
               ))}
@@ -260,7 +260,7 @@ export function RankingsView({
                   <span className="text-xs font-extrabold text-emerald-400">#{idx + 1}</span>
                 </div>
                 <div className="text-2xl font-extrabold text-emerald-400">{formatCurrency(a.ap)}</div>
-                <div className="text-[11px] opacity-70">
+                <div className="text-[12px] opacity-70">
                   {a.agents} agents · {a.policies} policies · {formatCurrency(a.monthly)}/mo
                 </div>
               </div>
@@ -271,13 +271,13 @@ export function RankingsView({
       {/* Hero Banner */}
       <GlassCard variant="strong" className="p-6 md:p-8 relative overflow-hidden flex flex-col gap-5">
         <div
-          className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-22 bg-[#0a84ff]"
+          className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-22 bg-[var(--accent)]"
           aria-hidden="true"
         />
 
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)] flex items-center gap-1.5">
+            <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)] flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5" />
               Official Agency Compensation &amp; Promotion Grid
             </p>
@@ -301,7 +301,7 @@ export function RankingsView({
               </button>
             ) : null}
             <div className="glass-subtle rounded-[24px] px-5 py-4 text-center shrink-0 min-w-[175px]">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+            <p className="text-[12px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
               Your Current Rank
             </p>
             <p className="text-4xl font-bold tabular-nums text-[var(--accent)] leading-none mt-1">
@@ -309,7 +309,7 @@ export function RankingsView({
             </p>
             <p className="text-[12px] font-semibold mt-1">{currentRank.title}</p>
             {nextRank ? (
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                 Next: {nextRank.level}% ({formatCurrency(Math.max(0, (nextRank.producerIP || nextRank.builderIP || 0) - issuedPaidAP))} IP away)
               </p>
             ) : null}
@@ -341,7 +341,7 @@ export function RankingsView({
                 key={t.id}
                 type="button"
                 onClick={() => setTrack(t.id)}
-                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold cursor-pointer transition-all ${
+                className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer transition-all ${
                   track === t.id ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -354,7 +354,7 @@ export function RankingsView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-[var(--divider)] text-[10.5px] uppercase tracking-wider text-[var(--text-muted)]">
+              <tr className="border-b border-[var(--divider)] text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="py-2.5 px-3">Contract %</th>
                 <th className="py-2.5 px-3">Rank Title</th>
                 <th className="py-2.5 px-3">Producer Track (Personal IP)</th>
@@ -396,7 +396,7 @@ export function RankingsView({
                             {formatCurrency(tier.builderIP)} Hierarchy IP
                           </span>
                           {tier.builderLegs ? (
-                            <span className="text-[11px] text-amber-500 font-semibold">
+                            <span className="text-[12px] text-amber-500 font-semibold">
                               Requires {tier.builderLegs} legs @ {formatCurrency(tier.legMinIP || 10000)} each
                             </span>
                           ) : null}
@@ -407,19 +407,19 @@ export function RankingsView({
                     </td>
                     <td className="py-3 px-3">
                       {isCurrent ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold uppercase">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-bold uppercase">
                           Current
                         </span>
                       ) : isAchieved ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-500 text-[11px] font-bold">
+                        <span className="inline-flex items-center gap-1 text-emerald-500 text-[12px] font-bold">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked
                         </span>
                       ) : isNext ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/35 text-[10px] font-bold uppercase">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/35 text-[12px] font-bold uppercase">
                           Next Goal
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">Locked</span>
+                        <span className="text-[12px] text-[var(--text-muted)]">Locked</span>
                       )}
                     </td>
                   </tr>
@@ -452,7 +452,7 @@ export function RankingsView({
             { label: 'Leg C IP', val: simLeg3, set: setSimLeg3 },
           ].map((inp) => (
             <div key={inp.label}>
-              <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 {inp.label}
               </label>
               <input
@@ -475,12 +475,12 @@ export function RankingsView({
                   <span className="font-bold flex items-center gap-1.5">
                     {leg.name}
                     {leg.qualifies10kLeg ? (
-                      <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
                         $10k Leg ✓
                       </span>
                     ) : null}
                     {leg.exceeds50 ? (
-                      <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 inline-flex items-center gap-1">
+                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 inline-flex items-center gap-1">
                         <AlertTriangle className="w-2.5 h-2.5" /> &gt;50% Rule Applied
                       </span>
                     ) : null}
@@ -495,7 +495,7 @@ export function RankingsView({
                     className="h-full rounded-full transition-all duration-300"
                     style={{
                       width: `${Math.min(100, leg.sharePct)}%`,
-                      background: leg.exceeds50 ? '#f59e0b' : '#0a84ff',
+                      background: leg.exceeds50 ? '#f59e0b' : 'var(--accent)',
                     }}
                   />
                 </div>
@@ -505,13 +505,13 @@ export function RankingsView({
 
           <div className="glass-subtle rounded-2xl p-4 flex flex-col justify-between gap-3">
             <div>
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Qualifying Builder IP
               </p>
               <p className="text-4xl font-bold tabular-nums text-emerald-500 dark:text-emerald-400 mt-1">
                 {formatCurrency(builderSim.qualifyingTotal)}
               </p>
-              <p className="text-[11.5px] text-[var(--text-muted)] mt-1">
+              <p className="text-[12px] text-[var(--text-muted)] mt-1">
                 Raw total: {formatCurrency(builderSim.rawHierarchyTotal)} · Personal counted:{' '}
                 {formatCurrency(builderSim.cappedPersonal)}
               </p>
@@ -547,7 +547,7 @@ export function RankingsView({
                   <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                     {p.summary}
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1">{p.example}</p>
+                  <p className="text-[12px] text-[var(--text-muted)] mt-1">{p.example}</p>
                 </div>
               </div>
             ))}
@@ -563,17 +563,17 @@ export function RankingsView({
             {COMP_RULES.map((r) => (
               <div key={r.title} className="glass-subtle rounded-2xl px-3.5 py-2.5">
                 <p className="text-[12.5px] font-bold">{r.title}</p>
-                <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">{r.detail}</p>
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5">{r.detail}</p>
               </div>
             ))}
           </div>
 
           <div className="pt-2 border-t border-[var(--divider)] space-y-2.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-purple-400" /> Override Scale Examples
             </p>
             {OVERRIDE_BLUEPRINT_EXAMPLES.map((ex) => (
-              <div key={ex.label} className="glass-subtle rounded-2xl p-3 space-y-1 text-[11.5px]">
+              <div key={ex.label} className="glass-subtle rounded-2xl p-3 space-y-1 text-[12px]">
                 <p className="font-bold text-[12.5px]">
                   {ex.label} (You at {ex.youLevel}%)
                 </p>
@@ -584,7 +584,7 @@ export function RankingsView({
                   {formatCurrency(ex.estCommission)} Override → {formatCurrency(ex.advance)} Adv /{' '}
                   {formatCurrency(ex.backend)} Backend
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)]">{ex.note}</p>
+                <p className="text-[12px] text-[var(--text-muted)]">{ex.note}</p>
               </div>
             ))}
           </div>

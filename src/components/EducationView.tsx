@@ -197,7 +197,7 @@ export function EducationView({
               <GlassCard key={r.objection} className="p-5 flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)]">
                       {r.group} Rebuttal
                     </span>
                     <h3 className="text-[15.5px] font-bold mt-0.5">{r.objection}</h3>
@@ -231,7 +231,7 @@ export function EducationView({
               <GlassCard key={s.title} className="p-5 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)]">
                       {s.badge}
                     </span>
                     <h3 className="text-[15.5px] font-bold mt-0.5 flex items-center gap-2">
@@ -246,7 +246,7 @@ export function EducationView({
                   <button
                     type="button"
                     onClick={() => copy(s.title, s.body)}
-                    className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <ClipboardCopy className="w-3 h-3" /> Copy
                   </button>
@@ -263,7 +263,7 @@ export function EducationView({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {RETENTION_CODES.map((rc) => (
                 <div key={rc.code} className="glass-subtle rounded-2xl p-3">
-                  <span className="pill-decline text-[11px] font-bold px-2 py-0.5 rounded-full">
+                  <span className="pill-decline text-[12px] font-bold px-2 py-0.5 rounded-full">
                     {rc.code}
                   </span>
                   <p className="text-[12px] text-[var(--text-secondary)] mt-1.5">{rc.meaning}</p>
@@ -331,19 +331,19 @@ export function EducationView({
 
             <div className="grid grid-cols-2 gap-2.5 pt-2">
               <div className="glass-subtle rounded-2xl p-3">
-                <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">AP (Mo × 12)</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">AP (Mo × 12)</p>
                 <p className="text-xl font-bold mt-0.5">{formatCurrency(ap)}</p>
               </div>
               <div className="glass-subtle rounded-2xl p-3">
-                <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">Total Comm</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Total Comm</p>
                 <p className="text-xl font-bold mt-0.5 text-emerald-500">{formatCurrency(grossComm)}</p>
               </div>
               <div className="glass-subtle rounded-2xl p-3">
-                <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">75% Advance (9 Mo)</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">75% Advance (9 Mo)</p>
                 <p className="text-lg font-bold mt-0.5 text-[var(--accent)]">{formatCurrency(advance9Mo)}</p>
               </div>
               <div className="glass-subtle rounded-2xl p-3">
-                <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">25% Backend (Mos 10–12)</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">25% Backend (Mos 10–12)</p>
                 <p className="text-lg font-bold mt-0.5">{formatCurrency(backend3Mo)}</p>
               </div>
             </div>

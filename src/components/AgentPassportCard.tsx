@@ -1,18 +1,12 @@
 import React, { useRef, useState } from 'react';
 import {
-  Award,
   Camera,
   Check,
   ChevronDown,
   ChevronUp,
   ClipboardCopy,
-  Crown,
   Download,
   Edit3,
-  Globe,
-  Shield,
-  ShieldCheck,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -93,9 +87,9 @@ export function AgentPassportCard({
     setDownloadingCard(true);
     try {
       await downloadAgentPassportImage(user);
-      onToast('Card Downloaded', 'Customer-safe passport image saved as PNG.', 'success');
+      onToast('Card downloaded', 'Customer-safe passport image saved as PNG.', 'success');
     } catch (err) {
-      onToast('Download Failed', err instanceof Error ? err.message : 'Unable to generate image.', 'danger');
+      onToast('Download failed', err instanceof Error ? err.message : 'Unable to generate image.', 'danger');
     } finally {
       setDownloadingCard(false);
     }
@@ -129,10 +123,10 @@ export function AgentPassportCard({
         setAvatarDraft(dataUrl);
       } else {
         await onSavePassport({ avatarData: dataUrl });
-        onToast('Photo Updated', 'Saved to your Agent Passport.', 'success');
+        onToast('Photo updated', 'Saved to your producer profile.', 'success');
       }
     } catch (err) {
-      onToast('Upload Failed', err instanceof Error ? err.message : 'Choose a valid JPG/PNG image.', 'danger');
+      onToast('Upload failed', err instanceof Error ? err.message : 'Choose a valid JPG or PNG image.', 'danger');
     } finally {
       if (fileRef.current) fileRef.current.value = '';
     }
@@ -157,20 +151,17 @@ export function AgentPassportCard({
         avatarData: avatarDraft,
       });
       setEditing(false);
-      onToast('Passport Saved', 'Your NIPR & carrier agent numbers are updated.', 'success');
+      onToast('Profile saved', 'Your NPN and carrier numbers are updated.', 'success');
     } finally {
       setSaving(false);
     }
   };
 
-  // Only show carriers marked Approved inside the user's Passport profile!
   const approvedNums = CARRIER_DIRECTORY.filter((c) => Boolean(user.carrierConfig?.[c.key]?.approved)).map((c) => ({
     ...c,
     value: user.writingNumbers?.[c.key] || '',
   }));
   const approvedCount = approvedNums.length;
-
-  const mrzName = (user.name || 'AGENT').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, '<');
 
   const compLevel = Math.max(80, Math.min(145, user.compLevel || 80));
   const currentRank = getCurrentRank(compLevel);
@@ -180,347 +171,284 @@ export function AgentPassportCard({
     ? Math.max(0, Math.min(100, (issuedPaidAP / Math.max(1, nextTargetIP)) * 100))
     : 100;
   const remainingForNextRank = nextRank ? Math.max(0, nextTargetIP - issuedPaidAP) : 0;
-  const careerScalePct = Math.max(4, Math.min(100, ((compLevel - 80) / (145 - 80)) * 100));
   const bonusInfo = getBonusProgress(issuedPaidAP);
 
   return (
     <>
-      <GlassCard variant="strong" className="p-5 sm:p-6 md:p-7 relative overflow-hidden flex flex-col gap-4 sm:gap-5">
-        {/* Subtle ambient refraction glow — no busy dot grid */}
-        <div
-          className="absolute -top-28 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-22 dark:opacity-[0.18] blur-3xl bg-[#0a84ff]"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute -bottom-28 -left-20 w-64 h-64 rounded-full pointer-events-none opacity-15 dark:opacity-[0.12] blur-3xl bg-emerald-400"
-          aria-hidden="true"
-        />
-
-        {/* Top Bar — centered on mobile, split on desktop */}
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
-              Agent Passport · Producer ID
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowNumbers((v) => !v)}
-              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Shield className="w-3 h-3 text-[var(--accent)]" />
-              Approved ({approvedCount})
-              {showNumbers ? (
-                <ChevronUp className="w-3 h-3 opacity-60" />
-              ) : (
-                <ChevronDown className="w-3 h-3 opacity-60" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadCard}
-              disabled={downloadingCard}
-              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-              title="Download customer-safe agent passport card (hides private numbers)"
-            >
-              <Download className="w-3 h-3 text-emerald-500" />
-              {downloadingCard ? 'Saving…' : 'Card'}
-            </button>
-            <button
-              type="button"
-              onClick={openEdit}
-              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Edit3 className="w-3 h-3" /> Edit
-            </button>
-          </div>
-        </div>
-
-        {/* Identity Row — larger, centered centerpiece on mobile */}
-        <div className="relative flex flex-col sm:flex-row items-center text-center sm:text-left gap-5 sm:gap-6">
-          <div className="relative shrink-0 w-fit">
-            <div className="w-[120px] h-[142px] sm:w-[92px] sm:h-[110px] md:w-[98px] md:h-[116px] rounded-[28px] sm:rounded-[22px] overflow-hidden ring-2 ring-white/30 dark:ring-white/18 shadow-[0_18px_42px_rgba(0,0,0,0.42)] bg-gradient-to-br from-[#0a84ff]/25 to-slate-900/50 flex items-center justify-center">
-              {user.avatarData ? (
-                <img
-                  src={user.avatarData}
-                  alt={user.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-4xl sm:text-3xl font-bold tracking-tight text-[var(--accent)]">
-                  {initials}
-                </span>
-              )}
-            </div>
-            {!user.avatarData ? (
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 sm:w-7 sm:h-7 rounded-full primary-glass-btn flex items-center justify-center cursor-pointer shadow-md"
-                title="Upload passport photo"
-                aria-label="Upload passport photo"
-              >
-                <Camera className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              </button>
-            ) : null}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-          </div>
-
-          <div className="min-w-0 flex-1 flex flex-col items-center sm:items-start gap-3">
-            <div>
-              <p className="text-[13.5px] sm:text-[13px] font-medium text-[var(--text-muted)]">
-                Welcome back, {user.name.split(' ')[0] || 'Agent'}
-              </p>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
-                <h1 className="text-[28px] sm:text-[30px] md:text-[32px] font-bold tracking-tight leading-tight">
-                  {user.name}
-                </h1>
+      <GlassCard variant="strong" className="p-5 sm:p-7 flex flex-col gap-6">
+        {/* Top Row: Identity + Quiet Actions */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="relative shrink-0">
+              <div className="w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-[18px] overflow-hidden bg-[var(--bg-fill)] border border-[var(--glass-border-outer)] flex items-center justify-center">
+                {user.avatarData ? (
+                  <img src={user.avatarData} alt={user.name} className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
+                    {initials}
+                  </span>
+                )}
               </div>
+              {!user.avatarData ? (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center cursor-pointer shadow-[var(--shadow-sm)]"
+                  title="Upload profile photo"
+                  aria-label="Upload profile photo"
+                >
+                  <Camera className="w-3 h-3" />
+                </button>
+              ) : null}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            </div>
 
-              {/* Refined Translucent Role & Ranking Pills */}
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 mt-2">
-                {user.isLeader || user.role === 'owner' || user.role === 'leader' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] bg-amber-400/12 border border-amber-400/35 text-amber-700 dark:text-amber-300 backdrop-blur-md">
-                    <Crown className="w-3 h-3" /> Leader
-                  </span>
-                ) : null}
-                {user.isAdmin ? (
-                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] bg-black/[0.06] dark:bg-white/[0.08] border border-black/15 dark:border-white/20 text-[var(--text-primary)] backdrop-blur-md">
-                    <ShieldCheck className="w-3 h-3 text-[var(--accent)]" /> Admin
-                  </span>
-                ) : null}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[19px] sm:text-[21px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
+                  {user.name}
+                </h2>
                 <button
                   type="button"
                   onClick={onOpenRankings}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-semibold tracking-wide bg-gradient-to-r from-[#0a84ff]/16 to-emerald-500/12 border border-[#0a84ff]/35 dark:border-[#0a84ff]/40 text-[var(--text-primary)] backdrop-blur-md hover:border-[#0a84ff]/65 hover:scale-[1.02] transition-all cursor-pointer tabular-nums"
-                  title="Set by upline · Tap to view full Ranking & Compensation Guide"
+                  className="text-[12px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] text-[var(--text-secondary)] cursor-pointer tabular-nums transition-colors"
+                  title="View ranking and compensation guide"
                 >
-                  <Award className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                  <span className="font-bold text-[var(--accent)]">{compLevel}%</span>
-                  <span className="opacity-35">•</span>
-                  <span className="text-[var(--text-secondary)]">{currentRank.title}</span>
+                  {compLevel}% · {currentRank.title}
                 </button>
                 {bonusInfo.unlocked ? (
                   <button
                     type="button"
                     onClick={onOpenPayments}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] bg-emerald-500/14 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 backdrop-blur-md hover:bg-emerald-500/22 transition-colors cursor-pointer tabular-nums"
-                    title="View unlocked bonus inside Payments"
+                    className="text-[12px] font-medium px-2.5 py-0.5 rounded-full pill-ok cursor-pointer tabular-nums"
                   >
-                    <Sparkles className="w-3 h-3" /> {formatCurrency(bonusInfo.unlocked.bonus)} Bonus
+                    {formatCurrency(bonusInfo.unlocked.bonus)} bonus
                   </button>
                 ) : null}
               </div>
-            </div>
 
-            {/* Clean inline metadata row (centered on mobile, transparent) */}
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-6 gap-y-2 text-[13.5px]">
-              <button
-                type="button"
-                onClick={() => (user.npn ? copyText('npn', 'NPN', user.npn) : openEdit())}
-                className="inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors cursor-pointer"
-              >
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  NPN
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-[12.5px] text-[var(--text-muted)]">
+                <button
+                  type="button"
+                  onClick={() => (user.npn ? copyText('npn', 'NPN', user.npn) : openEdit())}
+                  className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  <span>NPN</span>
+                  <span className="font-medium text-[var(--text-secondary)] tabular-nums">
+                    {user.npn || 'Add'}
+                  </span>
+                  {user.npn ? (
+                    copiedKey === 'npn' ? (
+                      <Check className="w-3 h-3 text-[var(--status-ok)]" />
+                    ) : (
+                      <ClipboardCopy className="w-3 h-3 opacity-50" />
+                    )
+                  ) : null}
+                </button>
+
+                <span>
+                  State{' '}
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    {user.licenseState || '—'}
+                  </span>
                 </span>
-                <span className="font-semibold tabular-nums">
-                  {user.npn || 'Add'}
-                </span>
-                {user.npn ? (
-                  copiedKey === 'npn' ? (
-                    <Check className="w-3 h-3 text-emerald-500" />
+
+                <button
+                  type="button"
+                  onClick={() => copyText('invite', 'invite code', user.inviteCode)}
+                  className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  <span>Code</span>
+                  <span className="font-medium text-[var(--text-secondary)]">{user.inviteCode}</span>
+                  {copiedKey === 'invite' ? (
+                    <Check className="w-3 h-3 text-[var(--status-ok)]" />
                   ) : (
-                    <ClipboardCopy className="w-3 h-3 opacity-45" />
-                  )
-                ) : null}
-              </button>
-
-              <div className="inline-flex items-center gap-1.5">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  State
-                </span>
-                <span className="font-semibold">{user.licenseState || '—'}</span>
+                    <ClipboardCopy className="w-3 h-3 opacity-50" />
+                  )}
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => copyText('invite', 'Invite Code', user.inviteCode)}
-                className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer"
-              >
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Code
-                </span>
-                <span className="font-semibold text-[var(--accent)] tracking-wide">
-                  {user.inviteCode}
-                </span>
-                {copiedKey === 'invite' ? (
-                  <Check className="w-3 h-3 text-emerald-500" />
-                ) : (
-                  <ClipboardCopy className="w-3 h-3 opacity-45 text-[var(--accent)]" />
-                )}
-              </button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleDownloadCard}
+              disabled={downloadingCard}
+              className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Download customer-safe producer card"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {downloadingCard ? 'Saving…' : 'Card'}
+            </button>
+            <button
+              type="button"
+              onClick={openEdit}
+              className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5" /> Edit
+            </button>
           </div>
         </div>
 
-        {/* Striking Transparent Production Hero — Side-by-Side Left & Right on Mobile & Desktop */}
-        <div className="relative grid grid-cols-2 border-t border-b border-[var(--divider)] py-4 sm:py-6 divide-x divide-[var(--divider)] bg-transparent">
-          <div className="pr-3 sm:pr-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1">
-            <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-1.5 sm:gap-2">
-              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] shadow-[0_0_10px_#0a84ff] shrink-0" />
-              <span className="truncate">Current Writing</span>
-            </p>
-            <p className="text-[32px] sm:text-[50px] md:text-[56px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
+        {/* Hero Production Figures — calm, high-contrast, hairline divided */}
+        <div className="grid grid-cols-2 border-t border-[var(--divider)] pt-6 divide-x divide-[var(--divider)]">
+          <div className="pr-4 sm:pr-8 flex flex-col gap-1.5">
+            <p className="text-[12.5px] font-medium text-[var(--text-muted)]">Current writing</p>
+            <p className="text-[30px] sm:text-[42px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--text-primary)]">
               {formatCurrency(writingAP)}
             </p>
-            <p className="text-[11.5px] sm:text-[13px] text-[var(--text-muted)] mt-0.5">
+            <p className="text-[12.5px] text-[var(--text-muted)] tabular-nums">
               {writtenCount} pending app{writtenCount === 1 ? '' : 's'}
             </p>
           </div>
 
-          <div className="pl-3 sm:pl-8 flex flex-col items-center sm:items-start text-center sm:text-left gap-1">
-            <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.2em] text-[var(--text-muted)] flex items-center gap-1.5 sm:gap-2">
-              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981] shrink-0" />
-              <span className="truncate">Issued Paid</span>
-            </p>
-            <p className="text-[32px] sm:text-[50px] md:text-[56px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400">
+          <div className="pl-4 sm:pl-8 flex flex-col gap-1.5">
+            <p className="text-[12.5px] font-medium text-[var(--text-muted)]">Issued paid</p>
+            <p className="text-[30px] sm:text-[42px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--status-ok)]">
               {formatCurrency(issuedPaidAP)}
             </p>
-            <p className="text-[11.5px] sm:text-[13px] text-[var(--text-muted)] mt-0.5">
+            <p className="text-[12.5px] text-[var(--text-muted)] tabular-nums">
               {issuedCount} issued polic{issuedCount === 1 ? 'y' : 'ies'}
             </p>
           </div>
         </div>
 
-        {/* Transparent Commission Progression Bar (80% → 145% + Next Rank Goal) */}
-        <div className="relative flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-transparent border border-[var(--divider)] text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-primary)] tabular-nums">
-                {compLevel}% · {currentRank.title}
-              </span>
+        {/* Calm Rank Progress Bar */}
+        <div className="flex flex-col gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+            <span className="text-[var(--text-secondary)]">
               {nextRank ? (
-                <span className="text-[var(--text-muted)] text-[11.5px]">
-                  Next goal: <strong className="text-[var(--accent)] tabular-nums">{nextRank.level}%</strong>
-                </span>
+                <>
+                  Next tier:{' '}
+                  <strong className="font-semibold text-[var(--text-primary)] tabular-nums">
+                    {nextRank.level}%
+                  </strong>{' '}
+                  {remainingForNextRank > 0
+                    ? `· ${formatCurrency(remainingForNextRank)} remaining`
+                    : '· Target met'}
+                </>
               ) : (
-                <span className="text-emerald-500 text-[11.5px] font-semibold">Top Partner Tier</span>
+                <span className="font-medium text-[var(--status-ok)]">Max 145% contract reached</span>
               )}
-            </div>
-            <div className="flex items-center gap-3 text-[11.5px] font-semibold">
+            </span>
+            <div className="flex items-center gap-4 text-[12.5px] font-medium">
               {onOpenPayments ? (
                 <button
                   type="button"
                   onClick={onOpenPayments}
-                  className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                 >
-                  Payments &amp; Bonuses →
+                  Payments
                 </button>
               ) : null}
               {onOpenRankings ? (
                 <button
                   type="button"
                   onClick={onOpenRankings}
-                  className="text-[var(--accent)] hover:underline cursor-pointer"
+                  className="text-[var(--accent)] hover:opacity-75 cursor-pointer transition-opacity"
                 >
-                  Ranking Guide →
+                  Ranking guide
                 </button>
               ) : null}
             </div>
           </div>
 
-          {/* 80% → Next Rank visual progress meter */}
-          <div className="h-2.5 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden relative">
+          <div className="h-1.5 rounded-full bg-[var(--bg-fill-hover)] overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-700 ease-out"
               style={{
-                width: `${nextRank ? Math.max(4, rankProgressPct) : careerScalePct}%`,
-                background: 'linear-gradient(90deg, #0a84ff 0%, #38bdf8 55%, #10b981 100%)',
-                boxShadow: '0 0 12px rgba(10,132,255,0.45)',
+                width: `${nextRank ? Math.max(2, rankProgressPct) : 100}%`,
+                background: 'var(--accent)',
               }}
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
-            <span>Start: 80%</span>
-            {nextRank ? (
-              <span>
-                {remainingForNextRank > 0
-                  ? `${formatCurrency(remainingForNextRank)} more IP for ${nextRank.level}% (${nextRank.producerIP ? `${formatCurrency(nextRank.producerIP)} Personal` : `${formatCurrency(nextRank.builderIP || 0)} Team`} × 2 consec. mos)`
-                  : `Target volume met! Hold 2 consecutive months for ${nextRank.level}%`}
-              </span>
-            ) : (
-              <span>Max 145% contract reached</span>
-            )}
-            <span>Max: 145%</span>
+          {/* Progressive disclosure trigger for Approved Carriers */}
+          <div className="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              onClick={() => setShowNumbers((v) => !v)}
+              className="text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              Approved carriers ({approvedCount})
+              {showNumbers ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+            <span className="text-[12px] text-[var(--text-muted)] tabular-nums">
+              80% → 145% scale
+            </span>
           </div>
         </div>
 
-        {/* Collapsible Approved Carriers Drawer (shows ONLY approved carriers!) */}
+        {/* Collapsible Approved Carriers Drawer */}
         {showNumbers ? (
-          <div className="relative animate-in">
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Approved Carriers &amp; Writing Numbers ({approvedCount})
+          <div className="border-t border-[var(--divider)] pt-4 animate-in">
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                Writing numbers
               </p>
               <button
                 type="button"
                 onClick={onOpenCarriers || openEdit}
-                className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                className="text-[12.5px] font-medium text-[var(--accent)] hover:opacity-75 cursor-pointer"
               >
-                Manage Carriers →
+                Manage carriers
               </button>
             </div>
             {approvedNums.length === 0 ? (
-              <div className="glass-subtle rounded-2xl p-4 text-center flex flex-col items-center gap-2">
-                <p className="text-[12px] text-[var(--text-secondary)]">
-                  No approved carriers checked off yet. Check off your contracted carriers on the Carriers tab so they appear here.
+              <div className="rounded-[16px] border border-dashed border-[var(--divider)] p-5 text-center flex flex-col items-center gap-2">
+                <p className="text-[13px] text-[var(--text-secondary)] max-w-sm">
+                  No approved carriers selected yet. Check off your contracted carriers to display them here.
                 </p>
                 <button
                   type="button"
                   onClick={onOpenCarriers || openEdit}
-                  className="primary-glass-btn rounded-full px-4 py-1.5 text-[11.5px] font-semibold cursor-pointer"
+                  className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-medium cursor-pointer mt-1"
                 >
-                  Choose Approved Carriers →
+                  Choose carriers
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                 {approvedNums.map((c) => (
                   <button
                     key={c.key}
                     type="button"
                     onClick={() =>
-                      c.value ? copyText(`wn-${c.key}`, `${c.name} Agent #`, c.value) : (onOpenCarriers ? onOpenCarriers() : openEdit())
+                      c.value
+                        ? copyText(`wn-${c.key}`, `${c.name} agent #`, c.value)
+                        : onOpenCarriers
+                        ? onOpenCarriers()
+                        : openEdit()
                     }
-                    className="glass-subtle rounded-xl px-3 py-2 text-left hover:border-[var(--accent)]/40 transition-colors cursor-pointer"
+                    className="rounded-[14px] bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] px-3.5 py-2.5 text-left transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-bold text-[var(--text-muted)] truncate">
-                        {c.name}
-                      </span>
+                      <span className="text-[12px] text-[var(--text-muted)] truncate">{c.name}</span>
                       {c.value ? (
                         copiedKey === `wn-${c.key}` ? (
-                          <Check className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
+                          <Check className="w-3 h-3 text-[var(--status-ok)] shrink-0" />
                         ) : (
-                          <ClipboardCopy className="w-2.5 h-2.5 opacity-45 shrink-0" />
+                          <ClipboardCopy className="w-3 h-3 opacity-40 shrink-0" />
                         )
                       ) : null}
                     </div>
                     <p
-                      className={`text-[12px] font-bold truncate mt-0.5 tabular-nums ${
-                        c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]/60 font-medium'
+                      className={`text-[13.5px] font-semibold truncate mt-0.5 tabular-nums ${
+                        c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] font-normal'
                       }`}
                     >
-                      {c.value || 'Add writing #'}
+                      {c.value || 'Add number'}
                     </p>
                   </button>
                 ))}
@@ -528,59 +456,53 @@ export function AgentPassportCard({
             )}
           </div>
         ) : null}
-
-        {/* Minimal Transparent MRZ Footer */}
-        <p className="relative font-mono text-[9.5px] tracking-[0.18em] text-[var(--text-muted)]/55 truncate -mt-2 text-center sm:text-left">
-          P&lt;USA{mrzName}&lt;&lt;&lt;&lt;NPN{user.npn || '00000000'}&lt;&lt;{user.licenseState || 'US'}&lt;&lt;IAGENT
-        </p>
       </GlassCard>
 
-      {/* Edit Passport Modal */}
+      {/* Edit Profile Sheet */}
       {editing ? (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={() => setEditing(false)} />
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="absolute inset-0 bg-black/35 dark:bg-black/60 backdrop-blur-sm" onClick={() => setEditing(false)} />
           <form
             onSubmit={saveEdit}
-            className="relative z-10 w-full max-w-[540px] glass-elevated rounded-[28px] p-6 max-h-[90vh] overflow-y-auto flex flex-col gap-4 animate-in"
+            className="relative z-10 w-full max-w-[540px] glass-elevated rounded-t-[24px] sm:rounded-[24px] p-6 max-h-[90dvh] overflow-y-auto flex flex-col gap-5 animate-sheet safe-pb"
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-bold">Edit Agent Passport</h3>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  Keep your photo, NIPR/NPN, and all carrier agent numbers in one place.
+                <h3 className="text-[18px] font-semibold">Edit producer profile</h3>
+                <p className="text-[13px] text-[var(--text-muted)]">
+                  Keep your photo, NPN, and carrier numbers up to date.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="glass-btn rounded-full p-2 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Avatar uploader inside modal */}
-            <div className="glass-subtle rounded-2xl p-3.5 flex items-center gap-4">
-              <div className="w-16 h-20 rounded-xl overflow-hidden border border-[var(--accent)]/40 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+            <div className="rounded-[16px] bg-[var(--bg-fill)] p-3.5 flex items-center gap-4">
+              <div className="w-14 h-14 rounded-[14px] overflow-hidden bg-[var(--bg-elevated)] flex items-center justify-center shrink-0">
                 {avatarDraft ? (
                   <img src={avatarDraft} alt="Preview" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-lg font-bold text-[var(--accent)]">{initials}</span>
+                  <span className="text-[17px] font-semibold text-[var(--text-primary)]">{initials}</span>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Camera className="w-3.5 h-3.5" /> {avatarDraft ? 'Change Photo' : 'Upload Photo'}
+                  <Camera className="w-3.5 h-3.5" /> {avatarDraft ? 'Change photo' : 'Upload photo'}
                 </button>
                 {avatarDraft ? (
                   <button
                     type="button"
                     onClick={() => setAvatarDraft('')}
-                    className="rounded-full px-3 py-1.5 text-[12px] font-semibold text-rose-500 inline-flex items-center gap-1 cursor-pointer hover:bg-rose-500/10"
+                    className="rounded-full px-3 py-2 text-[12.5px] font-medium text-[var(--status-danger)] inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--status-danger-bg)]"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Remove
                   </button>
@@ -588,21 +510,21 @@ export function AgentPassportCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
-                  NIPR / NPN Number
+                <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+                  NIPR / NPN number
                 </label>
                 <input
                   className="glass-input"
                   value={npn}
                   onChange={(e) => setNpn(e.target.value)}
-                  placeholder="e.g., 21994812"
+                  placeholder="21994812"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
-                  Resident License State
+                <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+                  Resident license state
                 </label>
                 <select
                   className="glass-input"
@@ -618,19 +540,19 @@ export function AgentPassportCard({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
-                Carrier Writing / Agent Numbers
+            <div className="flex flex-col gap-2.5">
+              <p className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                Carrier writing numbers
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {CARRIER_APPROVAL_TIMELINES.map((c) => (
                   <div key={c.key}>
-                    <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
+                    <label className="block text-[12px] text-[var(--text-muted)] mb-1">
                       {c.name}
                     </label>
                     <input
-                      className="glass-input !py-2 !text-[13px]"
-                      placeholder="Agent ID / Writing #"
+                      className="glass-input !py-2"
+                      placeholder="Agent ID / writing #"
                       value={writingNumbers[c.key] || ''}
                       onChange={(e) =>
                         setWritingNumbers((prev) => ({ ...prev, [c.key]: e.target.value }))
@@ -641,20 +563,20 @@ export function AgentPassportCard({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--divider)]">
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="glass-btn rounded-full px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                className="glass-btn rounded-full px-4 py-2 text-[13px] font-medium cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="primary-glass-btn rounded-full px-5 py-2 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                className="primary-glass-btn rounded-full px-5 py-2 text-[13px] font-medium cursor-pointer disabled:opacity-50"
               >
-                {saving ? 'Saving...' : 'Save Passport'}
+                {saving ? 'Saving…' : 'Save profile'}
               </button>
             </div>
           </form>

@@ -265,8 +265,8 @@ export function WalkthroughView({
             onClick={() => setShowScript((v) => !v)}
             className={`px-3 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
               showScript
-                ? 'bg-sky-500 text-white shadow'
-                : 'glass-button'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                : 'glass-btn'
             }`}
           >
             <FileText className="w-3.5 h-3.5" /> Call Script
@@ -292,27 +292,27 @@ export function WalkthroughView({
                 key={s.label}
                 type="button"
                 onClick={() => goStep(idx)}
-                className={`rounded-2xl px-2.5 py-2 flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`rounded-[14px] px-2 py-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 transition-colors cursor-pointer ${
                   active
                     ? 'primary-glass-btn'
                     : done
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
-                    : 'hover:bg-white/40 dark:hover:bg-white/5 text-[var(--text-secondary)]'
+                    ? 'pill-ok'
+                    : 'hover:bg-[var(--bg-fill)] text-[var(--text-secondary)]'
                 }`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                  className={`w-5 h-5 rounded-full text-[12px] font-semibold flex items-center justify-center shrink-0 tabular-nums ${
                     active
-                      ? 'bg-white/25 text-white'
+                      ? 'opacity-85'
                       : done
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-black/10 dark:bg-white/10'
+                      ? 'bg-[var(--status-ok)] text-white'
+                      : 'bg-[var(--bg-fill-hover)] text-[var(--text-secondary)]'
                   }`}
                 >
                   {done ? <Check className="w-3 h-3" /> : idx + 1}
                 </span>
-                <span className="text-[12.5px] font-semibold truncate hidden sm:inline">{s.label}</span>
-                <span className="text-[11.5px] font-semibold truncate sm:hidden">{s.short}</span>
+                <span className="text-[12.5px] font-medium truncate hidden sm:inline">{s.label}</span>
+                <span className="text-[11px] font-medium leading-tight sm:hidden">{s.short}</span>
               </button>
             );
           })}
@@ -327,7 +327,7 @@ export function WalkthroughView({
             <div className="flex items-center gap-2.5 min-w-0">
               <CarrierDot carrierId={result.primaryPick.carrierId} size="md" />
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Live #1 Match · Rung {result.pivotStep}/5
                 </p>
                 <p className="text-[13.5px] font-bold truncate">
@@ -355,11 +355,11 @@ export function WalkthroughView({
               {state.mode === 'agent' ? (
                 <div className="rounded-2xl p-4 glass-subtle border border-[var(--divider)] flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--accent)] inline-flex items-center gap-1.5">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)] inline-flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" /> Quick Auto-Fill (No Re-Typing)
                     </span>
                     {state.linkedClientId ? (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
                         Linked: {state.clientName || 'CRM Client'}
                         <button
                           type="button"
@@ -374,7 +374,7 @@ export function WalkthroughView({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                      <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                         Load Existing CRM Client
                       </label>
                       <select
@@ -393,7 +393,7 @@ export function WalkthroughView({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                      <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                         Load Demographic / Custom Preset
                       </label>
                       <select
@@ -532,7 +532,7 @@ export function WalkthroughView({
                     ))}
                   </div>
                   {state.tobacco === 'recent_quit' ? (
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 font-medium">
+                    <p className="text-[12px] text-amber-600 dark:text-amber-400 mt-1.5 font-medium">
                       Tip: Americo Eagle Premier gives smokers non-smoker rates for 3 yrs if they quit.
                     </p>
                   ) : null}
@@ -559,14 +559,14 @@ export function WalkthroughView({
                       >
                         <div
                           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            active ? 'bg-[var(--accent)] text-white' : 'bg-black/5 dark:bg-white/10 text-[var(--text-secondary)]'
+                            active ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-black/5 dark:bg-white/10 text-[var(--text-secondary)]'
                           }`}
                         >
                           <GoalIcon name={g.icon} className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-[13.5px] font-bold leading-snug">{g.label}</p>
-                          <p className="text-[11.5px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                          <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                             {state.mode === 'diy' ? g.clientDescription : g.description}
                           </p>
                         </div>
@@ -598,7 +598,7 @@ export function WalkthroughView({
                     )}
                     onChange={(e) => setField('coverageAmount', Number(e.target.value))}
                   />
-                  <div className="flex justify-between text-[10.5px] text-[var(--text-muted)] mt-1">
+                  <div className="flex justify-between text-[12px] text-[var(--text-muted)] mt-1">
                     <span>{isTermGoal ? '$50k' : '$5k'}</span>
                     <span>{isTermGoal ? '$1M' : '$50k'}</span>
                   </div>
@@ -621,7 +621,7 @@ export function WalkthroughView({
                     value={state.monthlyBudget}
                     onChange={(e) => setField('monthlyBudget', Number(e.target.value))}
                   />
-                  <div className="flex justify-between text-[10.5px] text-[var(--text-muted)] mt-1">
+                  <div className="flex justify-between text-[12px] text-[var(--text-muted)] mt-1">
                     <span>$25/mo</span>
                     <span>$400/mo</span>
                   </div>
@@ -638,7 +638,7 @@ export function WalkthroughView({
                         ? 'Do you currently have a life insurance policy?'
                         : 'Does the client currently have a policy?'}
                     </p>
-                    <p className="text-[11.5px] text-[var(--text-muted)]">
+                    <p className="text-[12px] text-[var(--text-muted)]">
                       Pull up an interactive Term vs Whole Life vs IUL (S&amp;P 500®) comparison chart.
                     </p>
                   </div>
@@ -668,7 +668,7 @@ export function WalkthroughView({
                   <div className="flex flex-col gap-3 pt-2 border-t border-[var(--divider)] animate-in">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
-                        <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                        <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                           Current Policy Type
                         </label>
                         <select
@@ -685,7 +685,7 @@ export function WalkthroughView({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                        <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                           Current Monthly ($/mo)
                         </label>
                         <input
@@ -699,7 +699,7 @@ export function WalkthroughView({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                        <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                           {existing.type === 'term' ? 'Years Left' : 'Current Coverage ($)'}
                         </label>
                         {existing.type === 'term' ? (
@@ -729,7 +729,7 @@ export function WalkthroughView({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11.5px] text-[var(--text-secondary)]">
+                      <span className="text-[12px] text-[var(--text-secondary)]">
                         Compare side-by-side cash value, 0% market floor &amp; lifetime benefits.
                       </span>
                       <button
@@ -841,7 +841,7 @@ export function WalkthroughView({
                       onClick={() =>
                         onChange({ ...state, selectedConditions: [], followUpAnswers: {} })
                       }
-                      className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
+                      className="text-[12px] font-semibold text-rose-500 hover:underline cursor-pointer"
                     >
                       Clear all
                     </button>
@@ -855,7 +855,7 @@ export function WalkthroughView({
                           key={id}
                           type="button"
                           onClick={() => toggleCondition(id)}
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold bg-[var(--accent)] text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold bg-[var(--accent)] text-[var(--accent-fg)] cursor-pointer"
                         >
                           {c.name}
                           <X className="w-3 h-3" />
@@ -895,9 +895,9 @@ export function WalkthroughView({
                                     },
                                   })
                                 }
-                                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold cursor-pointer transition-all border ${
+                                className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer transition-all border ${
                                   selected
-                                    ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)]'
                                     : 'glass-subtle hover:bg-white/70 dark:hover:bg-white/10'
                                 }`}
                               >
@@ -928,7 +928,7 @@ export function WalkthroughView({
                     >
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold leading-snug">{cond.name}</p>
-                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                        <p className="text-[12px] text-[var(--text-muted)] mt-0.5 truncate">
                           {cond.alwaysGI
                             ? 'All 4 FE decline → Guaranteed Issue'
                             : state.mode === 'diy'
@@ -939,7 +939,7 @@ export function WalkthroughView({
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 border ${
                           selected
-                            ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                            ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
                             : 'border-[var(--text-muted)]/40'
                         }`}
                       >
@@ -952,13 +952,13 @@ export function WalkthroughView({
 
               {/* Term / Mortgage Protection specific knockouts (p28) */}
               {isTermGoal ? (
-                <div className="rounded-2xl p-4 bg-sky-500/10 border border-sky-500/25 flex flex-col gap-3">
+                <div className="rounded-2xl p-4 bg-[var(--bg-fill)] border border-[var(--glass-border-outer)] flex flex-col gap-3">
                   <div>
                     <h3 className="text-[13.5px] font-bold flex items-center gap-2">
-                      <Home className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                      <Home className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-primary)]" />
                       Mortgage Protection / Term Knockouts
                     </h3>
-                    <p className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                    <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">
                       Applies to Americo HMS / CBO and Mutual of Omaha TLE / IULE.
                     </p>
                   </div>
@@ -1015,7 +1015,7 @@ export function WalkthroughView({
             <GlassCard className="p-5 md:p-6 flex flex-col gap-5">
               <div>
                 <h2 className="text-[17px] font-bold flex items-center gap-2">
-                  <Pill className="w-5 h-5 text-violet-500" />
+                  <Pill className="w-5 h-5 text-[var(--text-secondary)]" />
                   {state.mode === 'diy'
                     ? 'Current Prescription Medications'
                     : 'Knockout Medications Checker (~190+ Drugs)'}
@@ -1045,7 +1045,7 @@ export function WalkthroughView({
                     <button
                       type="button"
                       onClick={() => setField('selectedMedications', [])}
-                      className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
+                      className="text-[12px] font-semibold text-rose-500 hover:underline cursor-pointer"
                     >
                       Clear all
                     </button>
@@ -1062,10 +1062,10 @@ export function WalkthroughView({
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-[13px] font-bold">{med.name}</span>
-                              <span className="text-[11px] text-[var(--text-muted)]">{med.category}</span>
+                              <span className="text-[12px] text-[var(--text-muted)]">{med.category}</span>
                             </div>
                             {med.termFlag ? (
-                              <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
+                              <p className="text-[12px] text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
                                 ⚠ {med.termFlag}
                               </p>
                             ) : null}
@@ -1121,10 +1121,10 @@ export function WalkthroughView({
                         <p className="text-[13px] font-bold truncate">
                           {med.name}
                           {med.termFlag ? (
-                            <span className="ml-1.5 text-[10px] text-rose-500 font-bold">TERM</span>
+                            <span className="ml-1.5 text-[12px] text-rose-500 font-bold">TERM</span>
                           ) : null}
                         </p>
-                        <p className="text-[11px] text-[var(--text-muted)] truncate">{med.category}</p>
+                        <p className="text-[12px] text-[var(--text-muted)] truncate">{med.category}</p>
                       </div>
                       <StatusPill
                         status={med.moo}
@@ -1205,8 +1205,8 @@ export function WalkthroughView({
               ) : null}
 
               {result.termPivotSuggested && result.termPivotAdvice ? (
-                <GlassCard className="p-4 border-sky-500/35 bg-sky-500/10 flex items-start gap-3">
-                  <Home className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+                <GlassCard className="p-4 border-[var(--glass-border-outer)] bg-[var(--bg-fill)] flex items-start gap-3">
+                  <Home className="w-5 h-5 text-[var(--text-secondary)] dark:text-[var(--text-primary)] shrink-0 mt-0.5" />
                   <p className="text-[13px] leading-snug">
                     <strong>Term Pivot Rule:</strong> {result.termPivotAdvice}
                   </p>
@@ -1235,7 +1235,7 @@ export function WalkthroughView({
                         />
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span
-                            className="text-[11px] font-bold uppercase tracking-wider"
+                            className="text-[12px] font-bold uppercase tracking-wider"
                             style={{ color: ev.carrier.accent }}
                           >
                             {label}
@@ -1251,7 +1251,7 @@ export function WalkthroughView({
                           <p className="text-[13px] font-semibold text-[var(--text-secondary)]">
                             {ev.productTier}
                           </p>
-                          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                             AM Best {ev.carrier.amBest} · {ev.carrier.founded}
                           </p>
                         </div>
@@ -1405,14 +1405,14 @@ export function WalkthroughView({
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <span
-                            className="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center"
+                            className="w-6 h-6 rounded-full text-white text-[12px] font-bold flex items-center justify-center"
                             style={{ background: rung.color }}
                           >
                             {rung.step}
                           </span>
                           {active ? (
                             <span
-                              className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full text-white"
+                              className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full text-white"
                               style={{ background: rung.color }}
                             >
                               Here
@@ -1420,7 +1420,7 @@ export function WalkthroughView({
                           ) : null}
                         </div>
                         <p className="text-[12.5px] font-bold leading-snug">{rung.title}</p>
-                        <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
+                        <p className="text-[12px] text-[var(--text-secondary)] mt-1 leading-snug">
                           {rung.detail}
                         </p>
                       </div>
@@ -1493,7 +1493,7 @@ export function WalkthroughView({
                       ) : null}
 
                       {ev.warnings.length > 0 ? (
-                        <div className="text-[11.5px] text-[var(--text-muted)] space-y-0.5">
+                        <div className="text-[12px] text-[var(--text-muted)] space-y-0.5">
                           {ev.warnings.map((w) => (
                             <p key={w}>Note: {w}</p>
                           ))}

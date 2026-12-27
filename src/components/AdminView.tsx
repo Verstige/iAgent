@@ -274,25 +274,25 @@ export function AdminView({
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <GlassCard variant="strong" className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Applications</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Applications</p>
           <p className="text-2xl font-bold mt-1">{applications.length}</p>
-          <p className="text-[10.5px] text-amber-500 font-semibold mt-0.5">{newAppsCount} new</p>
+          <p className="text-[12px] text-amber-500 font-semibold mt-0.5">{newAppsCount} new</p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Total Accounts</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Total Accounts</p>
           <p className="text-2xl font-bold mt-1">{users.length}</p>
-          <p className="text-[10.5px] text-[var(--accent)] font-semibold mt-0.5">{leaderCount} leader(s)</p>
+          <p className="text-[12px] text-[var(--accent)] font-semibold mt-0.5">{leaderCount} leader(s)</p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">In Onboarding</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">In Onboarding</p>
           <p className="text-2xl font-bold mt-1 text-amber-500">{inOnboardingCount}</p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Active Producers</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Active Producers</p>
           <p className="text-2xl font-bold mt-1 text-emerald-500">{activeCount}</p>
         </GlassCard>
         <GlassCard className="p-4 col-span-2 lg:col-span-1">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Total Agency AP</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Total Agency AP</p>
           <p className="text-2xl font-bold mt-1">{formatCurrency(totalAgencyAP)}</p>
         </GlassCard>
       </div>
@@ -325,7 +325,7 @@ export function AdminView({
                   <div key={st.id} className="glass-subtle rounded-2xl p-3.5 flex flex-col gap-1">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: st.color }} />
                     <p className="text-2xl font-bold mt-1">{count}</p>
-                    <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                    <p className="text-[12px] font-semibold text-[var(--text-secondary)]">
                       {st.label}
                     </p>
                   </div>
@@ -365,12 +365,12 @@ export function AdminView({
                   >
                     <div className="min-w-0">
                       <p className="text-[13.5px] font-bold truncate">{a.fullName}</p>
-                      <p className="text-[11.5px] text-[var(--text-muted)] truncate">
+                      <p className="text-[12px] text-[var(--text-muted)] truncate">
                         {a.state} · {a.licensedStatus} · {a.email}
                       </p>
                     </div>
                     <span
-                      className={`text-[10.5px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                      className={`text-[12px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
                         APP_STATUS_OPTIONS.find((s) => s.id === a.status)?.cls || 'pill-neutral'
                       }`}
                     >
@@ -412,7 +412,7 @@ export function AdminView({
                       <p className="text-[13.5px] font-bold truncate">
                         {u.name}{' '}
                         {u.isAdmin ? (
-                          <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-white ml-1">
+                          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] ml-1">
                             Admin
                           </span>
                         ) : null}
@@ -422,12 +422,12 @@ export function AdminView({
                           className="h-full rounded-full"
                           style={{
                             width: `${pct}%`,
-                            background: u.onboardingCompleted ? '#10b981' : '#0a84ff',
+                            background: u.onboardingCompleted ? '#10b981' : 'var(--accent)',
                           }}
                         />
                       </div>
                     </div>
-                    <span className="text-[11.5px] font-bold shrink-0">
+                    <span className="text-[12px] font-bold shrink-0">
                       {u.onboardingCompleted ? '100%' : `${done}/${TOTAL_REQUIRED_ONBOARDING_STEPS}`}
                     </span>
                   </button>
@@ -468,7 +468,7 @@ export function AdminView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--divider)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     <th className="py-3 px-4">Applicant</th>
                     <th className="py-3 px-3">State &amp; License</th>
                     <th className="py-3 px-3">Availability</th>
@@ -486,11 +486,11 @@ export function AdminView({
                     >
                       <td className="py-3 px-4">
                         <p className="text-[13.5px] font-bold">{app.fullName}</p>
-                        <p className="text-[11.5px] text-[var(--text-muted)]">
+                        <p className="text-[12px] text-[var(--text-muted)]">
                           {app.email} · {app.phone}
                         </p>
                         {app.referredBy ? (
-                          <p className="text-[11px] text-[var(--accent)] font-semibold mt-0.5">
+                          <p className="text-[12px] text-[var(--accent)] font-semibold mt-0.5">
                             Referred by: {app.referredBy}
                           </p>
                         ) : null}
@@ -506,7 +506,7 @@ export function AdminView({
                       </td>
                       <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
                         <select
-                          className="glass-input !w-auto !py-1 !px-2 !text-[11.5px] font-semibold !rounded-full"
+                          className="glass-input !w-auto !py-1 !px-2 !text-[12px] font-semibold !rounded-full"
                           value={app.status}
                           onChange={(e) =>
                             updateApp(app.id, { status: e.target.value as ApplicationStatus })
@@ -519,7 +519,7 @@ export function AdminView({
                           ))}
                         </select>
                       </td>
-                      <td className="py-3 px-3 text-[11.5px] text-[var(--text-muted)]">
+                      <td className="py-3 px-3 text-[12px] text-[var(--text-muted)]">
                         {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—'}
                       </td>
                       <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -562,7 +562,7 @@ export function AdminView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[12.5px]">
               <thead>
-                <tr className="border-b border-[var(--divider)] text-[10.5px] uppercase tracking-wider text-[var(--text-muted)]">
+                <tr className="border-b border-[var(--divider)] text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="py-2 px-3">Agency</th>
                   <th className="py-2 px-3">Agents</th>
                   <th className="py-2 px-3">Leaders</th>
@@ -577,7 +577,7 @@ export function AdminView({
                     <td className="py-2.5 px-3 font-semibold">
                       {a.agencyName}
                       {a.isCustomized ? (
-                        <span className="ml-2 text-[9.5px] uppercase font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                        <span className="ml-2 text-[12px] uppercase font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
                           Custom
                         </span>
                       ) : null}
@@ -590,11 +590,11 @@ export function AdminView({
                     <td className="py-2.5 px-3 tabular-nums">{formatCurrency(a.monthlyTeamApGoal)}</td>
                     <td className="py-2.5 px-3">
                       {a.discordConnected ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[12px] font-bold">
                           Connected{a.discordServerName ? ` · ${a.discordServerName}` : ''}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">Not connected</span>
+                        <span className="text-[12px] text-[var(--text-muted)]">Not connected</span>
                       )}
                     </td>
                   </tr>
@@ -616,7 +616,7 @@ export function AdminView({
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <GlassCard className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Est. Monthly Revenue</p>
+              <p className="text-[12px] font-semibold text-[var(--text-muted)]">Est. Monthly Revenue</p>
               <p className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
                 {formatCurrency(
                   customers
@@ -626,13 +626,13 @@ export function AdminView({
               </p>
             </GlassCard>
             <GlassCard className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Paid Subscribers</p>
+              <p className="text-[12px] font-semibold text-[var(--text-muted)]">Paid Subscribers</p>
               <p className="text-2xl font-bold mt-1 tabular-nums">
                 {customers.filter((c) => c.isPaid && c.status === 'active').length}
               </p>
             </GlassCard>
             <GlassCard className="p-4 col-span-2 sm:col-span-1">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)]">Total Credits Remaining</p>
+              <p className="text-[12px] font-semibold text-[var(--text-muted)]">Total Credits Remaining</p>
               <p className="text-2xl font-bold mt-1 tabular-nums">
                 {customers.reduce((sum, c) => sum + (Number(c.remaining) || 0), 0).toLocaleString()}
               </p>
@@ -643,7 +643,7 @@ export function AdminView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[12.5px]">
                 <thead>
-                  <tr className="border-b border-[var(--divider)] text-[10.5px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--divider)] text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
                     <th className="py-2 px-3">Customer</th>
                     <th className="py-2 px-3">Agency</th>
                     <th className="py-2 px-3">Plan</th>
@@ -657,22 +657,22 @@ export function AdminView({
                     <tr key={c.userId} className="hover:bg-white/[0.03]">
                       <td className="py-2.5 px-3">
                         <p className="font-semibold">{c.name}</p>
-                        <p className="text-[11px] text-[var(--text-muted)]">{c.email}</p>
+                        <p className="text-[12px] text-[var(--text-muted)]">{c.email}</p>
                       </td>
                       <td className="py-2.5 px-3">{c.agencyName || '—'}</td>
                       <td className="py-2.5 px-3 font-semibold">
                         {c.planName}
                         {c.isPaid && c.monthlyPrice > 0 ? (
-                          <span className="text-[11px] text-[var(--text-muted)] ml-1">
+                          <span className="text-[12px] text-[var(--text-muted)] ml-1">
                             (${c.monthlyPrice}/mo)
                           </span>
                         ) : null}
                       </td>
                       <td className="py-2.5 px-3">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded-full text-[12px] font-bold uppercase ${
                             c.status === 'owner'
-                              ? 'bg-sky-500/15 text-sky-400'
+                              ? 'bg-[var(--bg-fill)] text-[var(--text-secondary)]'
                               : c.isPaid && c.status === 'active'
                               ? 'bg-emerald-500/15 text-emerald-400'
                               : 'bg-amber-500/15 text-amber-400'
@@ -716,7 +716,7 @@ export function AdminView({
                                   setAdjustingId(null);
                                 }
                               }}
-                              className="glass-btn rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                              className="glass-btn rounded-full px-2.5 py-1 text-[12px] font-semibold cursor-pointer"
                             >
                               +{amt}
                             </button>
@@ -773,7 +773,7 @@ export function AdminView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--divider)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     <th className="py-3 px-4">Agent Account</th>
                     <th className="py-3 px-3">Leader Access</th>
                     <th className="py-3 px-3">Lifecycle</th>
@@ -801,22 +801,22 @@ export function AdminView({
                           <p className="text-[13.5px] font-bold flex flex-wrap items-center gap-1.5">
                             {u.name}
                             {u.isLeader ? (
-                              <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                              <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
                                 Leader
                               </span>
                             ) : null}
                             {u.isAdmin ? (
-                              <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-white">
+                              <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
                                 Admin
                               </span>
                             ) : null}
                             {!u.active ? (
-                              <span className="pill-decline text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full">
+                              <span className="pill-decline text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full">
                                 Paused
                               </span>
                             ) : null}
                           </p>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="text-[12px] text-[var(--text-muted)]">
                             {u.email} · NPN {u.npn || '—'} · {u.licenseState || 'No state'}
                           </p>
                         </td>
@@ -829,7 +829,7 @@ export function AdminView({
                                 role: u.role === 'owner' ? 'owner' : !u.isLeader ? 'leader' : 'agent',
                               })
                             }
-                            className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer transition-all border ${
+                            className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer transition-all border ${
                               u.isLeader
                                 ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
                                 : 'glass-subtle border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -840,7 +840,7 @@ export function AdminView({
                         </td>
                         <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
                           <select
-                            className="glass-input !w-auto !py-1 !px-2 !text-[11.5px] font-semibold !rounded-full"
+                            className="glass-input !w-auto !py-1 !px-2 !text-[12px] font-semibold !rounded-full"
                             value={u.lifecycleStage || 'onboarding'}
                             onChange={(e) =>
                               updateAgent(u.id, { lifecycleStage: e.target.value as LifecycleStage })
@@ -854,7 +854,7 @@ export function AdminView({
                           </select>
                         </td>
                         <td className="py-3 px-3 min-w-[140px]">
-                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                          <div className="flex items-center justify-between text-[12px] font-semibold">
                             <span>{u.onboardingCompleted ? 'Complete' : `${done}/${TOTAL_REQUIRED_ONBOARDING_STEPS}`}</span>
                             <span>{pct}%</span>
                           </div>
@@ -863,7 +863,7 @@ export function AdminView({
                               className="h-full rounded-full"
                               style={{
                                 width: `${pct}%`,
-                                background: u.onboardingCompleted ? '#10b981' : '#0a84ff',
+                                background: u.onboardingCompleted ? '#10b981' : 'var(--accent)',
                               }}
                             />
                           </div>
@@ -871,7 +871,7 @@ export function AdminView({
                         <td className="py-3 px-3 text-[12.5px] font-bold">{u.compLevel}%</td>
                         <td className="py-3 px-3 text-[12px]">
                           <span className="font-bold">{formatCurrency(u.stats?.totalAP || 0)}</span>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="text-[12px] text-[var(--text-muted)]">
                             {u.stats?.clientCount || 0} clients · {u.stats?.issuedCount || 0} issued
                           </p>
                         </td>
@@ -885,12 +885,12 @@ export function AdminView({
                                   lifecycleStage: 'active',
                                 })
                               }
-                              className="glass-btn rounded-full px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              className="glass-btn rounded-full px-2.5 py-1 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Unlock className="w-3 h-3 text-emerald-500" /> Unlock
                             </button>
                           ) : (
-                            <span className="text-[11px] text-emerald-500 font-semibold inline-flex items-center gap-1">
+                            <span className="text-[12px] text-emerald-500 font-semibold inline-flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Live
                             </span>
                           )}
@@ -936,7 +936,7 @@ export function AdminView({
                 ['Income Goal', selectedApp.monthlyIncomeGoal || '—'],
               ].map(([k, v]) => (
                 <div key={k} className="glass-subtle rounded-xl p-2.5">
-                  <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">{k}</p>
+                  <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">{k}</p>
                   <p className="font-semibold capitalize mt-0.5">{v}</p>
                 </div>
               ))}
@@ -944,17 +944,17 @@ export function AdminView({
 
             <div className="glass-subtle rounded-2xl p-3.5 text-[12.5px] space-y-2">
               <div>
-                <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">Prior Experience</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Prior Experience</p>
                 <p className="mt-0.5">{selectedApp.experience || 'None provided'}</p>
               </div>
               <div>
-                <p className="text-[10.5px] font-bold uppercase text-[var(--text-muted)]">Why Insurance?</p>
+                <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Why Insurance?</p>
                 <p className="mt-0.5">{selectedApp.whyInsurance || 'None provided'}</p>
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Application Status
               </label>
               <select
@@ -973,7 +973,7 @@ export function AdminView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Admin Notes
               </label>
               <textarea
@@ -1026,7 +1026,7 @@ export function AdminView({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Lifecycle Stage
                 </label>
                 <select
@@ -1044,7 +1044,7 @@ export function AdminView({
                 </select>
               </div>
               <div>
-                <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Role
                 </label>
                 <select
@@ -1060,7 +1060,7 @@ export function AdminView({
                 </select>
               </div>
               <div>
-                <label className="block text-[10.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Comp %
                 </label>
                 <input
@@ -1124,7 +1124,7 @@ export function AdminView({
 
             {/* Writing Numbers */}
             <div className="glass-subtle rounded-2xl p-3.5">
-              <p className="text-[11px] font-bold uppercase text-[var(--text-muted)] mb-2">
+              <p className="text-[12px] font-bold uppercase text-[var(--text-muted)] mb-2">
                 Carrier Writing Numbers
               </p>
               <div className="grid grid-cols-2 gap-2 text-[12px]">
@@ -1141,7 +1141,7 @@ export function AdminView({
 
             {/* Step-by-step Checklist Status */}
             <div className="flex flex-col gap-2">
-              <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
+              <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
                 Onboarding Checklist Audit
               </p>
               {ONBOARDING_PHASES.map((ph) => {

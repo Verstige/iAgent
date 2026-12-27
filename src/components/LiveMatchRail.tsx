@@ -22,7 +22,7 @@ export function LiveMatchRail({
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               {mode === 'diy' ? 'Your Best Fit' : 'Live Match'}
             </p>
             <h3 className="text-[15px] font-bold leading-tight">
@@ -55,10 +55,10 @@ export function LiveMatchRail({
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: primaryPick.carrier.accent }}>
+          <span className="text-[12px] font-bold uppercase tracking-wider" style={{ color: primaryPick.carrier.accent }}>
             #1 Primary Pick
           </span>
-          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-secondary)]">
             AM Best {primaryPick.carrier.amBest}
           </span>
         </div>
@@ -74,12 +74,12 @@ export function LiveMatchRail({
       {backupPick ? (
         <div className="glass-subtle rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Backup #2</p>
+            <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Backup #2</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <CarrierDot carrierId={backupPick.carrierId} size="sm" />
               <p className="text-[13px] font-semibold truncate">{backupPick.carrier.name}</p>
             </div>
-            <p className="text-[11px] text-[var(--text-secondary)] truncate">{backupPick.productTier}</p>
+            <p className="text-[12px] text-[var(--text-secondary)] truncate">{backupPick.productTier}</p>
           </div>
           <StatusPill status={backupPick.isGI ? 'depends' : backupPick.status} label={backupPick.isGI ? 'GI' : undefined} size="xs" />
         </div>
@@ -87,10 +87,10 @@ export function LiveMatchRail({
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             All Carriers
           </p>
-          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-secondary)]">
             Rung {pivotStep}/5
           </span>
         </div>
@@ -114,7 +114,7 @@ export function LiveMatchRail({
 
       {/* Mini Pivot Ladder */}
       <div className="space-y-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
           Pivot Ladder
         </p>
         <div className="flex items-center gap-1">
@@ -130,7 +130,7 @@ export function LiveMatchRail({
             );
           })}
         </div>
-        <p className="text-[11.5px] text-[var(--text-secondary)] pt-0.5 leading-snug">
+        <p className="text-[12px] text-[var(--text-secondary)] pt-0.5 leading-snug">
           <span className="font-semibold text-[var(--text-primary)]">
             {PIVOT_LADDER[pivotStep - 1].title}:
           </span>{' '}
@@ -149,7 +149,7 @@ export function LiveMatchRail({
         </button>
       ) : null}
 
-      <div className="flex items-start gap-1.5 text-[10.5px] text-[var(--text-muted)] leading-snug">
+      <div className="flex items-start gap-1.5 text-[12px] text-[var(--text-muted)] leading-snug">
         <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-75" />
         <span>Confirm in each carrier’s current agent guide before you submit.</span>
       </div>

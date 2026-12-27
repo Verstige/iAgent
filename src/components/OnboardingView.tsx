@@ -151,7 +151,7 @@ export function OnboardingView({
         />
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 glass-subtle text-[11px] font-semibold text-[var(--accent)]">
+            <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 glass-subtle text-[12px] font-semibold text-[var(--accent)]">
               {isGated && !user.onboardingCompleted ? (
                 <>
                   <Lock className="w-3.5 h-3.5" /> Mandatory Onboarding Gate
@@ -187,21 +187,21 @@ export function OnboardingView({
                   width: `${pct}%`,
                   background: allDone
                     ? '#10b981'
-                    : 'linear-gradient(90deg, #0a84ff, #38bdf8)',
+                    : 'var(--accent)',
                 }}
               />
             </div>
             <div className="flex items-center gap-2 pt-1">
               {saving ? (
-                <span className="text-[11px] text-[var(--text-muted)]">Saving...</span>
+                <span className="text-[12px] text-[var(--text-muted)]">Saving...</span>
               ) : (
-                <span className="text-[11px] text-emerald-500 font-semibold">✓ Auto-saved</span>
+                <span className="text-[12px] text-emerald-500 font-semibold">✓ Auto-saved</span>
               )}
               {isGated && onLogout ? (
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="glass-btn rounded-full px-3 py-1 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="glass-btn rounded-full px-3 py-1 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <LogOut className="w-3 h-3" /> Log Out
                 </button>
@@ -256,10 +256,10 @@ export function OnboardingView({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase opacity-80">
+                    <span className="text-[12px] font-bold uppercase opacity-80">
                       Phase {ph.phase}
                     </span>
-                    <span className="text-[10.5px] font-bold">
+                    <span className="text-[12px] font-bold">
                       {doneCount}/{steps.length}
                     </span>
                   </div>
@@ -273,7 +273,7 @@ export function OnboardingView({
           <GlassCard className="p-5 md:p-6 flex flex-col gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--divider)] pb-4">
               <div>
-                <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)]">
                   Phase {currentPhaseMeta.phase} · {currentPhaseMeta.badge}
                 </span>
                 <h2 className="text-xl font-bold mt-0.5">{currentPhaseMeta.title}</h2>
@@ -326,7 +326,7 @@ export function OnboardingView({
                             {step.title}
                           </h3>
                           {checked ? (
-                            <span className="pill-ok text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            <span className="pill-ok text-[12px] font-bold px-2 py-0.5 rounded-full">
                               DONE
                             </span>
                           ) : null}
@@ -343,7 +343,7 @@ export function OnboardingView({
                           ))}
                         </ul>
                         {step.importantNote ? (
-                          <div className="mt-2.5 rounded-xl px-3 py-2 bg-amber-500/12 border border-amber-500/25 text-[11.5px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                          <div className="mt-2.5 rounded-xl px-3 py-2 bg-amber-500/12 border border-amber-500/25 text-[12px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             <span>{step.importantNote}</span>
                           </div>
@@ -359,7 +359,7 @@ export function OnboardingView({
                               Open 90-Q Practice Exam &amp; Flashcards
                             </button>
                             {(user.studyProgress?.attempts?.length || 0) > 0 ? (
-                              <span className="pill-ok text-[11px] font-bold px-2.5 py-1 rounded-full">
+                              <span className="pill-ok text-[12px] font-bold px-2.5 py-1 rounded-full">
                                 Best: {Math.max(...user.studyProgress!.attempts.map((a) => a.scorePct))}% ·{' '}
                                 {user.studyProgress!.attempts.length} attempt(s) saved
                               </span>
@@ -374,7 +374,7 @@ export function OnboardingView({
                                 href={lk.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1.5 text-[var(--accent)]"
+                                className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 text-[var(--accent)]"
                               >
                                 <ExternalLink className="w-3 h-3" /> {lk.label}
                               </a>
@@ -392,7 +392,7 @@ export function OnboardingView({
             {activePhase === 1 ? (
               <div className="rounded-2xl p-4 glass-subtle grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Resident License State
                   </label>
                   <select
@@ -408,7 +408,7 @@ export function OnboardingView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Your NPN (Once Issued)
                   </label>
                   <input
@@ -437,7 +437,7 @@ export function OnboardingView({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="text-[14px] font-bold">Carrier Writing Numbers &amp; Approval Timelines</h3>
-                    <p className="text-[11.5px] text-[var(--text-secondary)]">
+                    <p className="text-[12px] text-[var(--text-secondary)]">
                       Record your Agent IDs here AND remember to add every one into HCMS.
                     </p>
                   </div>
@@ -455,7 +455,7 @@ export function OnboardingView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {CARRIER_APPROVAL_TIMELINES.map((c) => (
                     <div key={c.key} className="glass-surface rounded-xl p-2.5">
-                      <div className="flex items-center justify-between text-[11px] mb-1">
+                      <div className="flex items-center justify-between text-[12px] mb-1">
                         <span className="font-bold">{c.name}</span>
                         <span className="text-[var(--text-muted)]">{c.timeline}</span>
                       </div>
@@ -593,7 +593,7 @@ export function OnboardingView({
             <div className="flex flex-col gap-2.5">
               {RETENTION_CODES.map((rc) => (
                 <div key={rc.code} className="glass-subtle rounded-2xl p-3">
-                  <span className="pill-decline text-[11px] font-bold px-2 py-0.5 rounded-full">
+                  <span className="pill-decline text-[12px] font-bold px-2 py-0.5 rounded-full">
                     {rc.code}
                   </span>
                   <p className="text-[12.5px] text-[var(--text-secondary)] mt-1.5">{rc.meaning}</p>

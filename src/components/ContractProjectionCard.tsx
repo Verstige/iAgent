@@ -111,7 +111,7 @@ export function ContractProjectionCard({
               key={o.id}
               type="button"
               onClick={() => setLensOverride(o.id)}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+              className={`rounded-full px-2.5 py-1 text-[12px] font-bold cursor-pointer ${
                 lens === o.id ? 'primary-glass-btn' : 'glass-subtle text-[var(--text-secondary)]'
               }`}
             >
@@ -127,8 +127,8 @@ export function ContractProjectionCard({
                 setHorizon(yrs);
                 setFocusYear(yrs);
               }}
-              className={`rounded-full px-2 py-1 text-[11px] font-bold cursor-pointer ${
-                horizon === yrs ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)]'
+              className={`rounded-full px-2 py-1 text-[12px] font-bold cursor-pointer ${
+                horizon === yrs ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'
               }`}
             >
               {yrs}Y
@@ -140,33 +140,33 @@ export function ContractProjectionCard({
       {/* Live Numbers */}
       <div className="grid grid-cols-3 gap-3 border-t border-b border-[var(--divider)] py-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Yr {safeYr} · Age {active.age}
           </p>
-          <p className="text-xl sm:text-2xl font-bold tabular-nums text-[#0a84ff]">
+          <p className="text-xl sm:text-2xl font-bold tabular-nums text-[var(--accent)]">
             {formatCurrency(active.coverage)}
           </p>
-          <p className="text-[10px] text-[var(--text-muted)]">Coverage</p>
+          <p className="text-[12px] text-[var(--text-muted)]">Coverage</p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Est. Cash Value
           </p>
           <p className="text-xl sm:text-2xl font-bold tabular-nums text-emerald-500 dark:text-emerald-400">
             {formatCurrency(active.cashValue)}
           </p>
-          <p className="text-[10px] text-[var(--text-muted)]">
+          <p className="text-[12px] text-[var(--text-muted)]">
             {lens === 'iul' ? 'S&P 500® 0% floor' : lens === 'whole_life' ? 'Steady buildup' : '$0 cash value'}
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Total Paid In
           </p>
           <p className="text-xl sm:text-2xl font-bold tabular-nums text-amber-500">
             {formatCurrency(active.paidIn)}
           </p>
-          <p className="text-[10px] text-[var(--text-muted)]">${monthlyBudget}/mo × {safeYr * 12}</p>
+          <p className="text-[12px] text-[var(--text-muted)]">${monthlyBudget}/mo × {safeYr * 12}</p>
         </div>
       </div>
 
@@ -200,7 +200,7 @@ export function ContractProjectionCard({
           </text>
         ))}
 
-        <path d={path((p) => p.coverage)} fill="none" stroke="#0a84ff" strokeWidth="2.2" strokeDasharray={lens === 'term' ? '5 4' : undefined} />
+        <path d={path((p) => p.coverage)} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeDasharray={lens === 'term' ? '5 4' : undefined} />
         <path d={area((p) => p.paidIn)} fill="url(#cpPaidGrad)" />
         <path d={path((p) => p.paidIn)} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="4 4" />
         <path d={area((p) => p.cashValue)} fill="url(#cpCvGrad)" />
@@ -220,7 +220,7 @@ export function ContractProjectionCard({
         className="ios-slider w-full"
       />
 
-      <p className="text-[10.5px] text-[var(--text-muted)] flex items-start gap-1.5">
+      <p className="text-[12px] text-[var(--text-muted)] flex items-start gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
         Illustrative planning estimate synced live to this client’s contract values. Verify final illustration inside carrier e-app.
       </p>

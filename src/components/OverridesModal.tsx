@@ -87,7 +87,7 @@ export function OverridesModal({
         {/* Header */}
         <div className="relative flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)] flex items-center gap-1.5">
+            <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)] flex items-center gap-1.5">
               <GitBranch className="w-3.5 h-3.5" />
               Team Overrides &amp; Builder Analytics
             </p>
@@ -111,35 +111,35 @@ export function OverridesModal({
         {/* Transparent KPI Strip */}
         <div className="relative grid grid-cols-1 sm:grid-cols-3 border-t border-b border-[var(--divider)] py-4 gap-4 sm:gap-0 sm:divide-x divide-[var(--divider)]">
           <div className="sm:pr-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Est. Team Overrides
             </p>
             <p className="text-[36px] font-bold tracking-[-0.04em] leading-none tabular-nums text-emerald-500 dark:text-emerald-400 mt-1">
               {formatCurrency(Math.round(overrideEst))}
             </p>
-            <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               {avgSpread.toFixed(1)}% avg spread across {downlineRows.length} agent{downlineRows.length === 1 ? '' : 's'}
             </p>
           </div>
           <div className="sm:px-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Override Advance (75%)
             </p>
             <p className="text-[36px] font-bold tracking-[-0.04em] leading-none tabular-nums mt-1">
               {formatCurrency(Math.round(overrideAdvance))}
             </p>
-            <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               Paid on downline first draft
             </p>
           </div>
           <div className="sm:pl-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
               Backend (25%)
             </p>
-            <p className="text-[36px] font-bold tracking-[-0.04em] leading-none tabular-nums text-sky-400 mt-1">
+            <p className="text-[36px] font-bold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-secondary)] mt-1">
               {formatCurrency(Math.round(overrideBackend))}
             </p>
-            <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               Months 10, 11 &amp; 12 payout
             </p>
           </div>
@@ -149,7 +149,7 @@ export function OverridesModal({
         <div className="relative overflow-x-auto rounded-2xl border border-[var(--divider)]">
           <table className="w-full text-left border-collapse text-[12.5px]">
             <thead>
-              <tr className="border-b border-[var(--divider)] bg-black/[0.03] dark:bg-white/[0.03] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              <tr className="border-b border-[var(--divider)] bg-black/[0.03] dark:bg-white/[0.03] text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="py-2.5 px-3">Agent</th>
                 <th className="py-2.5 px-3">Comp Level</th>
                 <th className="py-2.5 px-3">Tracked AP</th>
@@ -167,12 +167,12 @@ export function OverridesModal({
                       <span className="inline-flex items-center gap-1.5">
                         {r.member.name}
                         {isSelf ? (
-                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                             You
                           </span>
                         ) : null}
                         {legAudit?.exceeds50 ? (
-                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500 inline-flex items-center gap-0.5">
+                          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500 inline-flex items-center gap-0.5">
                             <AlertTriangle className="w-2.5 h-2.5" /> &gt;50%
                           </span>
                         ) : null}

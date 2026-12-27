@@ -104,7 +104,7 @@ export function LookupView() {
                           <p className="text-[12px] text-[var(--text-muted)]">{c.founded}</p>
                         </div>
                         <span
-                          className="rounded-full px-3 py-1 text-[11px] font-bold"
+                          className="rounded-full px-3 py-1 text-[12px] font-bold"
                           style={{ background: c.accentSoft, color: c.accent }}
                         >
                           AM Best: {c.amBest}
@@ -112,13 +112,13 @@ export function LookupView() {
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[12.5px]">
                         <div className="glass-subtle rounded-xl p-2.5">
-                          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                             Best For
                           </p>
                           <p className="mt-0.5 leading-snug">{c.bestFor}</p>
                         </div>
                         <div className="glass-subtle rounded-xl p-2.5">
-                          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                             Why Agents Pick It
                           </p>
                           <p className="mt-0.5 leading-snug">{c.why}</p>
@@ -128,7 +128,7 @@ export function LookupView() {
                         <span className="font-bold text-[var(--accent)] not-italic mr-1.5">Pitch:</span>
                         <span className="italic">“{c.pitch}”</span>
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)]">
+                      <p className="text-[12px] text-[var(--text-muted)]">
                         {c.amBestNote ? `${c.amBestNote} · ` : ''}
                         {c.naicNote ? `${c.naicNote} · ` : ''}
                         {c.drugListNote}
@@ -179,7 +179,7 @@ export function LookupView() {
             </select>
           </div>
 
-          <div className="flex items-center gap-2 text-[11.5px] text-[var(--text-muted)] px-1">
+          <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)] px-1">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             Confirm in each carrier’s current agent guide before you submit.
           </div>
@@ -190,9 +190,9 @@ export function LookupView() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-[15px] font-bold">{c.name}</h3>
-                    <p className="text-[11px] text-[var(--text-muted)]">{c.category}</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">{c.category}</p>
                   </div>
-                  <span className="rounded-full px-3 py-1 text-[11.5px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <span className="rounded-full px-3 py-1 text-[12px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)]">
                     → {c.pivotTo}
                   </span>
                 </div>
@@ -209,12 +209,12 @@ export function LookupView() {
                     return (
                       <div key={key} className="glass-subtle rounded-xl p-2.5 flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                          <span className="text-[12px] font-bold text-[var(--text-secondary)]">
                             {label}
                           </span>
                           <StatusPill status={rule.status} size="xs" />
                         </div>
-                        <p className="text-[11.5px] text-[var(--text-primary)] leading-snug">
+                        <p className="text-[12px] text-[var(--text-primary)] leading-snug">
                           {rule.detail}
                         </p>
                       </div>
@@ -265,7 +265,7 @@ export function LookupView() {
           </div>
 
           <GlassCard className="p-3.5 text-[12px] text-[var(--text-secondary)] flex items-start gap-2">
-            <Pill className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
+            <Pill className="w-4 h-4 text-[var(--text-secondary)] shrink-0 mt-0.5" />
             <span>
               Showing <strong>{filteredMeds.length}</strong> medications. Mutual of Omaha uses its
               published drug list where listed; Americo, Corebridge, and Transamerica map from the
@@ -277,7 +277,7 @@ export function LookupView() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--divider)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     <th className="py-3 px-4">Medication</th>
                     <th className="py-3 px-3">Condition / Class</th>
                     <th className="py-3 px-3">MoO</th>
@@ -295,7 +295,7 @@ export function LookupView() {
                       <td className="py-2.5 px-4">
                         <span className="text-[13px] font-bold">{m.name}</span>
                         {m.termFlag ? (
-                          <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full pill-decline">
+                          <span className="ml-2 text-[12px] font-bold px-1.5 py-0.5 rounded-full pill-decline">
                             TERM NO
                           </span>
                         ) : null}
@@ -372,7 +372,7 @@ export function LookupView() {
               <strong>Americo Eagle Select → Transamerica Select</strong>. Still declined: guaranteed
               issue for funeral costs.
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)] pt-1">
+            <p className="text-[12px] text-[var(--text-muted)] pt-1">
               Note: Corebridge, Transamerica, and Instabrain term knockout lists aren’t loaded in the
               training guide yet — verify in each carrier’s agent guide.
             </p>
@@ -423,7 +423,7 @@ export function LookupView() {
                 ))}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3.5">
-                <div className="rounded-xl p-3 bg-blue-500/10 border border-blue-500/20 text-[12px]">
+                <div className="rounded-xl p-3 bg-[var(--bg-fill)] border border-[var(--glass-border-outer)] text-[12px]">
                   <p className="font-bold">Corebridge GIWL</p>
                   <p className="text-[var(--text-secondary)] mt-0.5">
                     Ages 50–80 · up to $25,000 · no exam, no health questions.

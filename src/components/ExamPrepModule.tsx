@@ -294,7 +294,7 @@ export function ExamPrepModule({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="pill-ok text-[11px] font-bold px-3 py-1.5 rounded-full">
+          <span className="pill-ok text-[12px] font-bold px-3 py-1.5 rounded-full">
             Full {EXAM_QUESTIONS.length}-Q Maryland Life Exam Bank · 70% Pass Target
           </span>
           <button
@@ -323,36 +323,36 @@ export function ExamPrepModule({
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <GlassCard variant="strong" className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+              <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
                 <Target className="w-3.5 h-3.5 text-[var(--accent)]" /> Exam Readiness
               </p>
               <p className="text-3xl font-bold mt-1">{analytics.readiness}%</p>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                 Target to pass: {progress.passTargetPct}%
               </p>
             </GlassCard>
             <GlassCard className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+              <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
                 <Award className="w-3.5 h-3.5 text-emerald-500" /> Best Score
               </p>
               <p className="text-3xl font-bold mt-1">{analytics.bestScore}%</p>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                 {analytics.totalAttempts} attempt(s)
               </p>
             </GlassCard>
             <GlassCard className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+              <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
                 <Layers className="w-3.5 h-3.5 text-[var(--accent)]" /> Flashcards Mastered
               </p>
               <p className="text-3xl font-bold mt-1">
                 {analytics.masteredCount}/{EXAM_QUESTIONS.length}
               </p>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                 {analytics.learningCount} marked learning
               </p>
             </GlassCard>
             <GlassCard className="p-4">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+              <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
                 <BarChart3 className="w-3.5 h-3.5 text-amber-500" /> Missed Queue
               </p>
               <p className="text-3xl font-bold mt-1">{analytics.recentMissedIds.length}</p>
@@ -362,7 +362,7 @@ export function ExamPrepModule({
                 onClick={() =>
                   startQuiz('missed', 'All', 50, analytics.recentMissedIds)
                 }
-                className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
+                className="text-[12px] font-semibold text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
               >
                 Drill missed →
               </button>
@@ -403,7 +403,7 @@ export function ExamPrepModule({
                       <div className="flex items-center justify-between gap-2 text-[12.5px] mb-1.5">
                         <span className="font-bold">{c.category}</span>
                         <div className="flex items-center gap-2.5">
-                          <span className="text-[11px] text-[var(--text-muted)]">
+                          <span className="text-[12px] text-[var(--text-muted)]">
                             {c.seen > 0 ? `${c.correct}/${c.seen} right` : `${c.total} Qs`}
                           </span>
                           <span className="font-bold min-w-[38px] text-right">
@@ -442,12 +442,12 @@ export function ExamPrepModule({
                           <p className="text-[13px] font-bold truncate">
                             {a.category} · <span className="capitalize font-medium text-[var(--text-muted)]">{a.mode}</span>
                           </p>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="text-[12px] text-[var(--text-muted)]">
                             {a.correctCount}/{a.totalQuestions} · {formatDuration(a.durationSec)} ·{' '}
                             {new Date(a.date).toLocaleDateString()}
                           </p>
                         </div>
-                        <span className={`${passed ? 'pill-ok' : 'pill-decline'} text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0`}>
+                        <span className={`${passed ? 'pill-ok' : 'pill-decline'} text-[12px] font-bold px-2.5 py-0.5 rounded-full shrink-0`}>
                           {a.scorePct}%
                         </span>
                       </div>
@@ -473,7 +473,7 @@ export function ExamPrepModule({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Mode
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -497,7 +497,7 @@ export function ExamPrepModule({
                 </div>
               </div>
               <div>
-                <label className="block text-[11.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Question Count
                 </label>
                 <div className="grid grid-cols-4 gap-2">
@@ -518,7 +518,7 @@ export function ExamPrepModule({
             </div>
 
             <div>
-              <label className="block text-[11.5px] font-bold uppercase text-[var(--text-muted)] mb-1">
+              <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                 Category
               </label>
               <select
@@ -550,7 +550,7 @@ export function ExamPrepModule({
               <span
                 className={`${
                   activeQuiz.finished.scorePct >= progress.passTargetPct ? 'pill-ok' : 'pill-decline'
-                } text-[11.5px] font-bold px-3 py-1 rounded-full uppercase`}
+                } text-[12px] font-bold px-3 py-1 rounded-full uppercase`}
               >
                 {activeQuiz.finished.scorePct >= progress.passTargetPct
                   ? 'Passing Score'
@@ -627,11 +627,11 @@ export function ExamPrepModule({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <GlassCard variant="strong" className="p-6 lg:col-span-9 flex flex-col gap-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)]">
                       Question {activeQuiz.index + 1} of {activeQuiz.questions.length} · {q.category}
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="pill-neutral text-[11.5px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+                      <span className="pill-neutral text-[12px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
                         {activeQuiz.mode === 'timed'
                           ? formatDuration(remaining)
@@ -647,7 +647,7 @@ export function ExamPrepModule({
                               : [...activeQuiz.flagged, q.id],
                           })
                         }
-                        className={`glass-btn rounded-full px-2.5 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                        className={`glass-btn rounded-full px-2.5 py-1 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
                           isFlagged ? 'text-amber-500' : ''
                         }`}
                       >
@@ -733,7 +733,7 @@ export function ExamPrepModule({
 
                 {/* Question Jump Grid */}
                 <GlassCard className="p-4 lg:col-span-3 flex flex-col gap-3">
-                  <p className="text-[11.5px] font-bold uppercase text-[var(--text-muted)]">
+                  <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
                     Question Map
                   </p>
                   <div className="grid grid-cols-5 gap-1.5">
@@ -771,7 +771,7 @@ export function ExamPrepModule({
                   <button
                     type="button"
                     onClick={() => setActiveQuiz(null)}
-                    className="text-[11.5px] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                    className="text-[12px] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
                   >
                     Exit Quiz
                   </button>
@@ -842,7 +842,7 @@ export function ExamPrepModule({
                 onClick={() => setFcFlipped((f) => !f)}
                 className="p-8 min-h-[260px] flex flex-col justify-between gap-4 cursor-pointer select-none transition-transform active:scale-[0.99]"
               >
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between text-[12px] font-bold uppercase tracking-wider">
                   <span className="text-[var(--accent)]">
                     {fcFlipped ? 'Answer & Explanation' : `Question · ${currentCard.category}`}
                   </span>
@@ -866,7 +866,7 @@ export function ExamPrepModule({
                   </div>
                 )}
 
-                <p className="text-[11.5px] text-center text-[var(--text-muted)]">
+                <p className="text-[12px] text-center text-[var(--text-muted)]">
                   Tap card to flip {fcFlipped ? 'back to question' : 'for answer'}
                 </p>
               </GlassCard>
@@ -953,12 +953,12 @@ export function ExamPrepModule({
               return (
                 <GlassCard key={q.id} className="p-4 flex flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase text-[var(--accent)]">
+                    <span className="text-[12px] font-bold uppercase text-[var(--accent)]">
                       {q.category}
                     </span>
                     {mastery ? (
                       <span
-                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        className={`text-[12px] font-bold uppercase px-2 py-0.5 rounded-full ${
                           mastery === 'mastered' ? 'pill-ok' : mastery === 'almost' ? 'pill-depends' : 'pill-decline'
                         }`}
                       >

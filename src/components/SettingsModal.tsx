@@ -124,14 +124,14 @@ export function SettingsModal({
       <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm" onClick={onClose} />
       <GlassCard
         variant="elevated"
-        className="relative z-10 w-full max-w-[500px] p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto animate-in"
+        className="relative z-10 w-full max-w-[520px] p-6 flex flex-col gap-6 max-h-[90dvh] overflow-y-auto animate-sheet"
       >
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold flex items-center gap-2">
               Agent Profile &amp; Settings
               {isLeader ? (
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
                   Leader
                 </span>
               ) : null}
@@ -162,7 +162,7 @@ export function SettingsModal({
             </div>
             <div>
               <p className="text-[12.5px] font-bold">Profile Photo</p>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[12px] text-[var(--text-muted)]">
                 Displayed on your Agent Passport.
               </p>
             </div>
@@ -171,7 +171,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5" /> {avatarData ? 'Change' : 'Upload'}
             </button>
@@ -196,21 +196,21 @@ export function SettingsModal({
         </div>
 
         {/* Invite Code Viewer / Custom Creator */}
-        <div className="glass-subtle rounded-2xl p-4 flex flex-col gap-2.5 border border-[var(--accent)]/25">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                Your Team Invite Code
-              </p>
-              <p className="text-[11.5px] text-[var(--text-secondary)]">
-                Create or customize your code. Anyone signing up with it lands in your downline.
-              </p>
-            </div>
+          <div className="glass-subtle rounded-2xl p-4 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  Team invite code
+                </p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Anyone signing up with this code joins your downline.
+                </p>
+              </div>
             {onCopyInvite ? (
               <button
                 type="button"
                 onClick={onCopyInvite}
-                className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <ClipboardCopy className="w-3 h-3" /> Copy Link
               </button>
@@ -249,7 +249,7 @@ export function SettingsModal({
 
           {codeMsg ? (
             <p
-              className={`text-[11.5px] font-medium ${
+              className={`text-[12px] font-medium ${
                 codeMsg.type === 'ok' ? 'text-emerald-500' : 'text-rose-500'
               }`}
             >
@@ -260,7 +260,7 @@ export function SettingsModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Agent Name
             </label>
             <input
@@ -270,7 +270,7 @@ export function SettingsModal({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               NPN
             </label>
             <input
@@ -280,7 +280,7 @@ export function SettingsModal({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Phone
             </label>
             <input
@@ -290,7 +290,7 @@ export function SettingsModal({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Email
             </label>
             <input
@@ -303,11 +303,11 @@ export function SettingsModal({
 
         <section className="rounded-2xl border border-[var(--divider)] bg-[var(--glass)] p-4 space-y-3">
           <div>
-            <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">White label branding</p>
+            <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">White label branding</p>
             <p className="text-[12px] text-[var(--text-muted)] mt-1">Customize the name and logo shown in the app’s top-left menu.</p>
           </div>
           <div>
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">Agency name shown in app</label>
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">Agency name shown in app</label>
             <input className="glass-input" value={settings.agencyName} placeholder="Your agency name" maxLength={48} onChange={(e) => onChange({ ...settings, agencyName: e.target.value })} />
           </div>
           <div className="flex items-center gap-3">
@@ -316,7 +316,7 @@ export function SettingsModal({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold">Agency logo</p>
-            <p className="text-[11px] text-[var(--text-muted)]">Shown beside your agency name in the app menu.</p>
+            <p className="text-[12px] text-[var(--text-muted)]">Shown beside your agency name in the app menu.</p>
           </div>
           <input ref={agencyLogoRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
             const file = e.target.files?.[0];
@@ -331,7 +331,7 @@ export function SettingsModal({
         </section>
 
         <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--divider)]">
-          <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Appearance</p>
+          <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Appearance</p>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -353,45 +353,39 @@ export function SettingsModal({
             </button>
           </div>
 
-          {/* 10 Custom Color Accent Themes */}
-          <div className="pt-2 space-y-2">
+          {/* Curated Accent Palette (8 quiet tones) */}
+          <div className="pt-2 space-y-2.5">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
-                Accent Color Theme (10)
+              <p className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                Accent color
               </p>
-              <span className="text-[11px] font-semibold text-[var(--accent)]">
-                {ACCENT_THEMES.find((t) => t.id === (settings.accentTheme || 'blue'))?.name || 'Electric Blue'}
+              <span className="text-[12.5px] font-medium text-[var(--text-muted)]">
+                {ACCENT_THEMES.find((t) => t.id === (settings.accentTheme || 'graphite'))?.name || 'Graphite'}
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               {ACCENT_THEMES.map((theme) => {
-                const active = (settings.accentTheme || 'blue') === theme.id;
+                const active = (settings.accentTheme || 'graphite') === theme.id;
                 return (
                   <button
                     key={theme.id}
                     type="button"
                     onClick={() => onChange({ ...settings, accentTheme: theme.id })}
                     title={theme.name}
-                    className={`rounded-2xl p-2 flex flex-col items-center gap-1.5 border transition-all cursor-pointer ${
+                    className={`rounded-[14px] p-2.5 flex flex-col items-center gap-1.5 border transition-colors cursor-pointer ${
                       active
-                        ? 'bg-black/[0.06] dark:bg-white/[0.1] scale-[1.03]'
-                        : 'glass-subtle border-transparent hover:scale-[1.02]'
+                        ? 'bg-[var(--bg-fill-hover)] border-[var(--accent)]'
+                        : 'bg-[var(--bg-fill)] border-transparent hover:bg-[var(--bg-fill-hover)]'
                     }`}
-                    style={{
-                      borderColor: active ? theme.accent : undefined,
-                      boxShadow: active ? `0 0 14px ${theme.glow}` : undefined,
-                    }}
                   >
                     <span
-                      className="w-7 h-7 rounded-full flex items-center justify-center shadow-inner"
-                      style={{
-                        background: `linear-gradient(135deg, ${theme.btnTop} 0%, ${theme.btnBottom} 100%)`,
-                      }}
+                      className="w-7 h-7 rounded-full flex items-center justify-center"
+                      style={{ background: theme.swatch }}
                     >
                       {active ? <Check className="w-3.5 h-3.5 text-white" /> : null}
                     </span>
-                    <span className="text-[9.5px] font-semibold text-[var(--text-secondary)] truncate max-w-full">
-                      {theme.name.split(' ')[1] || theme.name}
+                    <span className="text-[12px] font-medium text-[var(--text-secondary)] truncate max-w-full">
+                      {theme.name}
                     </span>
                   </button>
                 );
@@ -401,7 +395,7 @@ export function SettingsModal({
         </div>
 
         <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--divider)]">
-          <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
+          <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
             Alerts &amp; Backup
           </p>
           <div className="flex flex-wrap gap-2">

@@ -16,7 +16,6 @@ import {
   Search,
   Trash2,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import { CARRIERS, CARRIER_ORDER, GOAL_OPTIONS, PIPELINE_STAGES, US_STATES } from '../data/carriers';
@@ -99,15 +98,12 @@ export function CrmView({
   return (
     <div className="flex flex-col gap-5 animate-in">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Users className="w-6 h-6 text-[var(--accent)]" />
-            Client CRM &amp; Pipeline
-          </h1>
-          <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
-            {clients.length} clients · {formatCurrency(totalPipelineAP)} tracked AP · Contract-ready packets for fast carrier e-apps.
+          <p className="text-[13px] font-medium text-[var(--text-muted)] mb-1">
+            {clients.length} clients · {formatCurrency(totalPipelineAP)} tracked AP
           </p>
+          <h1 className="type-large-title">Clients</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -116,27 +112,27 @@ export function CrmView({
               exportClientsCsv(clients);
               onToast('Exported CSV', `${clients.length} clients downloaded.`);
             }}
-            className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="glass-btn rounded-full px-4 h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> CSV
+            <Download className="w-3.5 h-3.5" /> Export
           </button>
           <button
             type="button"
             onClick={() => setShowNewModal(true)}
-            className="primary-glass-btn rounded-full px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="primary-glass-btn rounded-full px-4 h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <UserPlus className="w-4 h-4" /> New Client
+            <UserPlus className="w-4 h-4" /> New client
           </button>
         </div>
       </div>
 
       {/* Filters Bar */}
       <GlassCard className="p-3 flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
-        <div className="flex flex-col sm:flex-row gap-2.5 flex-1">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-col sm:flex-row gap-2.5 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              className="glass-input pl-9"
+              className="glass-input pl-10"
               placeholder="Search name, phone, state, tag, or product..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -190,14 +186,14 @@ export function CrmView({
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: stage.color }} />
                     <span className="text-[12.5px] font-bold">{stage.label}</span>
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10">
                     {stageClients.length}
                   </span>
                 </div>
 
                 <div className="flex flex-col gap-2.5">
                   {stageClients.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[var(--divider)] p-5 text-center text-[11.5px] text-[var(--text-muted)]">
+                    <div className="rounded-2xl border border-dashed border-[var(--divider)] p-5 text-center text-[12px] text-[var(--text-muted)]">
                       No clients in {stage.label}
                     </div>
                   ) : (
@@ -214,12 +210,12 @@ export function CrmView({
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-[13.5px] font-bold truncate">{client.name}</p>
-                              <p className="text-[11.5px] text-[var(--text-muted)]">
+                              <p className="text-[12px] text-[var(--text-muted)]">
                                 {client.age} yrs · {client.city ? `${client.city}, ` : ''}
                                 {client.state}
                               </p>
                             </div>
-                            <span className="text-[11.5px] font-bold text-[var(--text-secondary)] shrink-0">
+                            <span className="text-[12px] font-bold text-[var(--text-secondary)] shrink-0">
                               {formatCurrency(client.coverageAmount)}
                             </span>
                           </div>
@@ -229,7 +225,7 @@ export function CrmView({
                               product={client.recommendedProduct}
                             />
                           ) : null}
-                          <div className="flex items-center justify-between pt-1 border-t border-[var(--divider)] text-[11px] text-[var(--text-muted)]">
+                          <div className="flex items-center justify-between pt-1 border-t border-[var(--divider)] text-[12px] text-[var(--text-muted)]">
                             <span>
                               {client.policy?.monthlyPremium
                                 ? `$${client.policy.monthlyPremium}/mo`
@@ -258,7 +254,7 @@ export function CrmView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[var(--divider)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="py-3 px-4">Client</th>
                   <th className="py-3 px-3">Stage</th>
                   <th className="py-3 px-3">Carrier &amp; Product</th>
@@ -280,13 +276,13 @@ export function CrmView({
                     >
                       <td className="py-3 px-4">
                         <p className="text-[13.5px] font-bold">{c.name}</p>
-                        <p className="text-[11px] text-[var(--text-muted)]">
+                        <p className="text-[12px] text-[var(--text-muted)]">
                           {c.age} · {c.state} · {c.tobacco === 'non_smoker' ? 'Non-smoker' : c.tobacco === 'smoker' ? 'Smoker' : 'Quitting'}
                         </p>
                       </td>
                       <td className="py-3 px-3">
                         <span
-                          className="rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap"
+                          className="rounded-full px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap"
                           style={{ background: st.bg, color: st.color }}
                         >
                           {st.label}
@@ -563,14 +559,14 @@ function ClientDetailDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full sm:max-w-[780px] h-[100dvh] glass-elevated sm:border-l border-[var(--glass-border)] flex flex-col overflow-y-auto sm:overflow-hidden">
+      <div className="relative z-10 w-full sm:max-w-[780px] h-[100dvh] glass-elevated sm:border-l border-[var(--glass-border-outer)] flex flex-col overflow-y-auto sm:overflow-hidden animate-sheet">
         {/* Drawer Header — compact on mobile, scrolls naturally on phone, fixed on desktop */}
         <div className="p-4 sm:p-5 border-b border-[var(--divider)] flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg sm:text-2xl font-bold truncate">{client.name}</h2>
               {client.isDemo ? (
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full pill-neutral">
+                <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full pill-neutral">
                   Demo
                 </span>
               ) : null}
@@ -617,7 +613,7 @@ function ClientDetailDrawer({
               {client.phone ? (
                 <a
                   href={`tel:${client.phone}`}
-                  className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
+                  className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <Phone className="w-3 h-3 text-emerald-500" /> Call
                 </a>
@@ -625,23 +621,23 @@ function ClientDetailDrawer({
               {client.phone ? (
                 <a
                   href={`sms:${client.phone}`}
-                  className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
+                  className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
-                  <MessageSquare className="w-3 h-3 text-sky-500" /> SMS
+                  <MessageSquare className="w-3 h-3 text-[var(--text-secondary)]" /> SMS
                 </a>
               ) : null}
               {client.email ? (
                 <a
                   href={`mailto:${client.email}`}
-                  className="glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
+                  className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
-                  <Mail className="w-3 h-3 text-violet-500" /> Email
+                  <Mail className="w-3 h-3 text-[var(--text-secondary)]" /> Email
                 </a>
               ) : null}
               <button
                 type="button"
                 onClick={onOpenWalkthrough}
-                className="primary-glass-btn rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="primary-glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Compass className="w-3 h-3" /> Convert to Deal
               </button>
@@ -678,7 +674,7 @@ function ClientDetailDrawer({
           {tab === 'overview' ? (
             <>
               <GlassCard className="p-4 flex flex-col gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Recommended Match
                 </p>
                 {client.recommendedCarrierId ? (
@@ -688,7 +684,7 @@ function ClientDetailDrawer({
                       product={client.recommendedProduct}
                     />
                     {client.pivotStep ? (
-                      <span className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                      <span className="text-[12px] font-semibold text-[var(--text-secondary)]">
                         Pivot Ladder Step {client.pivotStep}/5
                       </span>
                     ) : null}
@@ -702,25 +698,25 @@ function ClientDetailDrawer({
 
               <GlassCard className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Phone</p>
+                  <p className="text-[12px] font-semibold text-[var(--text-muted)]">Phone</p>
                   <p className="font-semibold mt-0.5">{client.phone || '—'}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Email</p>
+                  <p className="text-[12px] font-semibold text-[var(--text-muted)]">Email</p>
                   <p className="font-semibold mt-0.5 truncate">{client.email || '—'}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Goal</p>
+                  <p className="text-[12px] font-semibold text-[var(--text-muted)]">Goal</p>
                   <p className="font-semibold mt-0.5">
                     {GOAL_OPTIONS.find((g) => g.id === client.goal)?.label || client.goal}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Tobacco</p>
+                  <p className="text-[12px] font-semibold text-[var(--text-muted)]">Tobacco</p>
                   <p className="font-semibold mt-0.5 capitalize">{client.tobacco.replace('_', ' ')}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Conditions</p>
+                  <p className="text-[12px] font-semibold text-[var(--text-muted)]">Conditions</p>
                   <p className="font-medium mt-0.5">
                     {client.conditions.length > 0
                       ? client.conditions.map((id) => CONDITION_MAP.get(id)?.name || id).join(', ')
@@ -728,7 +724,7 @@ function ClientDetailDrawer({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">Medications</p>
+                  <p className="text-[12px] font-semibold text-[var(--text-muted)]">Medications</p>
                   <p className="font-medium mt-0.5">
                     {client.medications.length > 0 ? client.medications.join(', ') : 'None listed'}
                   </p>
@@ -736,7 +732,7 @@ function ClientDetailDrawer({
               </GlassCard>
 
               <GlassCard className="p-4 flex flex-col gap-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <label className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Client Notes
                 </label>
                 <textarea
@@ -755,16 +751,16 @@ function ClientDetailDrawer({
                   {client.aiCalls.map((call) => (
                     <GlassCard key={call.id} className="p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                        <div className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                           AI Call · {new Date(call.createdAt).toLocaleString()} · {call.durationSec}s
                         </div>
-                        <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
                           {call.sentiment}
                         </span>
                       </div>
 
-                      <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4">
-                        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
+                      <div className="rounded-2xl border border-[var(--glass-border-outer)] bg-[var(--bg-fill)] p-4">
+                        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] dark:text-[var(--text-primary)]">
                           AI Call Summary
                         </div>
                         <p className="text-sm">{call.summary}</p>
@@ -777,7 +773,7 @@ function ClientDetailDrawer({
 
                       {call.transcript && call.transcript.length > 0 ? (
                         <div className="space-y-2">
-                          <div className="text-[11px] font-bold uppercase tracking-wider opacity-60">
+                          <div className="text-[12px] font-bold uppercase tracking-wider opacity-60">
                             Transcript
                           </div>
                           <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -786,11 +782,11 @@ function ClientDetailDrawer({
                                 key={idx}
                                 className={`rounded-xl px-3.5 py-2 text-xs ${
                                   turn.role === 'agent'
-                                    ? 'bg-sky-500/10 text-slate-900 dark:text-white'
+                                    ? 'bg-[var(--bg-fill)] text-slate-900 dark:text-white'
                                     : 'bg-black/5 text-slate-800 dark:bg-white/10 dark:text-white/90'
                                 }`}
                               >
-                                <div className="mb-0.5 text-[10px] font-semibold uppercase opacity-60">
+                                <div className="mb-0.5 text-[12px] font-semibold uppercase opacity-60">
                                   {turn.role === 'agent' ? 'AI Agent' : 'Client'}
                                 </div>
                                 {turn.text}
@@ -819,7 +815,7 @@ function ClientDetailDrawer({
                       });
                       setShowDiscordModal(true);
                     }}
-                    className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:bg-emerald-400 transition cursor-pointer"
+                    className="primary-glass-btn inline-flex items-center gap-2 rounded-full px-6 h-11 text-[14px] font-medium cursor-pointer"
                   >
                     Post Win to Discord
                   </button>
@@ -856,7 +852,7 @@ function ClientDetailDrawer({
                     <div className="space-y-2.5 text-xs">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Carrier</label>
+                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Carrier</label>
                           <input
                             value={discordForm.carrier}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, carrier: e.target.value }))}
@@ -864,7 +860,7 @@ function ClientDetailDrawer({
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Product</label>
+                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Product</label>
                           <input
                             value={discordForm.product}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, product: e.target.value }))}
@@ -874,7 +870,7 @@ function ClientDetailDrawer({
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Monthly ($)</label>
+                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Monthly ($)</label>
                           <input
                             type="number"
                             value={discordForm.monthlyPremium}
@@ -883,7 +879,7 @@ function ClientDetailDrawer({
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold opacity-70">Status</label>
+                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Status</label>
                           <select
                             value={discordForm.status}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, status: e.target.value }))}
@@ -895,7 +891,7 @@ function ClientDetailDrawer({
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold opacity-70">State</label>
+                          <label className="mb-1 block text-[12px] font-semibold opacity-70">State</label>
                           <input
                             value={discordForm.state}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, state: e.target.value.toUpperCase().slice(0, 2) }))}
@@ -965,7 +961,7 @@ function ClientDetailDrawer({
                     <FileText className="w-4 h-4 text-[var(--accent)]" />
                     Contract-Ready e-App Copy Sheet
                   </h3>
-                  <p className="text-[11.5px] text-[var(--text-muted)]">
+                  <p className="text-[12px] text-[var(--text-muted)]">
                     Tap any copy button to paste straight into Mutual of Omaha, Americo, Transamerica, or Corebridge e-apps.
                   </p>
                 </div>
@@ -978,7 +974,7 @@ function ClientDetailDrawer({
                 </button>
               </div>
 
-              <div className="rounded-2xl p-3 bg-amber-500/10 border border-amber-500/25 text-[11.5px] text-[var(--text-secondary)]">
+              <div className="rounded-2xl p-3 bg-amber-500/10 border border-amber-500/25 text-[12px] text-[var(--text-secondary)]">
                 Security tip: Only store the last 4 digits or a hint here. Never save full SSNs or full bank account numbers in browser storage.
               </div>
 
@@ -1007,13 +1003,13 @@ function ClientDetailDrawer({
                 ).map(([field, label]) => (
                   <div key={field} className="glass-subtle rounded-xl p-2.5 flex flex-col gap-1">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      <label className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                         {label}
                       </label>
                       <button
                         type="button"
                         onClick={() => copyValue(field, label, contract[field] || '')}
-                        className="text-[11px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                        className="text-[12px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                       >
                         {copiedKey === field ? (
                           <>
@@ -1038,13 +1034,13 @@ function ClientDetailDrawer({
 
               <div className="glass-subtle rounded-xl p-3 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <label className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Health Summary (e-App Prep)
                   </label>
                   <button
                     type="button"
                     onClick={() => copyValue('healthSummary', 'Health Summary', contract.healthSummary)}
-                    className="text-[11px] font-semibold text-[var(--accent)] cursor-pointer"
+                    className="text-[12px] font-semibold text-[var(--accent)] cursor-pointer"
                   >
                     Copy
                   </button>
@@ -1059,13 +1055,13 @@ function ClientDetailDrawer({
 
               <div className="glass-subtle rounded-xl p-3 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <label className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Medications List
                   </label>
                   <button
                     type="button"
                     onClick={() => copyValue('medicationsList', 'Medications', contract.medicationsList)}
-                    className="text-[11px] font-semibold text-[var(--accent)] cursor-pointer"
+                    className="text-[12px] font-semibold text-[var(--accent)] cursor-pointer"
                   >
                     Copy
                   </button>
@@ -1084,7 +1080,7 @@ function ClientDetailDrawer({
             <div className="flex flex-col gap-4">
               <GlassCard className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Carrier
                   </label>
                   <select
@@ -1100,7 +1096,7 @@ function ClientDetailDrawer({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Policy Status
                   </label>
                   <select
@@ -1120,7 +1116,7 @@ function ClientDetailDrawer({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Product Name
                   </label>
                   <input
@@ -1131,7 +1127,7 @@ function ClientDetailDrawer({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Policy Number
                   </label>
                   <input
@@ -1142,7 +1138,7 @@ function ClientDetailDrawer({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Coverage Amount ($)
                   </label>
                   <input
@@ -1155,7 +1151,7 @@ function ClientDetailDrawer({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Quoted Monthly Premium ($)
                   </label>
                   <input
@@ -1169,7 +1165,7 @@ function ClientDetailDrawer({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Draft Day
                   </label>
                   <input
@@ -1180,7 +1176,7 @@ function ClientDetailDrawer({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+                  <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                     Effective Date
                   </label>
                   <input
@@ -1193,14 +1189,14 @@ function ClientDetailDrawer({
               </GlassCard>
 
               <GlassCard className="p-4">
-                <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1" htmlFor="issued-paid-date">Issued &amp; paid date</label>
+                <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1" htmlFor="issued-paid-date">Issued &amp; paid date</label>
                 <input id="issued-paid-date" type="date" className="glass-input" value={policy.issuedPaidDate || ''} onChange={e => updatePolicy({ issuedPaidDate: e.target.value })} />
                 <p className="text-xs text-[var(--text-muted)] mt-2">Set this when issue and initial payment are confirmed. Social Media uses this date to calculate daily production for issued policies.</p>
               </GlassCard>
 
               <GlassCard variant="strong" className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] font-bold uppercase text-[var(--text-muted)]">
+                  <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
                     Annualized Premium (AP = Monthly × 12)
                   </p>
                   <p className="text-2xl font-bold mt-0.5">
@@ -1270,7 +1266,7 @@ function ClientDetailDrawer({
                         <span className={`flex-1 ${t.completed ? 'line-through opacity-55' : ''}`}>
                           {t.title}
                         </span>
-                        <span className="text-[11px] text-[var(--text-muted)]">{t.dueDate}</span>
+                        <span className="text-[12px] text-[var(--text-muted)]">{t.dueDate}</span>
                       </div>
                     ))}
                   </div>
@@ -1287,8 +1283,8 @@ function ClientDetailDrawer({
                         key={t}
                         type="button"
                         onClick={() => setNoteType(t)}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase cursor-pointer ${
-                          noteType === t ? 'bg-[var(--accent)] text-white' : 'bg-black/5 dark:bg-white/10'
+                        className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold uppercase cursor-pointer ${
+                          noteType === t ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-black/5 dark:bg-white/10'
                         }`}
                       >
                         {t}
@@ -1316,12 +1312,12 @@ function ClientDetailDrawer({
               <div className="flex flex-col gap-2">
                 {client.activity.map((a) => (
                   <div key={a.id} className="glass-subtle rounded-2xl p-3 flex items-start gap-3">
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0 mt-0.5">
+                    <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0 mt-0.5">
                       {a.type}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] leading-snug">{a.text}</p>
-                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                      <p className="text-[12px] text-[var(--text-muted)] mt-1">
                         {new Date(a.timestamp).toLocaleString()}
                       </p>
                     </div>

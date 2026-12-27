@@ -155,7 +155,7 @@ ${cleanAgent}`;
     <div className="flex flex-col gap-3.5">
       <div>
         <h3 className="text-[14px] font-bold">Ready-to-Send Client Messages &amp; Screener</h3>
-        <p className="text-[11.5px] text-[var(--text-muted)]">
+        <p className="text-[12px] text-[var(--text-muted)]">
           Auto-filled with {firstName}’s name, carrier, policy #, coverage, monthly premium, and draft date.
         </p>
       </div>
@@ -176,7 +176,7 @@ ${cleanAgent}`;
               key={id}
               type="button"
               onClick={() => setTemplateId(id)}
-              className={`rounded-full px-3 py-1.5 text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all border ${
+              className={`rounded-full px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all border ${
                 active
                   ? 'primary-glass-btn border-transparent'
                   : 'glass-subtle border-[var(--divider)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -192,13 +192,13 @@ ${cleanAgent}`;
       {templateId === 'welcome_email' ? (
         <div className="glass-subtle rounded-xl px-3 py-2 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Email Subject</p>
+            <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Email Subject</p>
             <p className="text-[12.5px] font-semibold truncate">{currentTpl.subject}</p>
           </div>
           <button
             type="button"
             onClick={() => copyText('subject', 'Email Subject', currentTpl.subject)}
-            className="text-[11px] font-semibold text-[var(--accent)] hover:underline shrink-0 cursor-pointer inline-flex items-center gap-1"
+            className="text-[12px] font-semibold text-[var(--accent)] hover:underline shrink-0 cursor-pointer inline-flex items-center gap-1"
           >
             {copiedKey === 'subject' ? <Check className="w-3 h-3 text-emerald-500" /> : <ClipboardCopy className="w-3 h-3" />}
             Copy
@@ -209,7 +209,7 @@ ${cleanAgent}`;
       {/* Editable Pre-Filled Message Box */}
       <div className="glass-subtle rounded-2xl p-3.5 flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] inline-flex items-center gap-1">
+          <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)] inline-flex items-center gap-1">
             <FileText className="w-3 h-3" /> {currentTpl.label} (Editable)
           </span>
           {customDraft[templateId] !== undefined ? (
@@ -222,7 +222,7 @@ ${cleanAgent}`;
                   return next;
                 })
               }
-              className="text-[10.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer"
+              className="text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer"
             >
               Reset Template
             </button>
@@ -261,7 +261,7 @@ ${cleanAgent}`;
             href={smsHref}
             className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5"
           >
-            <MessageSquare className="w-3.5 h-3.5 text-sky-500" /> Open Text App
+            <MessageSquare className="w-3.5 h-3.5 text-[var(--text-secondary)]" /> Open Text App
           </a>
         ) : null}
 
@@ -270,7 +270,7 @@ ${cleanAgent}`;
             href={mailHref}
             className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5"
           >
-            <Mail className="w-3.5 h-3.5 text-violet-500" /> Open Email App
+            <Mail className="w-3.5 h-3.5 text-[var(--text-secondary)]" /> Open Email App
           </a>
         ) : null}
       </div>

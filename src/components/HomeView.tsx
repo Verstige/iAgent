@@ -1,15 +1,13 @@
+import { useState } from 'react';
 import {
   ArrowRight,
-  Bell,
-  CalendarClock,
   CheckCircle2,
-  ClipboardList,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   Compass,
   Plus,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Zap,
+  Search,
 } from 'lucide-react';
 import { CLIENT_ARCHETYPES } from '../data/carriers';
 import type { ClientProfilePreset } from '../data/clientProfiles';
@@ -19,8 +17,15 @@ import { computeUserProduction } from '../utils/productionMetrics';
 import { AgentPassportCard } from './AgentPassportCard';
 import { CarrierContactsWidget } from './CarrierContactsWidget';
 import { ClientProfilesSection } from './ClientProfilesSection';
-import { CarrierChip, GlassCard } from './GlassUI';
+import { CarrierChip, EmptyState, ListGroup, PageHeader, SectionHeader } from './GlassUI';
 import { QuickPortalsStrip } from './QuickPortalsStrip';
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export function HomeView({
   activeUser,
@@ -52,22 +57,92 @@ export function HomeView({
   }) => Promise<void> | void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
+
   const today = todayISO();
   const prod = computeUserProduction(activeUser.id, clients, { scopeToPersonal: true });
   const activeLeads = prod.activeLeadsCount;
   const submittedOrPending = prod.writingCount;
   const writingAP = prod.writingAP;
   const issuedPaidAP = prod.issuedPaidAP;
-  const totalAP = prod.totalTrackedAP;
   const issuedCount = prod.issuedCount;
   const openTasksToday = tasks.filter((t) => !t.completed && t.dueDate <= today);
   const overdueCount = tasks.filter((t) => !t.completed && t.dueDate < today).length;
+  const followUpCount = clients.filter((c) => c.stage === 'follow_up').length;
+  const callbacksBooked = tasks.filter((t) => !t.completed && t.category === 'call').length;
 
   const clientById = new Map(clients.map((c) => [c.id, c]));
+  const firstName = (activeUser.name || 'Agent').split(' ')[0];
+  const [dateLabel] = useState(() =>
+    new Date().toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    })
+  );
+  const [greeting] = useState(() => getGreeting());
+
+  const summaryItems = [
+    {
+      label: 'Active leads',
+      value: activeLeads,
+      sub: `${followUpCount} follow-up${followUpCount === 1 ? '' : 's'}`,
+      onClick: () => onNavigate('crm'),
+      alert: false,
+    },
+    {
+      label: 'Pending apps',
+      value: submittedOrPending,
+      sub: `${issuedCount} issued`,
+      onClick: () => onNavigate('crm'),
+      alert: false,
+    },
+    {
+      label: 'Callbacks',
+      value: callbacksBooked,
+      sub: 'On calendar',
+      onClick: () => onNavigate('calendar'),
+      alert: false,
+    },
+    {
+      label: 'Due today',
+      value: openTasksToday.length,
+      sub: overdueCount > 0 ? `${overdueCount} overdue` : 'On track',
+      onClick: () => onNavigate('tasks'),
+      alert: overdueCount > 0,
+    },
+  ];
 
   return (
-    <div className="flex flex-col gap-5 animate-in">
-      {/* #1 Hero Section: Agent Passport (clean transparent display numbers, Welcome back inside) */}
+    <div className="flex flex-col gap-8 animate-in">
+      {/* 1. Large-Title Header */}
+      <PageHeader
+        eyebrow={dateLabel}
+        title={`${greeting}, ${firstName}`}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => onNavigate('lookup')}
+              className="glass-btn rounded-full px-4 h-10 text-[13.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Search className="w-4 h-4 text-[var(--text-secondary)]" />
+              Rx lookup
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('walkthrough')}
+              className="primary-glass-btn rounded-full px-5 h-10 text-[13.5px] font-medium inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Compass className="w-4 h-4" />
+              New contract
+            </button>
+          </>
+        }
+      />
+
+      {/* 2. Flagship Focal Summary (Production + Identity + Rank) */}
       <AgentPassportCard
         user={activeUser}
         writingAP={writingAP}
@@ -81,299 +156,281 @@ export function HomeView({
         onToast={onToast}
       />
 
-      {/* Command Center Quick Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate('crm')}
-          className="text-left rounded-2xl border border-violet-500/20 bg-violet-500/10 p-3.5 transition hover:border-violet-400/50 cursor-pointer"
-        >
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-violet-400">
-            AI Call Center
-          </div>
-          <div className="mt-1 text-2xl font-bold">
-            {clients.filter((c) => c.stage === 'ai_call_center').length}
-          </div>
-          <div className="text-[11px] opacity-65">Leads queued in column</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('crm')}
-          className="text-left rounded-2xl border border-sky-500/20 bg-sky-500/10 p-3.5 transition hover:border-sky-400/50 cursor-pointer"
-        >
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-sky-400">
-            Follow Ups
-          </div>
-          <div className="mt-1 text-2xl font-bold">
-            {clients.filter((c) => c.stage === 'follow_up').length}
-          </div>
-          <div className="text-[11px] opacity-65">Ready for licensed review</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('calendar')}
-          className="text-left rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 transition hover:border-emerald-400/50 cursor-pointer"
-        >
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">
-            Callbacks Booked
-          </div>
-          <div className="mt-1 text-2xl font-bold">
-            {tasks.filter((t) => !t.completed && t.category === 'call').length}
-          </div>
-          <div className="text-[11px] opacity-65">On your Calendar</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('tasks')}
-          className="text-left rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3.5 transition hover:border-amber-400/50 cursor-pointer"
-        >
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-amber-400">
-            Overdue Tasks
-          </div>
-          <div className="mt-1 text-2xl font-bold">{overdueCount}</div>
-          <div className="text-[11px] opacity-65">{openTasksToday.length} due today</div>
-        </button>
-      </div>
-
-      {/* Clean Social-Widget Stats Strip right below the Passport */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-[var(--accent)]" /> Active Leads
-          </p>
-          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5">{activeLeads}</p>
-        </GlassCard>
-        <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-            <ClipboardList className="w-3.5 h-3.5 text-amber-500" /> Pending Apps
-          </p>
-          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5">{submittedOrPending}</p>
-        </GlassCard>
-        <GlassCard onClick={() => onNavigate('tasks')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-            <Bell className="w-3.5 h-3.5 text-rose-500" /> Due Today
-          </p>
-          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5 flex items-baseline gap-1.5">
-            {openTasksToday.length}
-            {overdueCount > 0 ? (
-              <span className="text-[11px] font-semibold text-rose-500">{overdueCount} late</span>
-            ) : null}
-          </p>
-        </GlassCard>
-        <GlassCard onClick={() => onNavigate('crm')} className="p-4 hover:scale-[1.01] transition-transform">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> Tracked AP
-          </p>
-          <p className="text-3xl font-bold tracking-tight tabular-nums mt-1.5 truncate">{formatCurrency(totalAP)}</p>
-        </GlassCard>
-      </div>
-
-      {/* Quick Portals & Contract Links (Gateway/HCMS, SureLC, Integrity, Diligence + Approved Carrier E-Apps) */}
-      <QuickPortalsStrip
-        carrierConfig={activeUser.carrierConfig}
-        onManageCarriers={() => onNavigate('carriers')}
-      />
-
-      {/* Action Launcher Bar + Carrier Customer Service Widget */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <GlassCard className="p-5 xl:col-span-7 flex flex-col justify-between gap-4">
-          <div className="space-y-1.5">
-            <h2 className="text-[17px] font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[var(--accent)]" />
-              Ready for your next call?
-            </h2>
-            <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
-              Launch the live call walkthrough to match clients against all 5 carriers, screen
-              knockout medications in seconds, and drop a contract-ready packet into your CRM.
+      {/* 3. Calm Consolidated Metrics Strip (replaces two stacked rows of 8 colored cards) */}
+      <ListGroup className="grid grid-cols-2 lg:grid-cols-4 divide-x-0 lg:divide-x divide-[var(--divider)]">
+        {summaryItems.map((item, idx) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            className={`text-left px-5 py-4 hover:bg-[var(--bg-fill)] transition-colors cursor-pointer border-t-0 ${
+              idx >= 2 ? 'border-t border-[var(--divider)] lg:border-t-0' : ''
+            } ${idx % 2 === 1 ? 'border-l border-[var(--divider)] lg:border-l-0' : ''}`}
+          >
+            <p className="text-[12.5px] font-medium text-[var(--text-muted)]">{item.label}</p>
+            <p className="text-[28px] font-bold tracking-[-0.025em] tabular-nums text-[var(--text-primary)] mt-1 leading-tight">
+              {item.value}
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('walkthrough')}
-              className="primary-glass-btn rounded-full px-5 py-2.5 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+            <p
+              className={`text-[12px] mt-1 tabular-nums ${
+                item.alert ? 'text-[var(--status-danger)] font-medium' : 'text-[var(--text-muted)]'
+              }`}
             >
-              <Compass className="w-4 h-4" />
-              Create New Contract
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('lookup')}
-              className="glass-btn rounded-full px-4 py-2.5 text-[13.5px] font-semibold inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Zap className="w-4 h-4 text-amber-500" />
-              Rx &amp; Knockout Lookup
-            </button>
-          </div>
-        </GlassCard>
-        <div className="xl:col-span-5">
-          <CarrierContactsWidget
-            contacts={activeUser.carrierContacts || []}
-            onSaveContacts={(carrierContacts) => onSavePassport({ carrierContacts })}
-            onToast={onToast}
+              {item.sub}
+            </p>
+          </button>
+        ))}
+      </ListGroup>
+
+      {/* 4. Focus Split: Reminders & Recent Clients as clean grouped lists */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <section className="lg:col-span-6 flex flex-col gap-3">
+          <SectionHeader
+            title="Today’s reminders"
+            subtitle={
+              openTasksToday.length > 0
+                ? `${openTasksToday.length} open item${openTasksToday.length === 1 ? '' : 's'}`
+                : 'Nothing overdue'
+            }
+            action={
+              <button
+                type="button"
+                onClick={() => onNavigate('tasks')}
+                className="text-[13px] font-medium text-[var(--accent)] hover:opacity-75 cursor-pointer inline-flex items-center gap-1 transition-opacity"
+              >
+                <Plus className="w-3.5 h-3.5" /> Manage
+              </button>
+            }
           />
-        </div>
-      </div>
-
-      {/* Quick Case Presets ("Pick the Client" p10) */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-[15px] font-bold">Quick Start — Pick the Client</h2>
-          <span className="text-[12px] text-[var(--text-muted)]">Pre-fills the walkthrough</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {CLIENT_ARCHETYPES.map((arch) => (
-            <GlassCard
-              key={arch.title}
-              onClick={() => onLaunchArchetype(arch)}
-              className="p-4 flex flex-col gap-1.5 hover:scale-[1.01] transition-transform"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-bold">{arch.title}</span>
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
-                  {arch.badge}
-                </span>
-              </div>
-              <p className="text-[12px] text-[var(--text-secondary)] leading-snug">{arch.lead}</p>
-            </GlassCard>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Split: Tasks & Pipeline */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <GlassCard className="p-5 lg:col-span-6 flex flex-col gap-3.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-bold flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-[var(--accent)]" />
-              Today’s Reminders &amp; Calls
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('tasks')}
-              className="text-[12px] font-semibold text-[var(--accent)] hover:underline cursor-pointer inline-flex items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" /> Manage
-            </button>
-          </div>
           {openTasksToday.length === 0 ? (
-            <div className="glass-subtle rounded-2xl p-6 text-center text-[13px] text-[var(--text-secondary)]">
-              You’re all caught up for today!
-            </div>
+            <EmptyState
+              title="All caught up"
+              description="No reminders or callbacks are due today."
+            />
           ) : (
-            <div className="flex flex-col gap-2">
+            <ListGroup>
               {openTasksToday.slice(0, 5).map((task) => {
                 const client = task.clientId ? clientById.get(task.clientId) : undefined;
                 const isOverdue = task.dueDate < today;
                 return (
                   <div
                     key={task.id}
-                    className="glass-subtle rounded-2xl p-3 flex items-start gap-3"
+                    className="px-4 py-3.5 flex items-start gap-3.5 hover:bg-[var(--bg-fill)] transition-colors"
                   >
                     <button
                       type="button"
                       onClick={() => onToggleTask(task.id)}
-                      className="mt-0.5 w-5 h-5 rounded-full border-2 border-[var(--text-muted)]/50 hover:border-emerald-500 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                      className="mt-0.5 w-5 h-5 rounded-full border-[1.5px] border-[var(--text-muted)]/50 hover:border-[var(--status-ok)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                       aria-label={`Complete ${task.title}`}
                     >
-                      {task.completed ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : null}
+                      {task.completed ? (
+                        <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)]" />
+                      ) : null}
                     </button>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold leading-snug">{task.title}</p>
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <p className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">
+                        {task.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-[12px]">
                         <span
-                          className={`text-[11px] font-semibold ${
-                            isOverdue ? 'text-rose-500' : 'text-[var(--text-muted)]'
-                          }`}
+                          className={
+                            isOverdue
+                              ? 'text-[var(--status-danger)] font-medium'
+                              : 'text-[var(--text-muted)]'
+                          }
                         >
-                          {isOverdue ? `Overdue (${task.dueDate})` : task.dueTime || 'Today'}
+                          {isOverdue ? `Overdue · ${task.dueDate}` : task.dueTime || 'Today'}
                         </span>
                         {client ? (
                           <button
                             type="button"
                             onClick={() => onOpenClient(client.id)}
-                            className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                            className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer"
                           >
                             {client.name}
                           </button>
                         ) : null}
                       </div>
                     </div>
-                    <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        task.priority === 'high'
-                          ? 'pill-decline'
-                          : task.priority === 'medium'
-                          ? 'pill-depends'
-                          : 'pill-neutral'
-                      }`}
-                    >
-                      {task.priority}
-                    </span>
+                    {task.priority === 'high' ? (
+                      <span className="pill-decline rounded-full px-2 py-0.5 text-[12px] font-medium shrink-0">
+                        High
+                      </span>
+                    ) : null}
                   </div>
                 );
               })}
-            </div>
+            </ListGroup>
           )}
-        </GlassCard>
+        </section>
 
-        <GlassCard className="p-5 lg:col-span-6 flex flex-col gap-3.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-bold flex items-center gap-2">
-              <Users className="w-4 h-4 text-[var(--accent)]" />
-              Recent Clients
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('crm')}
-              className="text-[12px] font-semibold text-[var(--accent)] hover:underline cursor-pointer inline-flex items-center gap-1"
-            >
-              Open CRM <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="flex flex-col gap-2">
-            {clients.slice(0, 5).map((client) => (
+        <section className="lg:col-span-6 flex flex-col gap-3">
+          <SectionHeader
+            title="Recent clients"
+            subtitle={`${clients.length} total in pipeline`}
+            action={
               <button
-                key={client.id}
                 type="button"
-                onClick={() => onOpenClient(client.id)}
-                className="glass-subtle rounded-2xl p-3 flex items-center justify-between gap-3 text-left hover:scale-[1.005] transition-transform cursor-pointer"
+                onClick={() => onNavigate('crm')}
+                className="text-[13px] font-medium text-[var(--accent)] hover:opacity-75 cursor-pointer inline-flex items-center gap-1 transition-opacity"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-[13.5px] font-semibold truncate">{client.name}</p>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                      {client.age} · {client.state}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                Open CRM <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            }
+          />
+          {clients.length === 0 ? (
+            <EmptyState
+              title="No clients yet"
+              description="Start a new contract walkthrough to match carriers and add your first client."
+              action={
+                <button
+                  type="button"
+                  onClick={() => onNavigate('walkthrough')}
+                  className="primary-glass-btn rounded-full px-4 py-2 text-[13px] font-medium cursor-pointer"
+                >
+                  New contract
+                </button>
+              }
+            />
+          ) : (
+            <ListGroup>
+              {clients.slice(0, 5).map((client) => (
+                <button
+                  key={client.id}
+                  type="button"
+                  onClick={() => onOpenClient(client.id)}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-fill)] transition-colors cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-[14px] font-medium text-[var(--text-primary)] truncate">
+                        {client.name}
+                      </p>
+                      <span className="text-[12px] text-[var(--text-muted)] shrink-0 tabular-nums">
+                        {client.age ? `${client.age} · ` : ''}
+                        {client.state}
+                      </span>
+                    </div>
                     {client.recommendedCarrierId ? (
-                      <CarrierChip
-                        carrierId={client.recommendedCarrierId}
-                        product={client.recommendedProduct}
-                      />
+                      <div className="mt-1.5">
+                        <CarrierChip
+                          carrierId={client.recommendedCarrierId}
+                          product={client.recommendedProduct}
+                        />
+                      </div>
                     ) : null}
                   </div>
-                </div>
-                <span className="text-[12px] font-bold text-[var(--text-secondary)] shrink-0">
-                  {formatCurrency(client.coverageAmount)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </GlassCard>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[13.5px] font-medium text-[var(--text-secondary)] tabular-nums">
+                      {formatCurrency(client.coverageAmount)}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[var(--text-muted)] opacity-60" />
+                  </div>
+                </button>
+              ))}
+            </ListGroup>
+          )}
+        </section>
       </div>
 
-      {/* Upgraded Demographic Client Profiles & Playbook (replaces static Quick Rules Cheat Sheet) */}
-      <ClientProfilesSection
-        onLaunchProfile={onLaunchProfile}
-        onOpenDemographics={() => onNavigate('demographics')}
-        onToast={onToast}
-      />
+      {/* 5. Agent Portals Strip */}
+      <section>
+        <QuickPortalsStrip
+          carrierConfig={activeUser.carrierConfig}
+          onManageCarriers={() => onNavigate('carriers')}
+        />
+      </section>
+
+      {/* 6. Progressive Disclosure: Templates & Carrier Support */}
+      <section className="flex flex-col gap-3">
+        <ListGroup>
+          <button
+            type="button"
+            onClick={() => setShowTemplates((v) => !v)}
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-fill)] transition-colors cursor-pointer"
+          >
+            <div>
+              <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Quick-start client presets &amp; playbooks
+              </p>
+              <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
+                Pre-fill the walkthrough with common client archetypes and demographics
+              </p>
+            </div>
+            {showTemplates ? (
+              <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSupport((v) => !v)}
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-fill)] transition-colors cursor-pointer"
+          >
+            <div>
+              <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Carrier customer service directory
+              </p>
+              <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
+                {(activeUser.carrierContacts || []).length > 0
+                  ? `${activeUser.carrierContacts?.length} saved support contacts`
+                  : 'Save direct phone lines and rep emails'}
+              </p>
+            </div>
+            {showSupport ? (
+              <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+            )}
+          </button>
+        </ListGroup>
+
+        {showTemplates ? (
+          <div className="flex flex-col gap-6 pt-3 animate-in">
+            <div className="flex flex-col gap-3">
+              <SectionHeader title="Pick the client" subtitle="Tap any preset to launch the walkthrough" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {CLIENT_ARCHETYPES.map((arch) => (
+                  <button
+                    key={arch.title}
+                    type="button"
+                    onClick={() => onLaunchArchetype(arch)}
+                    className="glass-surface rounded-[16px] p-4 text-left flex flex-col gap-1.5 hover:bg-[var(--glass-bg-strong)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+                        {arch.title}
+                      </span>
+                      <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-[var(--pill-bg)] text-[var(--text-secondary)] shrink-0">
+                        {arch.badge}
+                      </span>
+                    </div>
+                    <p className="text-[12.5px] text-[var(--text-secondary)] leading-snug">{arch.lead}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <ClientProfilesSection
+              onLaunchProfile={onLaunchProfile}
+              onOpenDemographics={() => onNavigate('demographics')}
+              onToast={onToast}
+            />
+          </div>
+        ) : null}
+
+        {showSupport ? (
+          <div className="pt-3 animate-in">
+            <CarrierContactsWidget
+              contacts={activeUser.carrierContacts || []}
+              onSaveContacts={(carrierContacts) => onSavePassport({ carrierContacts })}
+              onToast={onToast}
+            />
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

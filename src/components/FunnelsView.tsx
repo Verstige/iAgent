@@ -163,7 +163,7 @@ export function FunnelsView({
               <div>
                 <div className="text-sm font-bold">{item.title}</div>
                 <p className="mt-1 text-xs opacity-70">{item.desc}</p>
-                <div className="mt-3 break-all rounded-xl border border-black/10 bg-black/5 px-3 py-2 font-mono text-[11px] dark:border-white/10 dark:bg-white/5">
+                <div className="mt-3 break-all rounded-xl border border-black/10 bg-black/5 px-3 py-2 font-mono text-[12px] dark:border-white/10 dark:bg-white/5">
                   {item.url}
                 </div>
               </div>
@@ -221,7 +221,7 @@ export function FunnelsView({
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="font-bold text-sm">{c.name}</div>
-                      <div className="text-[11px] opacity-65">
+                      <div className="text-[12px] opacity-65">
                         Trigger: {c.trigger_stage.replace(/_/g, ' ')} · {c.steps?.length || 0} steps
                       </div>
                     </div>
@@ -237,7 +237,7 @@ export function FunnelsView({
                     {(c.steps || []).map((s, i) => (
                       <span
                         key={i}
-                        className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10.5px]"
+                        className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[12px]"
                       >
                         Day {s.day} · {s.channel === 'call' ? '📞' : '💬'} {s.action}
                       </span>
@@ -261,7 +261,7 @@ export function FunnelsView({
               <div key={t.key} className="rounded-2xl border border-black/10 bg-white/40 p-4 space-y-2 dark:border-white/10 dark:bg-white/5">
                 <div className="flex items-center justify-between">
                   <div className="font-bold text-sm">{t.name}</div>
-                  <span className="text-[11px] opacity-60">{t.phone}</span>
+                  <span className="text-[12px] opacity-60">{t.phone}</span>
                 </div>
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                   {t.events.map((ev) => (
@@ -269,7 +269,7 @@ export function FunnelsView({
                       {ev.kind === 'call' ? (
                         <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                       ) : (
-                        <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                        <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
                       )}
                       <div>
                         <div className="font-semibold">{ev.title}</div>

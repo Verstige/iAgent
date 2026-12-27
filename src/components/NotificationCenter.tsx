@@ -81,15 +81,17 @@ export function NotificationCenter({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`relative glass-btn cursor-pointer flex items-center justify-center ${
-          compact ? 'rounded-full p-2' : 'rounded-2xl py-2 px-2.5'
+        className={`relative cursor-pointer flex items-center justify-center transition-colors ${
+          compact
+            ? 'w-10 h-10 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] text-[var(--text-primary)]'
+            : 'rounded-[11px] py-2 px-2.5 text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)]'
         }`}
         aria-label="Open notifications"
-        title="Notifications & alerts"
+        title="Notifications"
       >
-        <Bell className="w-4 h-4" />
+        <Bell className={compact ? 'w-[18px] h-[18px]' : 'w-4 h-4'} />
         {badgeCount > 0 ? (
-          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-bold flex items-center justify-center shadow-sm">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[12px] font-semibold flex items-center justify-center tabular-nums">
             {badgeCount > 9 ? '9+' : badgeCount}
           </span>
         ) : null}
@@ -103,16 +105,16 @@ export function NotificationCenter({
                 onClick={() => setOpen(false)}
                 aria-hidden="true"
               />
-              <div className="relative z-10 w-full sm:max-w-[440px] h-[100dvh] glass-elevated sm:border-l border-[var(--glass-border)] flex flex-col overflow-hidden">
+              <div className="relative z-10 w-full sm:max-w-[420px] h-[100dvh] glass-elevated sm:border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet">
                 {/* Header */}
-                <div className="p-4 sm:p-5 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-2xl primary-glass-btn flex items-center justify-center">
+                <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-[11px] bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-primary)]">
                       <BellRing className="w-4 h-4" />
                     </div>
                     <div>
-                      <h2 className="text-[16px] font-bold leading-none">Notifications</h2>
-                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                      <h2 className="text-[16px] font-semibold leading-tight">Notifications</h2>
+                      <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
                         {badgeCount === 0
                           ? 'You’re all caught up'
                           : `${badgeCount} actionable reminder${badgeCount === 1 ? '' : 's'}`}
@@ -122,7 +124,7 @@ export function NotificationCenter({
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="glass-btn rounded-full p-2 cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer transition-colors"
                     aria-label="Close notifications"
                   >
                     <X className="w-4 h-4" />
@@ -130,22 +132,22 @@ export function NotificationCenter({
                 </div>
 
                 {/* Browser Alert Controls */}
-                <div className="px-4 sm:px-5 py-3 border-b border-[var(--divider)] bg-black/[0.03] dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-2 shrink-0">
-                  <span className="text-[11.5px] font-medium text-[var(--text-secondary)]">
-                    OS Alerts:{' '}
+                <div className="px-5 py-3 border-b border-[var(--divider)] bg-[var(--bg-fill)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                    OS alerts:{' '}
                     <strong
                       className={
                         perm === 'granted' && browserAlertsEnabled
-                          ? 'text-emerald-500'
-                          : 'text-[var(--text-muted)]'
+                          ? 'text-[var(--status-ok)]'
+                          : 'text-[var(--text-primary)]'
                       }
                     >
                       {perm === 'unsupported'
-                        ? 'Not Supported'
+                        ? 'Not supported'
                         : perm === 'granted' && browserAlertsEnabled
                         ? 'Active'
                         : perm === 'denied'
-                        ? 'Blocked in Browser'
+                        ? 'Blocked in browser'
                         : 'Off'}
                     </strong>
                   </span>
@@ -154,15 +156,15 @@ export function NotificationCenter({
                       <button
                         type="button"
                         onClick={onEnableAlerts}
-                        className="primary-glass-btn rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                        className="primary-glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-medium cursor-pointer"
                       >
-                        Enable Alerts
+                        Enable
                       </button>
                     ) : null}
                     <button
                       type="button"
                       onClick={handleTestNotification}
-                      className="glass-btn rounded-full px-3 py-1 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Send className="w-3 h-3" /> Test
                     </button>
@@ -170,118 +172,118 @@ export function NotificationCenter({
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-4 safe-pb">
+                <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-6 safe-pb">
                   {/* Overdue Tasks */}
                   {overdueTasks.length > 0 ? (
                     <div className="flex flex-col gap-2">
-                      <p className="text-[10.5px] font-bold uppercase tracking-wider text-rose-500">
+                      <p className="text-[12px] font-semibold text-[var(--status-danger)] px-0.5">
                         Overdue ({overdueTasks.length})
                       </p>
-                      {overdueTasks.map((t) => (
-                        <div
-                          key={t.id}
-                          className="glass-subtle rounded-2xl p-3 border border-rose-500/25 flex items-start gap-2.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onToggleTask(t.id)}
-                            className="mt-0.5 text-[var(--text-muted)] hover:text-emerald-500 cursor-pointer shrink-0"
-                            title="Mark complete"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-semibold leading-snug">{t.title}</p>
-                            <p className="text-[11px] text-rose-500 font-medium mt-0.5">
-                              Due {t.dueDate}
-                              {t.dueTime ? ` · ${t.dueTime}` : ''}
-                            </p>
+                      <div className="list-group">
+                        {overdueTasks.map((t) => (
+                          <div key={t.id} className="p-3.5 flex items-start gap-3">
+                            <button
+                              type="button"
+                              onClick={() => onToggleTask(t.id)}
+                              className="mt-0.5 text-[var(--text-muted)] hover:text-[var(--status-ok)] cursor-pointer shrink-0"
+                              title="Mark complete"
+                            >
+                              <CheckCircle2 className="w-[18px] h-[18px]" />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[13.5px] font-medium leading-snug">{t.title}</p>
+                              <p className="text-[12px] text-[var(--status-danger)] mt-0.5">
+                                Due {t.dueDate}
+                                {t.dueTime ? ` · ${t.dueTime}` : ''}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onSnoozeTask(t.id, 1)}
+                              className="rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] px-2.5 py-1 text-[12px] font-medium shrink-0 cursor-pointer"
+                            >
+                              +1d
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onSnoozeTask(t.id, 1)}
-                            className="glass-btn rounded-full px-2.5 py-1 text-[10.5px] font-semibold shrink-0 cursor-pointer"
-                          >
-                            +1d
-                          </button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   ) : null}
 
                   {/* Due Today */}
                   {dueTodayTasks.length > 0 ? (
                     <div className="flex flex-col gap-2">
-                      <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                        Due Today ({dueTodayTasks.length})
+                      <p className="text-[12px] font-semibold text-[var(--text-secondary)] px-0.5">
+                        Due today ({dueTodayTasks.length})
                       </p>
-                      {dueTodayTasks.map((t) => (
-                        <div
-                          key={t.id}
-                          className="glass-subtle rounded-2xl p-3 flex items-start gap-2.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onToggleTask(t.id)}
-                            className="mt-0.5 text-[var(--text-muted)] hover:text-emerald-500 cursor-pointer shrink-0"
-                            title="Mark complete"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-semibold leading-snug">{t.title}</p>
-                            <p className="text-[11px] text-[var(--text-muted)] mt-0.5 inline-flex items-center gap-1">
-                              <Clock className="w-3 h-3" /> {t.dueTime || 'Today'}
-                            </p>
+                      <div className="list-group">
+                        {dueTodayTasks.map((t) => (
+                          <div key={t.id} className="p-3.5 flex items-start gap-3">
+                            <button
+                              type="button"
+                              onClick={() => onToggleTask(t.id)}
+                              className="mt-0.5 text-[var(--text-muted)] hover:text-[var(--status-ok)] cursor-pointer shrink-0"
+                              title="Mark complete"
+                            >
+                              <CheckCircle2 className="w-[18px] h-[18px]" />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[13.5px] font-medium leading-snug">{t.title}</p>
+                              <p className="text-[12px] text-[var(--text-muted)] mt-0.5 inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" /> {t.dueTime || 'Today'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onSnoozeTask(t.id, 1)}
+                              className="rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] px-2.5 py-1 text-[12px] font-medium shrink-0 cursor-pointer"
+                            >
+                              +1d
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onSnoozeTask(t.id, 1)}
-                            className="glass-btn rounded-full px-2.5 py-1 text-[10.5px] font-semibold shrink-0 cursor-pointer"
-                          >
-                            +1d
-                          </button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   ) : null}
 
                   {/* Pending Underwriting Apps */}
                   {pendingApps.length > 0 ? (
                     <div className="flex flex-col gap-2">
-                      <p className="text-[10.5px] font-bold uppercase tracking-wider text-amber-500">
-                        Pending Underwriting ({pendingApps.length})
+                      <p className="text-[12px] font-semibold text-[var(--text-secondary)] px-0.5">
+                        Pending underwriting ({pendingApps.length})
                       </p>
-                      {pendingApps.slice(0, 5).map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setOpen(false);
-                            onOpenClient(c.id);
-                          }}
-                          className="glass-subtle rounded-2xl p-3 flex items-center justify-between gap-2 text-left hover:border-[var(--accent)]/40 cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-semibold truncate">{c.name}</p>
-                            <p className="text-[11px] text-[var(--text-muted)] truncate">
-                              {c.policy?.productName || c.recommendedProduct || 'Pending app'}
-                            </p>
-                          </div>
-                          <ClipboardList className="w-4 h-4 text-amber-500 shrink-0" />
-                        </button>
-                      ))}
+                      <div className="list-group">
+                        {pendingApps.slice(0, 5).map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setOpen(false);
+                              onOpenClient(c.id);
+                            }}
+                            className="w-full p-3.5 flex items-center justify-between gap-2 text-left hover:bg-[var(--bg-fill)] cursor-pointer transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13.5px] font-medium truncate">{c.name}</p>
+                              <p className="text-[12px] text-[var(--text-muted)] truncate">
+                                {c.policy?.productName || c.recommendedProduct || 'Pending application'}
+                              </p>
+                            </div>
+                            <ClipboardList className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ) : null}
 
                   {overdueTasks.length === 0 &&
                   dueTodayTasks.length === 0 &&
                   pendingApps.length === 0 ? (
-                    <div className="glass-subtle rounded-2xl p-8 text-center flex flex-col items-center gap-2 my-auto">
+                    <div className="py-12 px-6 text-center flex flex-col items-center gap-2 my-auto">
                       <Bell className="w-7 h-7 text-[var(--text-muted)] opacity-50" />
-                      <p className="text-[13.5px] font-semibold">No active alerts</p>
-                      <p className="text-[12px] text-[var(--text-muted)]">
-                        Tasks due today and pending underwriting updates will appear here automatically.
+                      <p className="text-[15px] font-semibold">No active alerts</p>
+                      <p className="text-[13px] text-[var(--text-muted)] max-w-xs">
+                        Tasks due today and pending underwriting updates appear here automatically.
                       </p>
                       <button
                         type="button"
@@ -289,7 +291,7 @@ export function NotificationCenter({
                           setOpen(false);
                           onNavigate('tasks');
                         }}
-                        className="glass-btn rounded-full px-4 py-1.5 text-[12px] font-semibold mt-1 cursor-pointer"
+                        className="glass-btn rounded-full px-4 py-2 text-[13px] font-medium mt-2 cursor-pointer"
                       >
                         Go to Tasks
                       </button>

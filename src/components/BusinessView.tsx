@@ -263,7 +263,7 @@ export function BusinessView({
             <p className="text-[12.5px] font-bold flex flex-wrap items-center gap-1.5 truncate">
               Viewing as: {activeUser.name}{' '}
               {activeUser.isLeader || activeUser.role === 'owner' || activeUser.role === 'leader' ? (
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
                   ★ Leader
                 </span>
               ) : null}
@@ -271,7 +271,7 @@ export function BusinessView({
                 ({activeUser.role.toUpperCase()} · {activeUser.compLevel}% comp)
               </span>
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)]">
+            <p className="text-[12px] text-[var(--text-muted)]">
               Every new client &amp; policy created under this account automatically tags {activeUser.name.split(' ')[0]} and rolls up to their upline.
             </p>
           </div>
@@ -293,52 +293,52 @@ export function BusinessView({
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <GlassCard variant="strong" className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+          <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5 text-[var(--accent)]" /> Total Tracked AP
           </p>
           <p className="text-xl font-bold mt-1.5">{formatCurrency(metrics.totalAP)}</p>
-          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
             {metrics.writtenCount} written policies
           </p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Personal AP</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Personal AP</p>
           <p className="text-xl font-bold mt-1.5">{formatCurrency(metrics.personalAP)}</p>
-          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
             {metrics.personalClients.length} clients
           </p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Downline AP</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Downline AP</p>
           <p className="text-xl font-bold mt-1.5">{formatCurrency(metrics.downlineAP)}</p>
-          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
             {Math.max(0, metrics.scopeIds.size - 1)} team agent(s)
           </p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+          <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
             <DollarSign className="w-3.5 h-3.5 text-emerald-500" /> Est. Comm + Ovr
           </p>
           <p className="text-xl font-bold mt-1.5 text-emerald-600 dark:text-emerald-400">
             {formatCurrency(metrics.totalEstEarnings)}
           </p>
-          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
             Ovr: {formatCurrency(metrics.overrideEst)}
           </p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+          <p className="text-[12px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" /> Issued AP
           </p>
           <p className="text-xl font-bold mt-1.5">{formatCurrency(metrics.issuedAP)}</p>
-          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
             {metrics.issuedCount} issued · {metrics.pendingCount} pending
           </p>
         </GlassCard>
         <GlassCard className="p-4">
-          <p className="text-[11px] font-semibold text-[var(--text-muted)]">Write Rate &amp; Avg</p>
+          <p className="text-[12px] font-semibold text-[var(--text-muted)]">Write Rate &amp; Avg</p>
           <p className="text-xl font-bold mt-1.5">{metrics.closeRate}%</p>
-          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
             Avg: {formatCurrency(metrics.avgCaseSize)}
           </p>
         </GlassCard>
@@ -351,13 +351,13 @@ export function BusinessView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-bold">Monthly AP Production (6 Months)</h2>
-              <p className="text-[11.5px] text-[var(--text-muted)]">
+              <p className="text-[12px] text-[var(--text-muted)]">
                 Personal production stacked with downline team sales.
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-semibold text-[var(--text-secondary)]">
+            <div className="flex items-center gap-3 text-[12px] font-semibold text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#0a84ff]" /> Personal
+                <span className="w-2.5 h-2.5 rounded-sm bg-[var(--accent)]" /> Personal
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Downline Team
@@ -372,7 +372,7 @@ export function BusinessView({
               const sum = b.personal + b.team;
               return (
                 <div key={b.key} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                  <span className="text-[10.5px] font-semibold text-[var(--text-muted)]">
+                  <span className="text-[12px] font-semibold text-[var(--text-muted)]">
                     {sum > 0 ? formatCurrency(sum).replace('$', '$') : '$0'}
                   </span>
                   <div className="w-full max-w-[52px] flex flex-col justify-end rounded-t-xl overflow-hidden bg-black/5 dark:bg-white/5 min-h-[6px]">
@@ -385,13 +385,13 @@ export function BusinessView({
                     ) : null}
                     {b.personal > 0 ? (
                       <div
-                        className="w-full bg-[#0a84ff] transition-all duration-300"
+                        className="w-full bg-[var(--accent)] transition-all duration-300"
                         style={{ height: `${Math.max(4, pH)}px` }}
                         title={`Personal: ${formatCurrency(b.personal)}`}
                       />
                     ) : null}
                   </div>
-                  <span className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                  <span className="text-[12px] font-semibold text-[var(--text-secondary)]">
                     {b.label}
                   </span>
                 </div>
@@ -404,7 +404,7 @@ export function BusinessView({
         <GlassCard className="p-5 lg:col-span-5 flex flex-col gap-4">
           <div>
             <h2 className="text-[15px] font-bold">Carrier AP Mix</h2>
-            <p className="text-[11.5px] text-[var(--text-muted)]">
+            <p className="text-[12px] text-[var(--text-muted)]">
               Based on {scope === 'team' ? 'team roll-up' : 'personal'} quoted/submitted policies.
             </p>
           </div>
@@ -459,7 +459,7 @@ export function BusinessView({
                     </div>
                     <span className="font-bold shrink-0">
                       {formatCurrency(r.ap)}{' '}
-                      <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <span className="text-[12px] font-medium text-[var(--text-muted)]">
                         ({Math.round((r.ap / carrierMix.total) * 100)}%)
                       </span>
                     </span>
@@ -481,8 +481,8 @@ export function BusinessView({
           {funnel.map((st) => (
             <div key={st.id} className="glass-subtle rounded-2xl p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11.5px] font-bold truncate">{st.label}</span>
-                <span className="text-[11px] font-bold" style={{ color: st.color }}>
+                <span className="text-[12px] font-bold truncate">{st.label}</span>
+                <span className="text-[12px] font-bold" style={{ color: st.color }}>
                   {st.count}
                 </span>
               </div>
@@ -492,7 +492,7 @@ export function BusinessView({
                   style={{ width: `${Math.max(st.count > 0 ? 10 : 0, st.pct)}%`, background: st.color }}
                 />
               </div>
-              <span className="text-[10.5px] text-[var(--text-muted)]">{st.pct}% of book</span>
+              <span className="text-[12px] text-[var(--text-muted)]">{st.pct}% of book</span>
             </div>
           ))}
         </div>
@@ -522,7 +522,7 @@ export function BusinessView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[var(--divider)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="py-2.5 px-3">Rank &amp; Agent</th>
                 <th className="py-2.5 px-3">Role / Upline</th>
                 <th className="py-2.5 px-3">Comp %</th>
@@ -545,19 +545,19 @@ export function BusinessView({
                   >
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-6 h-6 rounded-full bg-black/10 dark:bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0">
+                        <span className="w-6 h-6 rounded-full bg-black/10 dark:bg-white/10 text-[12px] font-bold flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
                           <p className="text-[13.5px] font-bold flex items-center gap-1.5">
                             {row.member.name}
                             {isActive ? (
-                              <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-white">
+                              <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
                                 You
                               </span>
                             ) : null}
                           </p>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="text-[12px] text-[var(--text-muted)]">
                             NPN {row.member.npn || '—'} · {row.leads} clients
                           </p>
                         </div>
@@ -566,11 +566,11 @@ export function BusinessView({
                     <td className="py-3 px-3 text-[12px]">
                       <span className="capitalize font-semibold">{row.member.role}</span>
                       {row.upline ? (
-                        <p className="text-[11px] text-[var(--text-muted)]">
+                        <p className="text-[12px] text-[var(--text-muted)]">
                           ↑ {row.upline.name.split(' ')[0]}
                         </p>
                       ) : (
-                        <p className="text-[11px] text-[var(--text-muted)]">Top upline</p>
+                        <p className="text-[12px] text-[var(--text-muted)]">Top upline</p>
                       )}
                     </td>
                     <td className="py-3 px-3">
@@ -615,7 +615,7 @@ export function BusinessView({
                                 'info'
                               );
                             }}
-                            className="glass-btn rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                            className="glass-btn rounded-full px-2.5 py-1 text-[12px] font-semibold cursor-pointer whitespace-nowrap"
                           >
                             Switch To
                           </button>
@@ -677,7 +677,7 @@ export function BusinessView({
                 >
                   <div className="min-w-0">
                     <p className="text-[13.5px] font-bold truncate">{c.name}</p>
-                    <p className="text-[11.5px] text-[var(--text-secondary)] truncate">
+                    <p className="text-[12px] text-[var(--text-secondary)] truncate">
                       {carrier?.shortName} · {c.policy?.productName || c.recommendedProduct} ·{' '}
                       <span className="font-semibold text-[var(--accent)]">
                         {owner?.name || 'Owner'}
@@ -688,7 +688,7 @@ export function BusinessView({
                     <p className="text-[13.5px] font-bold">
                       {formatCurrency((c.policy?.monthlyPremium || 0) * 12)} AP
                     </p>
-                    <p className="text-[10.5px] uppercase font-semibold text-[var(--text-muted)]">
+                    <p className="text-[12px] uppercase font-semibold text-[var(--text-muted)]">
                       {c.policy?.status || c.stage}
                     </p>
                   </div>
@@ -729,16 +729,16 @@ export function BusinessView({
                 <div key={app.id} className="glass-subtle rounded-2xl p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[13.5px] font-bold truncate">{app.fullName}</p>
-                    <p className="text-[11.5px] text-[var(--text-muted)] truncate">
+                    <p className="text-[12px] text-[var(--text-muted)] truncate">
                       {app.state} · {app.licensedStatus} · {app.email}
                     </p>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">
                       Applied {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—'}
                       {app.referredBy ? ` · Ref: ${app.referredBy}` : ''}
                     </p>
                   </div>
                   <span
-                    className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full shrink-0 ${
+                    className={`text-[12px] font-bold uppercase px-2.5 py-1 rounded-full shrink-0 ${
                       app.status === 'converted' || app.status === 'approved'
                         ? 'pill-ok'
                         : app.status === 'rejected'
@@ -765,7 +765,7 @@ export function BusinessView({
                 Cloud Sync Active · Your Invite Code:{' '}
                 <span className="text-[var(--accent)] tracking-wider">{activeUser.inviteCode}</span>
               </p>
-              <p className="text-[var(--text-secondary)] text-[11.5px] mt-0.5">
+              <p className="text-[var(--text-secondary)] text-[12px] mt-0.5">
                 Share this code with new agents when they sign up on iAgent—their sales automatically roll up into your dashboard.
               </p>
             </div>
@@ -796,12 +796,12 @@ export function BusinessView({
             <Target className="w-4 h-4 text-emerald-400" />
             <span>{activeUser.agencyName || 'Agency'} Goals</span>
             {agencyCustomized ? (
-              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+              <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
                 Custom
               </span>
             ) : null}
           </div>
-          <span className="text-[11.5px] text-[var(--text-muted)]">
+          <span className="text-[12px] text-[var(--text-muted)]">
             Comp range: {agencyConfig.startingCompLevel}%–{agencyConfig.maxCompLevel}% · {agencyConfig.advancePercent}% ({agencyConfig.advanceMonths}-mo) advance
           </span>
         </div>
@@ -826,19 +826,19 @@ export function BusinessView({
             const pct = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
             return (
               <div key={g.label} className="rounded-2xl bg-white/[0.03] border border-white/10 p-3">
-                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
                   <span>{g.label}</span>
                   <span className="font-bold text-emerald-400 tabular-nums">{pct}%</span>
                 </div>
                 <p className="text-[15px] font-bold tabular-nums mt-1">
                   {formatCurrency(g.current)}{' '}
-                  <span className="text-[11.5px] font-medium text-[var(--text-muted)]">
+                  <span className="text-[12px] font-medium text-[var(--text-muted)]">
                     / {formatCurrency(g.target)}
                   </span>
                 </p>
                 <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mt-2">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all"
+                    className="h-full rounded-full bg-[var(--accent)] transition-all"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -1052,7 +1052,7 @@ function AddMemberModal({
           </div>
         </div>
 
-        <p className="text-[11.5px] text-[var(--text-muted)]">
+        <p className="text-[12px] text-[var(--text-muted)]">
           An invite code is auto-generated. Sales entered under this user’s account roll up to the selected upline automatically.
         </p>
 

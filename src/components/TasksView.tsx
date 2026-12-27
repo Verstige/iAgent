@@ -100,7 +100,7 @@ export function TasksView({
       <GlassCard variant="strong" className="p-4">
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
           <div className="md:col-span-4">
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Task / Reminder
             </label>
             <input
@@ -111,7 +111,7 @@ export function TasksView({
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Client
             </label>
             <select className="glass-input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
@@ -124,19 +124,19 @@ export function TasksView({
             </select>
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Date
             </label>
             <input type="date" className="glass-input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
           <div className="md:col-span-1">
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Time
             </label>
             <input type="time" className="glass-input !px-2" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
           </div>
           <div className="md:col-span-1">
-            <label className="block text-[11px] font-bold uppercase text-[var(--text-muted)] mb-1">
+            <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
               Priority
             </label>
             <select
@@ -220,7 +220,7 @@ export function TasksView({
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       <span
-                        className={`text-[11.5px] font-semibold inline-flex items-center gap-1 ${
+                        className={`text-[12px] font-semibold inline-flex items-center gap-1 ${
                           isOverdue ? 'text-rose-500' : isToday ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                         }`}
                       >
@@ -228,11 +228,11 @@ export function TasksView({
                         {isOverdue ? `Overdue · ${task.dueDate}` : isToday ? `Today` : task.dueDate}
                         {task.dueTime ? ` · ${task.dueTime}` : ''}
                       </span>
-                      <span className="pill-neutral text-[10.5px] font-semibold px-2 py-0.5 rounded-full uppercase">
+                      <span className="pill-neutral text-[12px] font-semibold px-2 py-0.5 rounded-full uppercase">
                         {task.category.replace('_', ' ')}
                       </span>
                       <span
-                        className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                        className={`text-[12px] font-bold px-2 py-0.5 rounded-full uppercase ${
                           task.priority === 'high'
                             ? 'pill-decline'
                             : task.priority === 'medium'
@@ -246,7 +246,7 @@ export function TasksView({
                         <button
                           type="button"
                           onClick={() => onOpenClient(client.id)}
-                          className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                          className="text-[12px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                         >
                           {client.name}
                         </button>
@@ -263,7 +263,7 @@ export function TasksView({
                       <button
                         type="button"
                         onClick={() => onSnoozeTask(task.id, 1)}
-                        className="glass-btn rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
+                        className="glass-btn rounded-full px-2.5 py-1 text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1"
                         title="Snooze 1 day"
                       >
                         <CalendarClock className="w-3 h-3" /> +1d
@@ -271,7 +271,7 @@ export function TasksView({
                       <button
                         type="button"
                         onClick={() => onSnoozeTask(task.id, 3)}
-                        className="glass-btn rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        className="glass-btn rounded-full px-2.5 py-1 text-[12px] font-semibold cursor-pointer"
                         title="Snooze 3 days"
                       >
                         +3d

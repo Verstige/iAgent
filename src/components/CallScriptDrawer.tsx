@@ -77,12 +77,12 @@ export function CallScriptDrawer({
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/15 px-4 py-3">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-fill)] text-[var(--text-secondary)]">
             <FileText className="h-4 w-4" />
           </div>
           <div>
             <div className="text-xs font-bold tracking-tight">Guided Call Script</div>
-            <div className="text-[10px] text-white/60">
+            <div className="text-[12px] text-white/60">
               Step {stage.step} of {CALL_SCRIPT.length} · Split-Screen Mode
             </div>
           </div>
@@ -91,7 +91,7 @@ export function CallScriptDrawer({
           <button
             type="button"
             onClick={() => setFontSize((s) => Math.max(12, s - 1))}
-            className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20"
+            className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[12px] font-semibold hover:bg-white/20"
             title="Smaller text"
           >
             A-
@@ -99,7 +99,7 @@ export function CallScriptDrawer({
           <button
             type="button"
             onClick={() => setFontSize((s) => Math.min(18, s + 1))}
-            className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20"
+            className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[12px] font-semibold hover:bg-white/20"
             title="Larger text"
           >
             A+
@@ -118,7 +118,7 @@ export function CallScriptDrawer({
       {/* Progress bar */}
       <div className="h-1 w-full bg-white/10">
         <div
-          className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
+          className="h-full bg-[var(--accent)] transition-all duration-300"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -130,7 +130,7 @@ export function CallScriptDrawer({
             key={s.id}
             type="button"
             onClick={() => goTo(i)}
-            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold transition ${
               i === index
                 ? 'bg-sky-500 text-white shadow'
                 : i < index
@@ -161,13 +161,13 @@ export function CallScriptDrawer({
         )}
 
         {stage.actions && stage.actions.length > 0 && (
-          <div className="space-y-1 rounded-xl border border-sky-400/25 bg-sky-500/10 px-3 py-2.5 text-xs text-sky-100">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+          <div className="space-y-1 rounded-xl border border-[var(--glass-border-outer)] bg-[var(--bg-fill)] px-3 py-2.5 text-xs text-sky-100">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Agent Action Cues (Do Not Read)
             </div>
             {stage.actions.map((a) => (
               <div key={a} className="flex items-start gap-1.5">
-                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-sky-300" />
+                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[var(--text-secondary)]" />
                 <span>{a}</span>
               </div>
             ))}
@@ -181,7 +181,7 @@ export function CallScriptDrawer({
               className="rounded-2xl border border-white/15 bg-white/8 px-3.5 py-3 text-white/95 whitespace-pre-line"
             >
               {line.label && (
-                <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                <div className="mb-1 text-[12px] font-bold uppercase tracking-wider text-emerald-300">
                   {line.label}
                 </div>
               )}
@@ -192,7 +192,7 @@ export function CallScriptDrawer({
 
         {stage.checklist && (
           <div className="rounded-2xl border border-white/15 bg-white/5 p-3">
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/60">
+            <div className="mb-2 text-[12px] font-bold uppercase tracking-wider text-white/60">
               Quick Conditions Checklist
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
@@ -217,7 +217,7 @@ export function CallScriptDrawer({
           <ChevronLeft className="h-3.5 w-3.5" />
           Back
         </button>
-        <span className="text-[11px] text-white/60">Use ← / → keys</span>
+        <span className="text-[12px] text-white/60">Use ← / → keys</span>
         <button
           type="button"
           onClick={() => goTo(index + 1)}

@@ -253,14 +253,14 @@ export function PolicyComparisonModal({
           aria-hidden="true"
         />
         <div
-          className="absolute -bottom-24 -left-20 w-64 h-64 rounded-full pointer-events-none blur-3xl opacity-18 bg-[#0a84ff]"
+          className="absolute -bottom-24 -left-20 w-64 h-64 rounded-full pointer-events-none blur-3xl opacity-18 bg-[var(--accent)]"
           aria-hidden="true"
         />
 
         {/* Header */}
         <div className="relative flex items-start justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
               <TrendingUp className="w-3.5 h-3.5" />
               Visual Policy Upgrade Comparison
             </div>
@@ -305,14 +305,14 @@ export function PolicyComparisonModal({
         {/* Transparent Year-Focus KPI Readout Strip */}
         <div className="relative grid grid-cols-1 sm:grid-cols-3 border-t border-b border-[var(--divider)] py-4 gap-4 sm:gap-0 sm:divide-x divide-[var(--divider)] bg-transparent">
           <div className="sm:pr-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-slate-400" />
               {preset.currentLabel} · Yr {safeFocusYear}
             </p>
             <p className="text-[36px] sm:text-[40px] font-bold tracking-[-0.04em] leading-none tabular-nums mt-1 text-[var(--text-secondary)]">
               {formatCurrency(currentCash)}
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)] mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               {isTermCurrent
                 ? `${formatCurrency(initialCoverage || 250000)} temp benefit · $0 equity`
                 : `Est. steady WL cash value`}
@@ -320,33 +320,33 @@ export function PolicyComparisonModal({
           </div>
 
           <div className="sm:px-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
               <span
                 className="w-2 h-2 rounded-full"
-                style={{ background: mode === 'term_to_wl' ? '#0a84ff' : '#10b981' }}
+                style={{ background: mode === 'term_to_wl' ? 'var(--accent)' : '#10b981' }}
               />
               {preset.targetLabel} · Age {selectedPt.age}
             </p>
             <p
               className="text-[36px] sm:text-[40px] font-bold tracking-[-0.04em] leading-none tabular-nums mt-1"
-              style={{ color: mode === 'term_to_wl' ? '#0a84ff' : '#10b981' }}
+              style={{ color: mode === 'term_to_wl' ? 'var(--accent)' : '#10b981' }}
             >
               {formatCurrency(targetCash)}
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)] mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               Total paid in: {formatCurrency(selectedPt.paidIn)}
             </p>
           </div>
 
           <div className="sm:pl-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] flex items-center gap-1.5">
               <Sparkles className="w-3 h-3 text-[var(--accent)]" />
               Projected Advantage
             </p>
             <p className="text-[36px] sm:text-[40px] font-bold tracking-[-0.04em] leading-none tabular-nums mt-1 text-[var(--text-primary)]">
               +{formatCurrency(Math.max(0, netGain))}
             </p>
-            <p className="text-[11.5px] text-[var(--text-muted)] mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               More cash value at Year {safeFocusYear}
             </p>
           </div>
@@ -355,17 +355,17 @@ export function PolicyComparisonModal({
         {/* Interactive SVG Multi-Line Chart */}
         <div className="relative rounded-2xl border border-[var(--divider)] bg-black/[0.02] dark:bg-black/35 p-3 sm:p-4 flex flex-col gap-3">
           {/* Legend & Horizon Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div className="flex flex-wrap items-center gap-3.5">
               {showIUL ? (
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500 dark:text-emerald-400">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-ok)]" />
                   IUL (S&amp;P 500® · 0% Floor)
                 </span>
               ) : null}
               {showWL ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0a84ff]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0a84ff] shadow-[0_0_8px_#0a84ff]" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]" />
                   Whole Life (Steady)
                 </span>
               ) : null}
@@ -389,9 +389,9 @@ export function PolicyComparisonModal({
                     setHorizon(yrs);
                     setFocusYear(yrs);
                   }}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                  className={`rounded-full px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-colors ${
                     horizon === yrs
-                      ? 'bg-[var(--accent)] text-white'
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -415,8 +415,8 @@ export function PolicyComparisonModal({
                   <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="wlGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0a84ff" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#0a84ff" stopOpacity="0" />
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
                 </linearGradient>
               </defs>
 
@@ -493,7 +493,7 @@ export function PolicyComparisonModal({
                   <path
                     d={buildPath((p) => p.wlCV)}
                     fill="none"
-                    stroke="#0a84ff"
+                    stroke="var(--accent)"
                     strokeWidth="2.8"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -532,7 +532,7 @@ export function PolicyComparisonModal({
                   cx={xAt(safeFocusYear)}
                   cy={yAt(selectedPt.wlCV)}
                   r="5.5"
-                  fill="#0a84ff"
+                  fill="var(--accent)"
                   stroke="#ffffff"
                   strokeWidth="2"
                 />
@@ -553,7 +553,7 @@ export function PolicyComparisonModal({
           {/* Interactive Scrubber & Monthly Controls */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t border-[var(--divider)]">
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11.5px]">
+              <div className="flex items-center justify-between text-[12px]">
                 <span className="font-semibold text-[var(--text-secondary)]">
                   Inspect Year (Scrub Timeline)
                 </span>
@@ -573,7 +573,7 @@ export function PolicyComparisonModal({
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11.5px]">
+              <div className="flex items-center justify-between text-[12px]">
                 <span className="font-semibold text-[var(--text-secondary)]">
                   Monthly Contribution
                 </span>
@@ -595,7 +595,7 @@ export function PolicyComparisonModal({
 
           {/* IUL S&P Illustrative Rate Selector */}
           {showIUL ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px]">
               <span className="text-[var(--text-muted)] font-medium">
                 IUL S&amp;P 500® Illustrative Avg Rate (0% Floor / 10% Cap):
               </span>
@@ -609,7 +609,7 @@ export function PolicyComparisonModal({
                     key={opt.val}
                     type="button"
                     onClick={() => setIulRate(opt.val)}
-                    className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold cursor-pointer transition-colors ${
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-colors ${
                       iulRate === opt.val
                         ? 'bg-emerald-500 text-white'
                         : 'bg-black/5 dark:bg-white/8 text-[var(--text-secondary)]'
@@ -628,16 +628,16 @@ export function PolicyComparisonModal({
           <table className="w-full text-left border-collapse text-[12px]">
             <thead>
               <tr className="border-b border-[var(--divider)] bg-black/[0.03] dark:bg-white/[0.03]">
-                <th className="py-2.5 px-3.5 font-bold text-[var(--text-muted)] uppercase text-[10px] tracking-wider">
+                <th className="py-2.5 px-3.5 font-bold text-[var(--text-muted)] uppercase text-[12px] tracking-wider">
                   Policy Feature
                 </th>
-                <th className="py-2.5 px-3.5 font-bold text-[var(--text-muted)] uppercase text-[10px] tracking-wider">
+                <th className="py-2.5 px-3.5 font-bold text-[var(--text-muted)] uppercase text-[12px] tracking-wider">
                   {preset.currentLabel}
                 </th>
-                <th className="py-2.5 px-3.5 font-bold text-[#0a84ff] uppercase text-[10px] tracking-wider">
+                <th className="py-2.5 px-3.5 font-bold text-[var(--accent)] uppercase text-[12px] tracking-wider">
                   Whole Life
                 </th>
-                <th className="py-2.5 px-3.5 font-bold text-emerald-500 dark:text-emerald-400 uppercase text-[10px] tracking-wider">
+                <th className="py-2.5 px-3.5 font-bold text-emerald-500 dark:text-emerald-400 uppercase text-[12px] tracking-wider">
                   IUL (S&amp;P 500®)
                 </th>
               </tr>
@@ -654,7 +654,7 @@ export function PolicyComparisonModal({
                   </td>
                   <td className="py-2.5 px-3.5 font-medium">
                     <span className="inline-flex items-center gap-1 text-[var(--text-primary)]">
-                      <CheckCircle2 className="w-3 h-3 text-[#0a84ff] shrink-0" />
+                      <CheckCircle2 className="w-3 h-3 text-[var(--accent)] shrink-0" />
                       {row.wl}
                     </span>
                   </td>
@@ -671,7 +671,7 @@ export function PolicyComparisonModal({
         </div>
 
         {/* Compliance Disclaimer */}
-        <p className="relative text-[10.5px] text-[var(--text-muted)] flex items-start gap-1.5 leading-snug">
+        <p className="relative text-[12px] text-[var(--text-muted)] flex items-start gap-1.5 leading-snug">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
           *Illustrative educational comparison only — not a carrier illustration, security, or guarantee of future S&amp;P 500® returns. IUL policies are life insurance (not direct stock investments); credited interest is subject to carrier caps, participation rates, spreads, and policy charges, and excludes dividends. Always run an official carrier illustration before replacing an existing policy.
         </p>

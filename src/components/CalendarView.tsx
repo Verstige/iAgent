@@ -184,7 +184,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
       {bookingUrl && (
         <GlassCard className="flex flex-wrap items-center justify-between gap-3 border border-emerald-400/20 bg-emerald-500/5 p-3.5 text-xs">
           <div className="min-w-0 flex-1">
-            <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-emerald-400">
               Your Public Booking Link
             </div>
             <div className="mt-0.5 truncate font-mono opacity-85">{bookingUrl}</div>
@@ -251,7 +251,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
             </div>
           </div>
 
-          <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase opacity-55">
+          <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[12px] font-semibold uppercase opacity-55">
             {WEEKDAYS.map((w) => (
               <div key={w} className="py-1">
                 {w}
@@ -274,7 +274,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                   onClick={() => setSelectedDate(cell.iso!)}
                   className={`flex min-h-[68px] flex-col items-start justify-between rounded-2xl border p-2 text-left transition cursor-pointer ${
                     isSelected
-                      ? 'border-sky-500 bg-sky-500/20 shadow-sm'
+                      ? 'border-sky-500 bg-[var(--bg-fill)] shadow-sm'
                       : isToday
                       ? 'border-emerald-500/50 bg-emerald-500/10'
                       : 'border-black/5 bg-white/40 hover:bg-white/75 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10'
@@ -284,7 +284,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                     {cell.day}
                   </span>
                   {count > 0 && (
-                    <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-600 dark:text-sky-300">
+                    <span className="rounded-full bg-[var(--bg-fill)] px-2 py-0.5 text-[12px] font-bold text-[var(--text-secondary)] dark:text-[var(--text-primary)]">
                       {count} {count === 1 ? 'item' : 'items'}
                     </span>
                   )}
@@ -298,7 +298,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
         <GlassCard className="flex flex-col gap-3 p-5">
           <div className="flex items-center justify-between border-b border-black/10 pb-3 dark:border-white/10">
             <div className="flex items-center gap-2 text-sm font-bold">
-              <CalendarIcon className="h-4 w-4 text-sky-500" />
+              <CalendarIcon className="h-4 w-4 text-[var(--text-secondary)]" />
               {selectedDate}
             </div>
             <span className="text-xs opacity-60">{dayEvents.length} scheduled</span>
@@ -313,7 +313,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                   setDate(selectedDate);
                   setShowModal(true);
                 }}
-                className="mt-3 rounded-full bg-sky-500/20 px-3 py-1.5 text-[11px] font-semibold text-sky-600 hover:bg-sky-500/30 dark:text-sky-300"
+                className="mt-3 rounded-full bg-[var(--bg-fill)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-fill-hover)] dark:text-[var(--text-primary)]"
               >
                 + Add for {selectedDate}
               </button>
@@ -327,7 +327,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <User className="h-3.5 w-3.5 text-sky-500" />
+                      <User className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                       {ev.title}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 opacity-70">
@@ -376,7 +376,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
             </div>
             <form onSubmit={handleSchedule} className="space-y-3">
               <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Client Name</label>
+                <label className="mb-1 block text-[12px] font-semibold opacity-70">Client Name</label>
                 <input
                   required
                   value={clientName}
@@ -386,7 +386,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Phone Number</label>
+                <label className="mb-1 block text-[12px] font-semibold opacity-70">Phone Number</label>
                 <input
                   value={clientPhone}
                   onChange={(e) => setClientPhone(e.target.value)}
@@ -396,7 +396,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold opacity-70">Date</label>
+                  <label className="mb-1 block text-[12px] font-semibold opacity-70">Date</label>
                   <input
                     type="date"
                     required
@@ -406,7 +406,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold opacity-70">Time</label>
+                  <label className="mb-1 block text-[12px] font-semibold opacity-70">Time</label>
                   <input
                     type="time"
                     value={time}
@@ -416,7 +416,7 @@ export function CalendarView({ agentId, tasks, clients, onAddTask, onDeleteTask,
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold opacity-70">Meeting / Call Notes</label>
+                <label className="mb-1 block text-[12px] font-semibold opacity-70">Meeting / Call Notes</label>
                 <textarea
                   rows={2}
                   value={notes}

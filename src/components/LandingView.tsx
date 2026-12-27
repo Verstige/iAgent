@@ -7,14 +7,13 @@ import {
   Lock,
   Moon,
   Pill,
-  Sparkles,
   Sun,
   Users,
   X,
 } from 'lucide-react';
 import { api, type AuthUser } from '../services/api';
 import { ApplicationModal } from './ApplicationModal';
-import { GlassCard } from './GlassUI';
+import { GlassCard, ListGroup } from './GlassUI';
 
 const RAILWAY_APP_URL = 'https://iagentsystem.com';
 
@@ -38,53 +37,32 @@ export function LandingView({
   const [showApplyModal, setShowApplyModal] = useState(false);
 
   return (
-    <div
-      className="min-h-screen relative flex flex-col bg-[#050d0a] text-slate-100"
-      style={
-        {
-          '--accent': '#10b981',
-          '--accent-soft': 'rgba(16, 185, 129, 0.18)',
-          '--text-primary': '#f1f5f9',
-          '--text-secondary': 'rgba(226, 232, 240, 0.72)',
-          '--text-muted': 'rgba(148, 163, 184, 0.75)',
-          backgroundImage:
-            'radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.22), transparent 42%), radial-gradient(circle at 82% 28%, rgba(5, 150, 105, 0.16), transparent 40%), linear-gradient(180deg, #050d0a 0%, #071410 50%, #040a08 100%)',
-        } as React.CSSProperties
-      }
-    >
-      {/* Ambient Liquid Glass Mesh Background */}
-      <div className="ambient-canvas opacity-60" aria-hidden="true">
-        <div className="ambient-orb ambient-orb-1" style={{ background: 'rgba(16,185,129,0.28)' }} />
-        <div className="ambient-orb ambient-orb-2" style={{ background: 'rgba(52,211,153,0.18)' }} />
-        <div className="ambient-orb ambient-orb-3" style={{ background: 'rgba(6,95,70,0.32)' }} />
-      </div>
+    <div className="min-h-screen relative flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
+      <div className="ambient-canvas" aria-hidden="true" />
 
-      {/* Fixed Black Navbar flush at very top (zero gap) */}
-      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-emerald-400/15 bg-black/95 backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 py-3 md:px-8">
+      {/* Quiet Fixed Frosted Navbar */}
+      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-[var(--divider)] bg-[var(--glass-bg-elevated)] backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-2.5">
             <img
               src="/brand/iagent-mark-v4.svg"
               alt="iAgent"
-              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl object-contain"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-[10px] object-contain"
             />
-            <span className="text-lg sm:text-xl font-bold tracking-tight text-white">
-              i<span className="text-emerald-400">Agent</span>
+            <span className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+              iAgent
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-[13px] font-semibold text-[var(--text-secondary)]">
+          <nav className="hidden md:flex items-center gap-7 text-[13.5px] font-medium text-[var(--text-secondary)]">
             <a href="#features" className="hover:text-[var(--text-primary)] transition-colors">
               Features
             </a>
             <a href="#compare" className="hover:text-[var(--text-primary)] transition-colors">
-              Why iAgent
+              Compare
             </a>
             <a href="#pricing" className="hover:text-[var(--text-primary)] transition-colors">
               Pricing
-            </a>
-            <a href="#teams" className="hover:text-[var(--text-primary)] transition-colors">
-              Teams
             </a>
             <a href="#faq" className="hover:text-[var(--text-primary)] transition-colors">
               FAQ
@@ -95,185 +73,134 @@ export function LandingView({
             <button
               type="button"
               onClick={onToggleAppearance}
-              className="glass-btn rounded-full p-2 cursor-pointer"
+              className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
               aria-label="Toggle theme"
             >
               {appearance === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
             <button
               type="button"
-              onClick={() => setShowApplyModal(true)}
-              className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer hidden sm:inline-flex"
-            >
-              Apply to Join
-            </button>
-            <button
-              type="button"
               onClick={() => setAuthModal('login')}
-              className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer"
+              className="glass-btn rounded-full px-4 h-9 text-[13px] font-medium cursor-pointer"
             >
-              Log In
+              Log in
             </button>
             <button
               type="button"
               onClick={() => setAuthModal('signup')}
-              className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer hidden sm:inline-flex items-center gap-1"
+              className="primary-glass-btn rounded-full px-4 h-9 text-[13px] font-medium cursor-pointer hidden sm:inline-flex items-center"
             >
-              Create Account
+              Get started
             </button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section — Centered Enterprise Command Center */}
-      <main className="relative z-10 flex-1 max-w-[1240px] w-full mx-auto px-4 md:px-8 pt-24 md:pt-28 pb-20 flex flex-col gap-20">
-        <section className="relative flex flex-col items-center text-center gap-6">
-          {/* Architectural emerald micro-grid backdrop */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-[520px] w-[100vw] opacity-35"
-            style={{
-              backgroundImage:
-                'linear-gradient(rgba(16,185,129,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.16) 1px, transparent 1px)',
-              backgroundSize: '48px 48px',
-              maskImage: 'radial-gradient(ellipse 60% 65% at 50% 25%, #000 15%, transparent 75%)',
-              WebkitMaskImage: 'radial-gradient(ellipse 60% 65% at 50% 25%, #000 15%, transparent 75%)',
-            }}
-          />
-
-          <div className="relative inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-[11.5px] font-semibold text-emerald-300 backdrop-blur-md">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
-            iAgent Command Center · Built for Top-Producing Agencies
-          </div>
-
-          <h1 className="relative max-w-4xl text-4xl sm:text-6xl md:text-[68px] font-extrabold tracking-tight leading-[1.03] text-white">
-            The AI operating system for{' '}
-            <span className="bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-              modern life agencies.
-            </span>
-          </h1>
-
-          <p className="relative max-w-2xl text-[15.5px] md:text-[18px] text-[var(--text-secondary)] leading-relaxed">
-            Automate outbound AI voice calls &amp; SMS, screen 35+ health conditions and 226
-            medications live, follow a split-screen call script, and sync every transcript,
-            callback, and policy inside one dark-glass workspace.
+      <main className="relative z-10 flex-1 max-w-[1160px] w-full mx-auto px-4 md:px-8 pt-28 md:pt-36 pb-24 flex flex-col gap-24 md:gap-28">
+        {/* Hero */}
+        <section className="flex flex-col items-center text-center gap-6">
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">
+            Built for modern life insurance agencies
           </p>
 
-          <div className="relative flex flex-wrap items-center justify-center gap-3 pt-1">
+          <h1 className="max-w-3xl text-[36px] sm:text-[54px] md:text-[64px] font-bold tracking-[-0.035em] leading-[1.06] text-[var(--text-primary)]">
+            The operating system for life agencies.
+          </h1>
+
+          <p className="max-w-2xl text-[16px] md:text-[18px] text-[var(--text-secondary)] leading-relaxed">
+            Automate outbound AI voice calls and SMS, screen 35+ health conditions and 226
+            medications live, follow a guided call script, and keep every transcript, callback, and
+            policy inside one calm workspace.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => setShowApplyModal(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-7 py-3.5 text-[14.5px] font-bold text-slate-950 shadow-[0_0_40px_rgba(16,185,129,0.4)] hover:bg-emerald-400 transition cursor-pointer"
+              className="primary-glass-btn rounded-full px-6 h-11 text-[14.5px] font-medium inline-flex items-center gap-2 cursor-pointer"
             >
-              Apply to Join
+              Apply to join
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => setAuthModal('login')}
-              className="rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-[14px] font-semibold text-white hover:bg-white/10 transition cursor-pointer backdrop-blur-md"
-            >
-              Agent Sign In
-            </button>
-            <button
-              type="button"
               onClick={onEnterDemo}
-              className="rounded-full px-4 py-3.5 text-[13.5px] font-semibold text-emerald-300 hover:text-emerald-200 transition cursor-pointer"
+              className="glass-btn rounded-full px-6 h-11 text-[14.5px] font-medium cursor-pointer"
             >
-              Try Interactive Demo →
+              Try interactive demo
             </button>
           </div>
 
-          {/* Full-width Floating Enterprise App Window Preview */}
-          <div className="relative mt-6 w-full max-w-5xl animate-[floatSlow_7s_ease-in-out_infinite]">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-4 rounded-[36px] opacity-40 blur-3xl"
-              style={{
-                background:
-                  'radial-gradient(ellipse at 50% 40%, rgba(16,185,129,0.45), rgba(5,150,105,0.12) 55%, transparent 80%)',
-              }}
-            />
-            <div className="relative overflow-hidden rounded-[26px] border border-emerald-400/25 bg-[#06110d]/90 shadow-[0_24px_90px_rgba(0,0,0,0.65)] backdrop-blur-2xl text-left">
-              {/* Mock Window Titlebar */}
-              <div className="flex items-center justify-between border-b border-white/10 bg-black/50 px-4 py-3">
+          {/* Serene App Preview Window */}
+          <div className="mt-8 w-full max-w-5xl text-left">
+            <div className="glass-strong rounded-[24px] overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[var(--divider)] px-5 py-3">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500/70" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-                  <span className="ml-2 text-[11px] font-medium text-white/50">
-                    iagent · command center · live
+                  <span className="h-2.5 w-2.5 rounded-full bg-black/15 dark:bg-white/20" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-black/15 dark:bg-white/20" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-black/15 dark:bg-white/20" />
+                  <span className="ml-2 text-[12px] font-medium text-[var(--text-muted)]">
+                    iAgent workspace
                   </span>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Synced to Cloud
+                <span className="pill-ok rounded-full px-2.5 py-0.5 text-[12px] font-medium">
+                  Cloud synced
                 </span>
               </div>
 
-              {/* 3-Column Live Snapshot */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5">
-                <div className="rounded-2xl border border-emerald-400/25 bg-black/45 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                      AI Call Center · Live
-                    </span>
-                    <span className="text-[10px] font-semibold text-white/60">Bella · 1:42</span>
-                  </div>
-                  <p className="text-sm font-bold text-white">Active Call · Answered</p>
-                  <p className="text-xs leading-relaxed text-white/65">
-                    Real-time recording, sentiment analysis, and full transcript synced straight to CRM Follow Up.
+              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--divider)]">
+                <div className="p-6 space-y-2.5">
+                  <p className="text-[12px] font-medium text-[var(--text-muted)]">AI call center</p>
+                  <p className="text-[16px] font-semibold text-[var(--text-primary)]">
+                    Active call · Answered
                   </p>
-                  <div className="flex gap-1 pt-1">
+                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                    Real-time recording, sentiment summary, and full transcript synced straight to
+                    CRM follow-up.
+                  </p>
+                  <div className="flex items-end gap-1 pt-2 h-8">
                     {[30, 55, 40, 80, 65, 95, 50, 75, 45, 60].map((h, i) => (
                       <div
                         key={i}
-                        className="flex-1 rounded-full bg-emerald-400/75"
+                        className="flex-1 rounded-full bg-[var(--text-muted)]/35"
                         style={{ height: `${Math.round(h * 0.28)}px` }}
                       />
                     ))}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300">
-                      5-Carrier Rx Engine
-                    </span>
-                    <BarChart3 className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <p className="text-sm font-bold text-white">Transamerica Select</p>
-                  <p className="text-xs leading-relaxed text-white/65">
-                    Immediate Level · 35 conditions &amp; 226 Rx meds screened with instant backup pivot.
+                <div className="p-6 space-y-2.5">
+                  <p className="text-[12px] font-medium text-[var(--text-muted)]">5-carrier Rx engine</p>
+                  <p className="text-[16px] font-semibold text-[var(--text-primary)]">
+                    Transamerica Select
                   </p>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      Day-One
+                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                    Immediate level · 35 conditions and 226 Rx meds screened with instant backup
+                    pivot.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    <span className="pill-ok rounded-full px-2.5 py-0.5 text-[12px] font-medium">
+                      Day-one eligible
                     </span>
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/75">
-                      Living Benefits
+                    <span className="pill-neutral rounded-full px-2.5 py-0.5 text-[12px] font-medium">
+                      Living benefits
                     </span>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                      Monthly Calendar &amp; AP
-                    </span>
-                    <Bot className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <p className="text-2xl font-extrabold text-white">$148,200</p>
-                  <p className="text-xs text-white/65">
-                    Team Roll-Up AP · 12 AI-booked callbacks synced directly to Tasks.
+                <div className="p-6 space-y-2.5">
+                  <p className="text-[12px] font-medium text-[var(--text-muted)]">Monthly production</p>
+                  <p className="text-[28px] font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
+                    $148,200
                   </p>
-                  <div className="flex items-end gap-1 h-7 pt-1">
+                  <p className="text-[13px] text-[var(--text-secondary)]">
+                    Team roll-up AP · 12 AI-booked callbacks synced directly to Tasks.
+                  </p>
+                  <div className="flex items-end gap-1.5 h-8 pt-1">
                     {[35, 50, 42, 68, 78, 96].map((h, i) => (
                       <div
                         key={i}
-                        className="flex-1 rounded-t-sm bg-emerald-400/80"
+                        className="flex-1 rounded-t-[4px] bg-[var(--accent)]/75"
                         style={{ height: `${h}%` }}
                       />
                     ))}
@@ -284,199 +211,147 @@ export function LandingView({
           </div>
         </section>
 
-        {/* Enterprise Metrics Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Metrics Strip */}
+        <ListGroup className="grid grid-cols-2 lg:grid-cols-4 divide-x-0 lg:divide-x divide-[var(--divider)]">
           {[
-            { value: '35+', label: 'Health Conditions Screened', sub: 'Real-time carrier knockouts' },
-            { value: '226', label: 'Medications Mapped', sub: 'Instant Rx eligibility lookup' },
-            { value: '24/7', label: 'AI Voice & SMS Outreach', sub: 'Proprietary iAgent Voice Engine' },
-            { value: '10-Step', label: 'Split-Screen Call Script', sub: 'Guided side-by-side flow' },
-          ].map((stat) => (
-            <GlassCard
+            { value: '35+', label: 'Health conditions', sub: 'Real-time knockouts' },
+            { value: '226', label: 'Medications mapped', sub: 'Instant Rx lookup' },
+            { value: '24/7', label: 'AI voice & SMS', sub: 'Native voice engine' },
+            { value: '10-step', label: 'Guided call script', sub: 'Split-screen flow' },
+          ].map((stat, idx) => (
+            <div
               key={stat.label}
-              className="p-5 border border-emerald-400/15 bg-slate-950/50 hover:border-emerald-400/40 transition-all duration-300 hover:-translate-y-0.5"
+              className={`px-6 py-6 border-t-0 ${
+                idx >= 2 ? 'border-t border-[var(--divider)] lg:border-t-0' : ''
+              } ${idx % 2 === 1 ? 'border-l border-[var(--divider)] lg:border-l-0' : ''}`}
             >
-              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400">{stat.value}</div>
-              <div className="mt-1 text-sm font-bold text-white">{stat.label}</div>
-              <div className="mt-0.5 text-xs text-[var(--text-muted)]">{stat.sub}</div>
-            </GlassCard>
+              <div className="text-[30px] font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stat.value}
+              </div>
+              <div className="mt-1 text-[14px] font-medium text-[var(--text-primary)]">{stat.label}</div>
+              <div className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">{stat.sub}</div>
+            </div>
           ))}
-        </section>
+        </ListGroup>
 
-        {/* Animated Back-Office Sneak-Peek Slideshow */}
+        {/* Sneak Peek Slideshow */}
         <BackOfficeSlideshow />
 
         {/* Features Grid */}
-        <section id="features" className="flex flex-col gap-6">
+        <section id="features" className="flex flex-col gap-10">
           <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
-              Everything a new or top-producing agent needs in one glass app
-            </h2>
-            <p className="text-[14px] text-[var(--text-secondary)] mt-2">
-              Designed for live phone calls, kitchen-table presentations, and growing agencies.
+            <h2 className="type-large-title">Everything your agency needs in one place</h2>
+            <p className="text-[15px] text-[var(--text-secondary)] mt-2.5 leading-relaxed">
+              Designed for live phone calls, kitchen-table presentations, and growing teams.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
             {[
               {
                 Icon: Compass,
-                title: 'Guided Call Walkthrough',
-                desc: 'Switch between Agent Copilot and DIY Client View while carrier rankings, pitches, and the 5-step Pivot Ladder update on every click.',
+                title: 'Guided call walkthrough',
+                desc: 'Switch between agent copilot and client view while carrier rankings, pitches, and the pivot ladder update live.',
               },
               {
                 Icon: Pill,
-                title: '35 Conditions & 226 Rx Meds',
-                desc: 'Instant screening across Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain—including GI-Everywhere triggers and term knockouts.',
+                title: '35 conditions & 226 Rx meds',
+                desc: 'Instant screening across Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain.',
               },
               {
                 Icon: Users,
-                title: 'Built-In CRM & Contract Sheet',
-                desc: 'Kanban pipeline, policy & AP tracking, reminders, activity timelines, and one-click Copy Fields for fast carrier e-app entry.',
+                title: 'Built-in CRM & contract sheet',
+                desc: 'Pipeline view, policy & AP tracking, reminders, activity timelines, and one-click copy fields for e-apps.',
               },
               {
                 Icon: BarChart3,
-                title: 'Business & Team Analytics',
-                desc: 'Track personal AP, downline AP, monthly bars, carrier mix, funnel conversion, and estimated overrides from one clean dashboard.',
+                title: 'Business & team analytics',
+                desc: 'Track personal AP, downline AP, carrier mix, funnel conversion, and estimated overrides.',
               },
               {
                 Icon: Bot,
-                title: 'Local iAgent AI Assistant',
-                desc: 'Ask about your clients, overdue tasks, AP, medications, objections, or chargebacks—instant answers with zero external LLM required.',
+                title: 'Local iAgent assistant',
+                desc: 'Ask about clients, overdue tasks, AP, medications, objections, or chargebacks with instant local answers.',
               },
               {
                 Icon: Lock,
-                title: 'Cloud Accounts & Security',
-                desc: 'Every user creates their own account backed by Postgres, scrypt password hashing, and HttpOnly sessions. Only last-4 hints are stored in copy sheets.',
+                title: 'Cloud accounts & security',
+                desc: 'Isolated workspaces backed by Postgres, scrypt hashing, and HttpOnly sessions.',
               },
             ].map(({ Icon, title, desc }) => (
-              <GlassCard key={title} className="p-5 flex flex-col gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
+              <div key={title} className="flex flex-col gap-3">
+                <div className="w-10 h-10 rounded-[12px] bg-[var(--bg-fill)] text-[var(--text-primary)] flex items-center justify-center">
+                  <Icon className="w-5 h-5" strokeWidth={1.75} />
                 </div>
-                <h3 className="text-[16px] font-bold">{title}</h3>
-                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">{desc}</p>
-              </GlassCard>
+                <h3 className="text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">
+                  {title}
+                </h3>
+                <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">{desc}</p>
+              </div>
             ))}
           </div>
         </section>
 
         {/* Team Invite Highlight */}
         <section id="teams">
-          <GlassCard variant="strong" className="p-7 md:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <GlassCard variant="strong" className="p-8 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                Auto-Tracked Agency Hierarchy
-              </span>
-              <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
-                Invite your team. Watch every sale roll up automatically.
+              <p className="text-[13px] font-medium text-[var(--text-muted)]">
+                Agency hierarchy
+              </p>
+              <h2 className="type-title-1">
+                Invite your team. Every sale rolls up automatically.
               </h2>
-              <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
-                Every agency owner gets a personal <strong>Invite Code</strong>. When a new agent
-                creates their account with your code, they work inside their own private CRM and
-                every policy they write automatically feeds your Business Analytics, Leaderboard, and
-                override estimates.
+              <p className="text-[14.5px] text-[var(--text-secondary)] leading-relaxed">
+                Every agency owner gets a personal invite code. New agents work inside their own
+                private CRM while every policy feeds your analytics, leaderboard, and overrides.
               </p>
             </div>
             <div className="lg:col-span-5 flex flex-wrap gap-3 lg:justify-end">
               <button
                 type="button"
                 onClick={() => setAuthModal('signup')}
-                className="primary-glass-btn rounded-full px-6 py-3 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="primary-glass-btn rounded-full px-6 h-11 text-[14px] font-medium inline-flex items-center gap-2 cursor-pointer"
               >
-                Start Your Agency Account
+                Start agency account
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </GlassCard>
         </section>
 
-        {/* AI Banner */}
-        <section id="ai" className="text-center max-w-3xl mx-auto flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
-            <Sparkles className="w-6 h-6" />
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight">
-            Always-on answers, right inside your call flow
-          </h2>
-          <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
-            Whether it’s handling <em>“I need to think about it”</em>, checking Eliquis across 5
-            carriers, understanding chargebacks and 13-month persistency, or pulling up your overdue
-            tasks—<strong>iAgent AI</strong> responds instantaneously from your own data.
-          </p>
-        </section>
-
-        {/* How It Works — 3-Step Self-Serve Funnel */}
-        <section className="space-y-6">
-          <div className="text-center max-w-2xl mx-auto">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-              Zero Setup Headaches
-            </span>
-            <h2 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-white">
-              Launch your AI-powered agency in under 3 minutes
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              {
-                step: '01',
-                title: 'Create Account & Pick Your Plan',
-                desc: 'Start with core CRM, Split-Screen Call Script, and Rx Engine free — upgrade anytime to unlock AI Voice & Smart Messaging.',
-              },
-              {
-                step: '02',
-                title: 'Claim Your Local Line & Voice',
-                desc: 'Search any 3-digit area code, claim your dedicated calling number, preview Standard or Flagship HD voices, and activate live.',
-              },
-              {
-                step: '03',
-                title: 'Drop Leads, Close & Celebrate',
-                desc: 'Move leads into AI Call Center, watch live calls & transcripts sync straight to CRM, book callbacks to Calendar, and post wins to Discord.',
-              },
-            ].map((item) => (
-              <GlassCard key={item.step} className="p-6 border border-emerald-400/20 bg-slate-950/55 space-y-2">
-                <div className="text-xs font-extrabold tracking-widest text-emerald-400">STEP {item.step}</div>
-                <h3 className="text-lg font-bold text-white">{item.title}</h3>
-                <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
-              </GlassCard>
-            ))}
-          </div>
-        </section>
-
-        {/* Comparison Table — Replace $300+/mo of stitched-together tools */}
+        {/* Comparison Table */}
         <section id="compare" className="space-y-6">
           <div className="text-center max-w-2xl mx-auto">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-              One Platform Replaces Everything
-            </span>
-            <h2 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-white">
-              Built for life insurance — not generic marketers
-            </h2>
+            <h2 className="type-large-title">Built for life insurance</h2>
+            <p className="text-[15px] text-[var(--text-secondary)] mt-2">
+              One platform replacing stitched-together CRMs and dialers.
+            </p>
           </div>
-          <GlassCard className="overflow-x-auto border border-emerald-400/20 bg-slate-950/60 p-2 sm:p-4">
-            <table className="w-full text-left text-xs sm:text-sm min-w-[540px]">
+          <GlassCard className="overflow-x-auto p-2 sm:p-4">
+            <table className="w-full text-left text-[13.5px] min-w-[540px]">
               <thead>
-                <tr className="border-b border-white/10 text-white/60">
-                  <th className="py-3 px-3">Capability</th>
-                  <th className="py-3 px-3 text-emerald-400 font-bold">iAgent</th>
-                  <th className="py-3 px-3">Generic CRM (GHL)</th>
-                  <th className="py-3 px-3">Dialer Only (Ringy)</th>
+                <tr className="border-b border-[var(--divider)] text-[var(--text-muted)]">
+                  <th className="py-3 px-4 font-medium">Capability</th>
+                  <th className="py-3 px-4 font-semibold text-[var(--text-primary)]">iAgent</th>
+                  <th className="py-3 px-4 font-medium">Generic CRM</th>
+                  <th className="py-3 px-4 font-medium">Dialer only</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-[var(--divider)]">
                 {[
-                  ['5-Carrier Health & 226 Rx Engine', '✓ Built-In', '✕ None', '✕ None'],
-                  ['Split-Screen Guided Call Script', '✓ Free Included', '✕ None', 'Add-On'],
-                  ['AI Voice Engine (Standard & HD)', '✓ Native', '3rd-Party Setup', 'Basic Only'],
-                  ['Live Transcripts & Recording Sync', '✓ Auto to CRM', 'Extra Cost', 'Limited'],
-                  ['Public Booking & Quote Funnel', '✓ Built-In', '✓ Included', '✕ Limited'],
-                  ['Multi-Agency Issued AP Leaderboard', '✓ Live & Free', 'Manual', '✕ None'],
-                  ['Discord Production Win Cards', '✓ 1-Click', 'Needs Zapier', '✕ None'],
+                  ['5-carrier health & 226 Rx engine', 'Built-in', 'None', 'None'],
+                  ['Split-screen guided call script', 'Included', 'None', 'Add-on'],
+                  ['AI voice engine (Standard & HD)', 'Native', '3rd-party', 'Basic'],
+                  ['Live transcripts & recording sync', 'Auto to CRM', 'Extra cost', 'Limited'],
+                  ['Public booking & quote funnel', 'Built-in', 'Included', 'Limited'],
+                  ['Multi-agency issued AP leaderboard', 'Live', 'Manual', 'None'],
+                  ['Discord production win cards', '1-click', 'Zapier', 'None'],
                 ].map(([cap, ia, ghl, ringy]) => (
                   <tr key={cap}>
-                    <td className="py-3 px-3 font-medium text-white">{cap}</td>
-                    <td className="py-3 px-3 font-bold text-emerald-400">{ia}</td>
-                    <td className="py-3 px-3 text-white/55">{ghl}</td>
-                    <td className="py-3 px-3 text-white/55">{ringy}</td>
+                    <td className="py-3.5 px-4 font-medium text-[var(--text-primary)]">{cap}</td>
+                    <td className="py-3.5 px-4 font-semibold text-[var(--status-ok)]">{ia}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-muted)]">{ghl}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-muted)]">{ringy}</td>
                   </tr>
                 ))}
               </tbody>
@@ -484,17 +359,12 @@ export function LandingView({
           </GlassCard>
         </section>
 
-        {/* Pricing Section — 4 SaaS Tiers */}
-        <section id="pricing" className="space-y-6">
+        {/* Pricing Section */}
+        <section id="pricing" className="space-y-8">
           <div className="text-center max-w-2xl mx-auto">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-              Simple, Transparent Pricing
-            </span>
-            <h2 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-white">
-              Flexible AI Outreach plans built for every producer
-            </h2>
-            <p className="mt-2 text-sm text-[var(--text-secondary)]">
-              Dedicated calling line included · Switch between Standard (5 cr/min) &amp; Flagship HD (10 cr/min) anytime · Cancel anytime.
+            <h2 className="type-large-title">Simple, transparent pricing</h2>
+            <p className="mt-2 text-[15px] text-[var(--text-secondary)]">
+              Dedicated calling line included. Cancel anytime.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -503,23 +373,23 @@ export function LandingView({
                 name: 'Starter',
                 price: '$49',
                 credits: '300 credits / mo',
-                sub: 'New Agents',
-                features: ['Core CRM, Script & Rx Engine', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line included'],
+                sub: 'New agents',
+                features: ['Core CRM, script & Rx engine', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line'],
                 featured: false,
               },
               {
                 name: 'Growth',
                 price: '$99',
                 credits: '900 credits / mo',
-                sub: 'Most Popular',
-                features: ['Everything in Starter', '~180 Standard AI call mins', 'Two-way Smart Messaging', '8 AM Briefing & Auto-Tasks'],
+                sub: 'Most popular',
+                features: ['Everything in Starter', '~180 Standard AI call mins', 'Two-way smart messaging', '8 AM briefing & auto-tasks'],
                 featured: true,
               },
               {
                 name: 'Pro',
                 price: '$179',
                 credits: '2,000 credits / mo',
-                sub: 'Top Producers',
+                sub: 'Top producers',
                 features: ['Everything in Growth', '~400 Standard AI call mins', 'Flagship HD voice ready', 'Priority analytics & drips'],
                 featured: false,
               },
@@ -527,35 +397,39 @@ export function LandingView({
                 name: 'Agency',
                 price: '$299',
                 credits: '4,500 credits / mo',
-                sub: 'Teams & Leaders',
-                features: ['Everything in Pro', '~900 Standard AI call mins', 'Multi-agency leaderboard', 'Discord production automation'],
+                sub: 'Teams & leaders',
+                features: ['Everything in Pro', '~900 Standard AI call mins', 'Multi-agency leaderboard', 'Discord automation'],
                 featured: false,
               },
             ].map((tier) => (
               <GlassCard
                 key={tier.name}
-                className={`p-5 flex flex-col justify-between border ${
-                  tier.featured
-                    ? 'border-emerald-400 bg-emerald-500/10 shadow-[0_0_40px_rgba(16,185,129,0.2)]'
-                    : 'border-white/10 bg-slate-950/60'
+                variant={tier.featured ? 'strong' : 'default'}
+                className={`p-6 flex flex-col justify-between ${
+                  tier.featured ? 'ring-1 ring-[var(--accent)]' : ''
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-white">{tier.name}</h3>
-                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[17px] font-semibold text-[var(--text-primary)]">{tier.name}</h3>
+                    <span className="pill-neutral rounded-full px-2.5 py-0.5 text-[12px] font-medium">
                       {tier.sub}
                     </span>
                   </div>
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold text-white">{tier.price}</span>
-                    <span className="text-xs text-white/55">/mo</span>
+                  <div className="mt-4 flex items-baseline gap-1">
+                    <span className="text-[34px] font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {tier.price}
+                    </span>
+                    <span className="text-[13px] text-[var(--text-muted)]">/mo</span>
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-emerald-400">{tier.credits}</div>
-                  <ul className="mt-4 space-y-2 text-xs text-white/75">
+                  <div className="mt-1 text-[12.5px] font-medium text-[var(--text-secondary)]">
+                    {tier.credits}
+                  </div>
+                  <ul className="mt-5 space-y-2.5 text-[13px] text-[var(--text-secondary)]">
                     {tier.features.map((f) => (
-                      <li key={f} className="flex items-center gap-2">
-                        <span className="text-emerald-400">✓</span> {f}
+                      <li key={f} className="flex items-start gap-2">
+                        <span className="text-[var(--status-ok)] font-medium">✓</span>
+                        <span>{f}</span>
                       </li>
                     ))}
                   </ul>
@@ -563,87 +437,86 @@ export function LandingView({
                 <button
                   type="button"
                   onClick={() => setAuthModal('signup')}
-                  className={`mt-5 w-full rounded-full py-2.5 text-xs font-bold transition cursor-pointer ${
-                    tier.featured
-                      ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                      : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
+                  className={`mt-6 w-full rounded-full h-10 text-[13px] font-medium transition cursor-pointer ${
+                    tier.featured ? 'primary-glass-btn' : 'glass-btn'
                   }`}
                 >
-                  Get Started with {tier.name}
+                  Start {tier.name}
                 </button>
               </GlassCard>
             ))}
           </div>
-          <p className="text-center text-xs text-[var(--text-muted)]">
-            Need extra volume mid-month? Non-expiring credit packs available: <strong>250 for $19</strong> · <strong>1,000 for $59</strong> · <strong>3,000 for $149</strong>.
+          <p className="text-center text-[13px] text-[var(--text-muted)]">
+            Need extra volume mid-month? Non-expiring credit packs: 250 for $19 · 1,000 for $59 · 3,000 for $149.
           </p>
         </section>
 
         {/* FAQ Section */}
-        <section id="faq" className="max-w-3xl mx-auto w-full space-y-4">
-          <h2 className="text-center text-2xl font-bold text-white">Frequently Asked Questions</h2>
-          <div className="space-y-2.5">
+        <section id="faq" className="max-w-3xl mx-auto w-full space-y-6">
+          <h2 className="text-center type-title-1">Frequently asked questions</h2>
+          <ListGroup>
             {[
               {
                 q: 'Do I need to set up my own API keys or phone carriers?',
-                a: 'No. Everything runs out-of-the-box inside iAgent — just pick your plan, search your area code, claim your local calling line, and go live in minutes.',
+                a: 'No. Everything runs out of the box inside iAgent — pick your plan, search your area code, claim your local calling line, and go live in minutes.',
               },
               {
                 q: 'Is my client data private from other agents?',
-                a: '100%. Every producer gets an isolated workspace secured with hashed passwords and HttpOnly sessions. Discord cards and Leaderboards only show non-PII production totals.',
+                a: 'Yes. Every producer gets an isolated workspace secured with hashed passwords and HttpOnly sessions. Discord cards and leaderboards show only non-PII production totals.',
               },
               {
                 q: 'What features are included for free?',
-                a: 'Your CRM, New Contract Walkthrough, Split-Screen Guided Call Script, 5-Carrier Rx Engine, Calendar, Tasks, Business & Downline Analytics, and Live Leaderboard are all included free.',
+                a: 'Your CRM, new contract walkthrough, split-screen call script, 5-carrier Rx engine, calendar, tasks, analytics, and leaderboard are all included.',
               },
               {
                 q: 'What happens if I use all my monthly credits?',
-                a: 'Your account pauses outbound AI calls automatically so you never get surprise bills. You can wait for your 30-day reset, upgrade your tier, or grab a non-expiring credit pack anytime.',
+                a: 'Outbound AI calls pause automatically so you never get surprise bills. Wait for your cycle reset, upgrade your tier, or grab a non-expiring credit pack anytime.',
               },
             ].map((item) => (
-              <details
-                key={item.q}
-                className="group rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm open:border-emerald-400/35"
-              >
-                <summary className="cursor-pointer font-semibold text-white list-none flex items-center justify-between">
+              <details key={item.q} className="group px-5 py-4">
+                <summary className="cursor-pointer text-[14.5px] font-medium text-[var(--text-primary)] list-none flex items-center justify-between gap-4">
                   {item.q}
-                  <span className="text-emerald-400 transition group-open:rotate-45">+</span>
+                  <span className="text-[var(--text-muted)] text-[18px] leading-none transition-transform group-open:rotate-45">
+                    +
+                  </span>
                 </summary>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{item.a}</p>
+                <p className="mt-2.5 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                  {item.a}
+                </p>
               </details>
             ))}
-          </div>
+          </ListGroup>
         </section>
 
         {/* Final CTA */}
-        <section className="text-center rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/15 via-slate-950/70 to-black p-8 sm:p-12 space-y-4">
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
+        <section className="text-center py-12 px-6 space-y-4">
+          <h2 className="type-large-title max-w-2xl mx-auto">
             Ready to close more policies with less busywork?
           </h2>
-          <p className="max-w-xl mx-auto text-sm text-[var(--text-secondary)]">
-            Join modern life insurance agencies running their entire sales floor inside <strong>iAgent</strong>.
+          <p className="max-w-lg mx-auto text-[15px] text-[var(--text-secondary)]">
+            Run your entire life insurance sales floor inside iAgent.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => setAuthModal('signup')}
-              className="rounded-full bg-emerald-500 px-7 py-3 text-sm font-bold text-slate-950 shadow-[0_0_32px_rgba(16,185,129,0.4)] hover:bg-emerald-400 cursor-pointer"
+              className="primary-glass-btn rounded-full px-7 h-11 text-[14px] font-medium cursor-pointer"
             >
-              Create Your Account Free
+              Create account
             </button>
             <button
               type="button"
               onClick={onEnterDemo}
-              className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 cursor-pointer"
+              className="glass-btn rounded-full px-6 h-11 text-[14px] font-medium cursor-pointer"
             >
-              Try Interactive Demo
+              Try interactive demo
             </button>
           </div>
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-[var(--divider)] py-6 px-4 text-center text-[11.5px] text-[var(--text-muted)]">
-        iAgent · Powered by Vithena Financial · Always confirm underwriting eligibility in each carrier’s current agent guide before submitting.
+      <footer className="relative z-10 border-t border-[var(--divider)] py-7 px-4 text-center text-[12.5px] text-[var(--text-muted)]">
+        iAgent · Powered by Vithena Financial · Confirm underwriting eligibility in each carrier’s current guide before submitting.
       </footer>
 
       {showApplyModal ? (
@@ -703,10 +576,8 @@ function AuthModal({
   const [inviteError, setInviteError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
   const [needsFirstAdmin, setNeedsFirstAdmin] = useState(false);
 
-  // Ask backend whether first account will receive automatic Admin access
   useEffect(() => {
     if (!cloudAvailable) return;
     let active = true;
@@ -721,7 +592,6 @@ function AuthModal({
     };
   }, [cloudAvailable]);
 
-  // Check invite code live as user types
   useEffect(() => {
     const code = inviteCode.trim().toUpperCase();
     if (!cloudAvailable || code.length < 4) return;
@@ -775,51 +645,50 @@ function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={onClose} />
+    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="absolute inset-0 bg-black/35 dark:bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <form
         onSubmit={submit}
-        className="relative z-10 w-full max-w-[460px] glass-elevated rounded-[30px] p-6 md:p-7 flex flex-col gap-4 animate-in max-h-[92vh] overflow-y-auto"
+        className="relative z-10 w-full max-w-[460px] glass-elevated rounded-t-[24px] sm:rounded-[24px] p-6 md:p-7 flex flex-col gap-5 animate-sheet max-h-[92dvh] overflow-y-auto safe-pb"
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl overflow-hidden flex items-center justify-center">
-              <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-full h-full rounded-xl object-cover" />
-            </div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-9 h-9 rounded-[11px] object-cover" />
             <div>
-              <h2 className="text-lg font-bold leading-none">
-                {mode === 'signup' ? 'Create Your iAgent Account' : 'Welcome Back'}
+              <h2 className="text-[18px] font-semibold leading-tight">
+                {mode === 'signup' ? 'Create account' : 'Welcome back'}
               </h2>
-              <p className="text-[11.5px] text-[var(--text-muted)] mt-1">
+              <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
                 {mode === 'signup'
-                  ? 'Start solo or join an upline team with an invite code.'
-                  : 'Sign in to sync your CRM, tasks & team sales.'}
+                  ? 'Start solo or join a team with an invite code.'
+                  : 'Sign in to sync your workspace.'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="glass-btn rounded-full p-2 cursor-pointer"
-            aria-label="Close auth modal"
+            className="w-8 h-8 rounded-full bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-full glass-subtle">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-[var(--bg-fill)]">
           <button
             type="button"
             onClick={() => {
               setMode('signup');
               setError('');
             }}
-            className={`rounded-full py-1.5 text-[12.5px] font-semibold cursor-pointer transition-all ${
-              mode === 'signup' ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
+            className={`rounded-[9px] py-2 text-[13px] font-medium cursor-pointer transition-all ${
+              mode === 'signup'
+                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                : 'text-[var(--text-secondary)]'
             }`}
           >
-            Create Account
+            Create account
           </button>
           <button
             type="button"
@@ -827,59 +696,59 @@ function AuthModal({
               setMode('login');
               setError('');
             }}
-            className={`rounded-full py-1.5 text-[12.5px] font-semibold cursor-pointer transition-all ${
-              mode === 'login' ? 'primary-glass-btn' : 'text-[var(--text-secondary)]'
+            className={`rounded-[9px] py-2 text-[13px] font-medium cursor-pointer transition-all ${
+              mode === 'login'
+                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                : 'text-[var(--text-secondary)]'
             }`}
           >
-            Log In
+            Log in
           </button>
         </div>
 
         {!cloudAvailable ? (
-          <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/35 text-[12px] text-[var(--text-primary)] leading-snug flex flex-col gap-2">
+          <div className="rounded-[16px] p-4 bg-[var(--bg-fill)] text-[13px] text-[var(--text-secondary)] leading-snug flex flex-col gap-2.5">
             <p>
-              You’re viewing the <strong>static GitHub Pages preview</strong>. To create real
-              accounts, save applications, and sync your team to PostgreSQL, open the live Railway
-              app:
+              You’re viewing the static preview. Open the live app to create real accounts and sync
+              to Postgres:
             </p>
             <a
               href={RAILWAY_APP_URL}
-              className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold text-center"
+              className="primary-glass-btn rounded-full px-4 py-2 text-[13px] font-medium text-center"
             >
-              Open Live iAgent App →
+              Open live iAgent app
             </a>
             <button
               type="button"
               onClick={onEnterDemo}
-              className="text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+              className="text-[12.5px] font-medium text-[var(--accent)] hover:underline cursor-pointer"
             >
-              Or explore the local interactive demo here
+              Or explore the interactive demo
             </button>
           </div>
         ) : mode === 'signup' && needsFirstAdmin ? (
-          <div className="rounded-2xl p-3 bg-emerald-500/12 border border-emerald-500/30 text-[12px] text-emerald-700 dark:text-emerald-300 font-medium leading-snug">
-            <strong>Agency Owner Setup:</strong> You’re the first account on this workspace — you
-            will automatically get full <strong>Admin Console</strong> access and skip the
-            onboarding gate.
+          <div className="rounded-[14px] p-3.5 pill-ok text-[12.5px] font-medium leading-snug">
+            Agency owner setup: you’re the first account on this workspace and will automatically
+            receive Admin Console access.
           </div>
         ) : null}
 
         {error ? (
-          <div className="rounded-2xl p-3 bg-rose-500/14 border border-rose-500/30 text-[12.5px] text-rose-500 font-medium">
+          <div className="rounded-[14px] p-3.5 pill-decline text-[13px] font-medium">
             {error}
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3.5">
           {mode === 'signup' ? (
             <div>
-              <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
-                Full Name *
+              <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+                Full name *
               </label>
               <input
                 required
                 className="glass-input"
-                placeholder="e.g., Jordan Vance"
+                placeholder="Jordan Vance"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -887,8 +756,8 @@ function AuthModal({
           ) : null}
 
           <div>
-            <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
-              Email Address *
+            <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+              Email address *
             </label>
             <input
               required
@@ -901,8 +770,8 @@ function AuthModal({
           </div>
 
           <div>
-            <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
-              Password * {mode === 'signup' ? <span className="text-[var(--text-muted)]">(min 8 chars)</span> : null}
+            <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+              Password * {mode === 'signup' ? <span className="text-[var(--text-muted)] font-normal">(min 8 characters)</span> : null}
             </label>
             <input
               required
@@ -919,18 +788,18 @@ function AuthModal({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
-                    Agency Name
+                  <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+                    Agency name
                   </label>
                   <input
                     className="glass-input"
                     value={agencyName}
                     onChange={(e) => setAgencyName(e.target.value)}
-                    placeholder="Your Agency / IMO"
+                    placeholder="Your agency"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
+                  <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
                     NPN (optional)
                   </label>
                   <input
@@ -943,8 +812,8 @@ function AuthModal({
               </div>
 
               <div>
-                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">
-                  Team Invite Code <span className="text-[var(--text-muted)]">(optional — joins your upline)</span>
+                <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+                  Team invite code <span className="text-[var(--text-muted)] font-normal">(optional)</span>
                 </label>
                 <input
                   className="glass-input uppercase tracking-wider"
@@ -957,14 +826,16 @@ function AuthModal({
                       setInviteError('');
                     }
                   }}
-                  placeholder="e.g., IAG-JV-A1B2C"
+                  placeholder="IAG-JV-A1B2C"
                 />
                 {inviteInfo ? (
-                  <p className="text-[11.5px] text-emerald-500 font-semibold mt-1">
-                    ✓ Joining {inviteInfo.uplineName}’s team ({inviteInfo.agencyName})
+                  <p className="text-[12.5px] text-[var(--status-ok)] font-medium mt-1.5">
+                    Joining {inviteInfo.uplineName}’s team ({inviteInfo.agencyName})
                   </p>
                 ) : inviteError ? (
-                  <p className="text-[11.5px] text-rose-500 font-medium mt-1">{inviteError}</p>
+                  <p className="text-[12.5px] text-[var(--status-danger)] font-medium mt-1.5">
+                    {inviteError}
+                  </p>
                 ) : null}
               </div>
             </>
@@ -974,23 +845,23 @@ function AuthModal({
         <button
           type="submit"
           disabled={loading}
-          className="primary-glass-btn rounded-full py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+          className="primary-glass-btn rounded-full h-11 text-[14px] font-medium cursor-pointer disabled:opacity-45"
         >
           {loading
             ? mode === 'signup'
-              ? 'Creating account...'
-              : 'Signing in...'
+              ? 'Creating account…'
+              : 'Signing in…'
             : mode === 'signup'
-            ? 'Create Account'
-            : 'Log In'}
+            ? 'Create account'
+            : 'Log in'}
         </button>
 
-        <div className="text-center text-[12px] text-[var(--text-muted)]">
+        <div className="text-center text-[12.5px] text-[var(--text-muted)]">
           Just browsing?{' '}
           <button
             type="button"
             onClick={onEnterDemo}
-            className="text-[var(--accent)] font-semibold hover:underline cursor-pointer"
+            className="text-[var(--accent)] font-medium hover:underline cursor-pointer"
           >
             Open interactive demo
           </button>
@@ -1003,50 +874,50 @@ function AuthModal({
 const SLIDES = [
   {
     id: 'ai',
-    label: 'AI Call Center',
-    badge: 'Live Voice · iAgent Voice Engine',
-    title: 'Automated Outbound Calling & Real-Time Transcripts',
-    desc: 'Place natural voice calls from your pipeline column, watch live answered status & ticking call timers, replay recordings, and sync full transcripts straight into CRM profiles.',
+    label: 'AI call center',
+    badge: 'Live voice engine',
+    title: 'Automated outbound calling and real-time transcripts',
+    desc: 'Place natural voice calls from your pipeline, track live status, replay recordings, and sync transcripts straight into CRM profiles.',
     metrics: [
-      { k: 'Avg Call', v: '3m 42s' },
-      { k: 'Positive Rate', v: '68%' },
-      { k: 'Auto-Sync', v: 'CRM Notes' },
+      { k: 'Avg call', v: '3m 42s' },
+      { k: 'Positive rate', v: '68%' },
+      { k: 'Auto-sync', v: 'CRM notes' },
     ],
   },
   {
     id: 'script',
-    label: 'Split-Screen Script',
-    badge: '10-Step Guided Flow',
-    title: 'Follow Your Script Side-by-Side With Every Contract',
-    desc: 'Translucent blurred dock with smooth step transitions, live client token fill-in, quick health checklist, keyboard shortcuts, and adjustable reading font size.',
+    label: 'Call script',
+    badge: '10-step guided flow',
+    title: 'Follow your script side by side with every contract',
+    desc: 'Translucent dock with smooth step transitions, live token fill-in, quick health checklist, and keyboard shortcuts.',
     metrics: [
-      { k: 'Stages', v: '10 Steps' },
+      { k: 'Stages', v: '10 steps' },
       { k: 'Shortcuts', v: '← / → / Esc' },
-      { k: 'Tokens', v: 'Live Fill' },
+      { k: 'Tokens', v: 'Live fill' },
     ],
   },
   {
     id: 'calendar',
-    label: 'Calendar & Tasks',
-    badge: 'Monthly View + Modal',
-    title: 'Every Callback Booked Straight Onto Your Schedule',
-    desc: 'Full monthly calendar grid with a right-side day agenda panel, pop-up appointment scheduler, and one-click AI callback booking linked directly to Tasks.',
+    label: 'Calendar',
+    badge: 'Monthly view',
+    title: 'Every callback booked straight onto your schedule',
+    desc: 'Monthly calendar grid with a day agenda panel, appointment scheduler, and one-click AI callback booking linked to Tasks.',
     metrics: [
       { k: 'View', v: 'Monthly' },
-      { k: 'Sync', v: 'Tasks Hub' },
-      { k: 'Booking', v: '1-Click' },
+      { k: 'Sync', v: 'Tasks hub' },
+      { k: 'Booking', v: '1-click' },
     ],
   },
   {
     id: 'rx',
-    label: '5-Carrier Rx Engine',
-    badge: 'Instant Eligibility',
-    title: 'Screen 35 Conditions & 226 Medications Live on the Call',
-    desc: 'Compare Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain in real time with Pivot Ladder placement and one-click e-App Copy Sheets.',
+    label: 'Rx engine',
+    badge: 'Instant eligibility',
+    title: 'Screen 35 conditions and 226 medications live',
+    desc: 'Compare Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain in real time with pivot placement and copy sheets.',
     metrics: [
       { k: 'Conditions', v: '35+' },
       { k: 'Medications', v: '226' },
-      { k: 'Carriers', v: '5 Live' },
+      { k: 'Carriers', v: '5 live' },
     ],
   },
 ];
@@ -1054,32 +925,28 @@ const SLIDES = [
 function BackOfficeSlideshow() {
   const [idx, setIdx] = useState(0);
   useEffect(() => {
-    const t = window.setInterval(() => setIdx((n) => (n + 1) % SLIDES.length), 4500);
+    const t = window.setInterval(() => setIdx((n) => (n + 1) % SLIDES.length), 5000);
     return () => window.clearInterval(t);
   }, []);
   const slide = SLIDES[idx];
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-            Inside the Back Office
-          </span>
-          <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
-            Sneak peek of your command center
-          </h2>
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">Inside the workspace</p>
+          <h2 className="type-title-1 mt-1">A calmer command center</h2>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1 p-1 rounded-[12px] bg-[var(--bg-fill)]">
           {SLIDES.map((s, i) => (
             <button
               key={s.id}
               type="button"
               onClick={() => setIdx(i)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`rounded-[9px] px-3.5 py-1.5 text-[12.5px] font-medium transition cursor-pointer ${
                 i === idx
-                  ? 'bg-emerald-500 text-slate-950 shadow'
-                  : 'border border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {s.label}
@@ -1088,29 +955,25 @@ function BackOfficeSlideshow() {
         </div>
       </div>
 
-      <GlassCard
-        key={slide.id}
-        className="p-6 sm:p-8 border border-emerald-400/20 bg-slate-950/65 animate-[fadeSlide_280ms_ease-out]"
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <GlassCard key={slide.id} className="p-6 sm:p-8 animate-in">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-3">
-            <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300">
+            <span className="pill-neutral inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-medium">
               {slide.badge}
             </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-white">{slide.title}</h3>
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{slide.desc}</p>
+            <h3 className="text-[22px] sm:text-[24px] font-semibold tracking-tight text-[var(--text-primary)]">
+              {slide.title}
+            </h3>
+            <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">{slide.desc}</p>
           </div>
-          <div className="lg:col-span-5 grid grid-cols-3 gap-3">
+          <ListGroup className="lg:col-span-5 grid grid-cols-3 divide-x divide-[var(--divider)]">
             {slide.metrics.map((m) => (
-              <div
-                key={m.k}
-                className="rounded-2xl border border-emerald-400/20 bg-black/40 p-3.5 text-center"
-              >
-                <div className="text-lg font-extrabold text-emerald-400">{m.v}</div>
-                <div className="mt-0.5 text-[11px] text-white/65">{m.k}</div>
+              <div key={m.k} className="p-4 text-center border-t-0">
+                <div className="text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">{m.v}</div>
+                <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">{m.k}</div>
               </div>
             ))}
-          </div>
+          </ListGroup>
         </div>
       </GlassCard>
     </section>
