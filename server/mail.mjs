@@ -214,7 +214,7 @@ export async function getUserGmailReadiness(pool, userId) {
       testSendVerifiedAt: null,
       testSendRecipient: '',
       testSendMessageId: '',
-      reason: 'Composio Gmail integration is awaiting server configuration (COMPOSIO_API_KEY).',
+      reason: 'Google Mail integration is awaiting administrator setup.',
     };
   }
   if (!pool || !userId) {
@@ -576,7 +576,7 @@ export async function getCampaignEmailReadiness(pool, ownerId) {
       missingEnv: cfg.missingEnv,
       testSendVerified: false,
       testSendVerifiedAt: null,
-      reason: 'Composio Gmail integration is awaiting server configuration (COMPOSIO_API_KEY).',
+      reason: 'Google Mail integration is awaiting administrator setup.',
     };
   }
   const conn = await getStoredComposioConnection(pool, ownerId, 'gmail').catch(() => null);
@@ -828,29 +828,23 @@ export async function sendCampaignEmail(
   };
 }
 
-export function buildGmailSetupGuide(appOrigin) {
+export function buildGmailSetupGuide(_appOrigin) {
   return {
     id: 'gmail-composio-mcp',
     title: 'Connect Gmail via Google',
-    subtitle: 'Per-user OAuth connection. Your password and tokens are never stored in iAgent or exposed to the browser.',
+    subtitle: 'Secure sign-in with Google. Your password and access tokens are never exposed to the browser.',
     steps: [
       {
-        title: '1. Configure Composio in your server environment',
-        body: 'Set COMPOSIO_API_KEY and COMPOSIO_GMAIL_AUTH_CONFIG_ID on Railway. Create a Gmail Auth Config in Composio Dashboard with least-privilege scopes (read, compose, modify labels).',
-        copyValue: { label: 'Required env var names', value: 'COMPOSIO_API_KEY, COMPOSIO_GMAIL_AUTH_CONFIG_ID' },
+        title: '1. Enable Google Mail in your workspace',
+        body: 'Ask your workspace administrator to activate Google Mail integration if it is not enabled yet.',
       },
       {
-        title: '2. Register the OAuth callback URL (if using custom Google OAuth)',
-        body: 'If you bring your own Google Cloud OAuth client inside Composio, enable the Gmail API and add the Composio callback URI.',
-        copyValue: { label: 'App callback URI', value: `${appOrigin}/api/mail/gmail/callback` },
+        title: '2. Click "Connect Gmail" to authorize your personal mailbox',
+        body: 'Each agent authorizes their own Gmail account privately via Google’s secure sign-in screen. Access stays strictly scoped to your iAgent login.',
       },
       {
-        title: '3. Click "Connect Gmail" to authorize your personal mailbox',
-        body: 'Each agent authorizes their own Gmail account privately via Composio’s hosted OAuth screen. Access stays strictly scoped to your iAgent login.',
-      },
-      {
-        title: '4. Read, triage, and send directly from Unified Inbox',
-        body: 'Once connected, Composio enables Gmail tools to sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
+        title: '3. Read, triage, and send directly from Unified Inbox',
+        body: 'Once connected, sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
       },
     ],
     requestedScopes: COMPOSIO_TOOLKITS.gmail.requestedScopes,

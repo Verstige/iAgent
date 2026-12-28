@@ -526,6 +526,94 @@ input[type="range"].ios-slider::-webkit-slider-thumb {
   cursor: pointer;
 }
 
+/* CoachAI / Assistant — Liquid Glass typing bubble & streaming feel */
+@keyframes coachTypingDot {
+  0%, 60%, 100% {
+    transform: translateY(0) scale(0.88);
+    opacity: 0.42;
+  }
+  30% {
+    transform: translateY(-4px) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes coachBubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes coachDetailsIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes coachCaret {
+  0%, 45% {
+    opacity: 0.9;
+  }
+  55%, 100% {
+    opacity: 0.15;
+  }
+}
+
+.coach-typing-dot {
+  animation: coachTypingDot 1.25s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.coach-bubble-in {
+  animation: coachBubbleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.coach-details-in {
+  animation: coachDetailsIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.coach-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: coachCaret 0.9s ease-in-out infinite;
+}
+
+.coach-sheet-glass {
+  background: color-mix(in srgb, var(--glass-bg-elevated) 88%, transparent);
+  backdrop-filter: blur(36px) saturate(165%);
+  -webkit-backdrop-filter: blur(36px) saturate(165%);
+  box-shadow: var(--glass-specular), -12px 0 40px rgba(15, 23, 42, 0.18);
+}
+
+.coach-assistant-bubble {
+  background: color-mix(in srgb, var(--glass-bg-subtle) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: var(--glass-specular), 0 4px 18px rgba(15, 23, 42, 0.06);
+}
+
+.coach-orb-glow {
+  box-shadow:
+    var(--glass-specular),
+    0 8px 24px color-mix(in srgb, var(--accent) 32%, transparent),
+    0 2px 8px rgba(15, 23, 42, 0.16);
+}
+
 /* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,

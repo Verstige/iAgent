@@ -1704,7 +1704,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                         <button
                           type="button"
                           disabled
-                          title="Add WHOP_PLAN_*_URL in Railway variables to enable Whop checkout"
+                          title="Checkout is temporarily unavailable. Contact your administrator."
                           className="inline-flex w-full items-center justify-center rounded-full bg-[var(--bg-fill)] px-4 h-9 text-[13px] font-medium text-[var(--text-muted)] opacity-60 cursor-not-allowed"
                         >
                           Whop checkout unavailable

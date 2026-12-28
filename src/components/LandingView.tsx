@@ -285,13 +285,13 @@ export function LandingView({
               },
               {
                 Icon: Bot,
-                title: 'Local iAgent assistant',
-                desc: 'Ask about clients, overdue tasks, AP, medications, objections, or chargebacks with instant local answers.',
+                title: 'iAgent AI & CoachAI',
+                desc: 'Ask about clients, overdue tasks, AP, medications, objections, or chargebacks with instant answers and Growth coaching.',
               },
               {
                 Icon: Lock,
                 title: 'Cloud accounts & security',
-                desc: 'Isolated workspaces backed by Postgres, scrypt hashing, and HttpOnly sessions.',
+                desc: 'Isolated workspaces with encrypted sign-in, protected sessions, and strict per-agent data privacy.',
               },
             ].map(({ Icon, title, desc }) => (
               <div key={title} className="flex flex-col gap-3">

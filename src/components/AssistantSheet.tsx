@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bot,
   ClipboardCopy,
+  Lock,
   RotateCcw,
   Send,
+  ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { ASSISTANT_QUICK_PROMPTS } from '../data/insuranceKnowledge';
@@ -16,12 +19,65 @@ import {
   type AssistantReply,
 } from '../utils/assistantEngine';
 
+type SheetAction =
+  | AssistantAction
+  | {
+      label: string;
+      type: 'open_permissions' | 'start_focus' | 'create_task' | 'schedule_call' | 'create_goal';
+      payload?: Record<string, unknown>;
+    };
+
+type SheetAssistantMessage = Omit<AssistantReply, 'actions'> & {
+  actions?: SheetAction[];
+  /** When true, body text is streaming in with a human-paced reveal */
+  streaming?: boolean;
+};
+
 type ChatItem =
   | { id: string; role: 'user'; text: string; timestamp: string }
-  | AssistantReply;
+  | SheetAssistantMessage;
+
+type CoachSnapshotMeta = {
+  momentumScore?: number;
+  headline?: string;
+  enabledCount?: number;
+  totalSources?: number;
+};
+
+const COACH_QUICK_PROMPTS = [
+  {
+    group: 'Coaching & Account',
+    prompts: [
+      'Give me a daily briefing',
+      'Summarize my business & AP',
+      'Who is pending underwriting?',
+      'What are my overdue tasks?',
+      'What can you access?',
+    ],
+  },
+  {
+    group: 'Underwriting & Scripts',
+    prompts: [
+      'What if a client takes Eliquis?',
+      'Client says I need to think about it',
+      'Explain the Pivot Ladder',
+      'Explain chargebacks',
+    ],
+  },
+];
+
+const TYPING_STATUSES = [
+  'Thinking…',
+  'Reviewing context…',
+  'Drafting response…',
+];
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 function RichText({ text }: { text: string }) {
-  // Lightweight inline bold & italic renderer (safe, no dangerouslySetInnerHTML)
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return (
     <>
@@ -46,66 +102,500 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-export function AssistantSheet({
-  context,
-  onNavigate,
-  onOpenClient,
-  onToast,
-}: {
-  context: AssistantContext;
-  onNavigate: (tab: AppTab) => void;
-  onOpenClient: (clientId: string) => void;
-  onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<ChatItem[]>(() => [
-    {
-      id: 'welcome',
+function normalizeServerAction(raw: unknown): SheetAction | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const a = raw as { type?: string; label?: string; payload?: Record<string, unknown>; clientId?: string; tab?: AppTab; text?: string };
+  const label = String(a.label || 'Open').trim();
+  const payload = a.payload && typeof a.payload === 'object' ? a.payload : {};
+  if (a.type === 'navigate' && (payload.tab || a.tab)) {
+    return { label, type: 'navigate', tab: (payload.tab || a.tab) as AppTab };
+  }
+  if (a.type === 'open_client' && (payload.clientId || a.clientId)) {
+    return { label, type: 'open_client', clientId: String(payload.clientId || a.clientId) };
+  }
+  if (a.type === 'copy_text' && (payload.text || a.text)) {
+    return { label, type: 'copy_text', text: String(payload.text || a.text) };
+  }
+  if (a.type === 'open_permissions') {
+    return { label, type: 'open_permissions', payload };
+  }
+  if (a.type === 'start_focus') {
+    return { label, type: 'start_focus', payload };
+  }
+  if (a.type === 'create_task' || a.type === 'schedule_call' || a.type === 'create_goal') {
+    return { label, type: a.type, payload };
+  }
+  return null;
+}
+
+/**
+ * Checks ONLY static insurance reference material (meds, conditions, carriers, scripts,
+ * objections, Pivot Ladder, chargebacks). Never reads client, task, or team records.
+ */
+function matchStaticInsuranceReference(question: string, ctx: AssistantContext): AssistantReply | null {
+  const ql = question.toLowerCase();
+  if (/\b(my business|my ap|total ap|pipeline|commission|override|earnings|sales|stats|analytics|book of business|top producer|leaderboard|downline|team|pending|underwriting|submitted|task|tasks|overdue|reminder|schedule|due today|permission|access|briefing|daily|goal|focus|motivat|slump|burnout)\b/.test(ql)) {
+    return null;
+  }
+  const emptyCtx: AssistantContext = {
+    settings: ctx.settings,
+    clients: [],
+    tasks: [],
+    team: [],
+    activeUser: ctx.activeUser,
+    downlineIds: new Set(),
+  };
+  const reply = answerAssistantQuestion(question, emptyCtx);
+  // Generic fallback title means no static reference match
+  if (reply.title === 'I can help with your entire book & insurance questions') {
+    return null;
+  }
+  return reply;
+}
+
+function buildWelcomeMessage(firstName: string, isCoach: boolean, snap: CoachSnapshotMeta | null): SheetAssistantMessage {
+  if (isCoach) {
+    const permLine =
+      snap && typeof snap.enabledCount === 'number'
+        ? snap.enabledCount === 0
+          ? 'All account sources are currently **off** for privacy — enable any you want in **AI Permissions**.'
+          : `Connected to **${snap.enabledCount}/${snap.totalSources ?? 8}** permission-scoped sources${typeof snap.momentumScore === 'number' ? ` · Momentum **${snap.momentumScore}/100**` : ''}.`
+        : 'I read only the account data you allow in **AI Permissions**.';
+    return {
+      id: `welcome-${Date.now()}`,
       role: 'assistant',
-      title: `Hey ${context.activeUser.name.split(' ')[0]} — I’m iAgent AI`,
-      badge: '100% Local · No API',
-      body: 'Ask me **anything** about insurance, objections, scripts, medications, carriers—or ask directly about **your clients, overdue tasks, AP, commissions, and team sales**.',
+      title: `Hey ${firstName} — I’m CoachAI`,
+      badge: 'Growth Coach',
+      body: `${permLine} Ask me for daily briefings, pipeline coaching, follow-up drafts, objections, medications, carriers, or focus sprints.`,
+      actions:
+        snap?.enabledCount === 0
+          ? [{ label: 'Manage AI Permissions', type: 'open_permissions' }]
+          : undefined,
       followUps: [
+        'Give me a daily briefing',
         'Summarize my business & AP',
-        'Who is pending underwriting?',
         'What if a client takes Eliquis?',
         'Client says I need to think about it',
       ],
       timestamp: new Date().toISOString(),
-    },
+    };
+  }
+  return {
+    id: `welcome-${Date.now()}`,
+    role: 'assistant',
+    title: `Hey ${firstName} — I’m iAgent Assistant`,
+    badge: 'iAgent AI',
+    body: 'Ask me **anything** about insurance, objections, scripts, medications, carriers—or check your **clients, overdue tasks, AP, commissions, and team sales**.',
+    followUps: [
+      'Summarize my business & AP',
+      'Who is pending underwriting?',
+      'What if a client takes Eliquis?',
+      'Client says I need to think about it',
+    ],
+    timestamp: new Date().toISOString(),
+  };
+}
+
+export function AssistantSheet({
+  context,
+  hasCoachAccess = false,
+  isCloud = false,
+  onNavigate,
+  onOpenClient,
+  onOpenSettings,
+  onToast,
+}: {
+  context: AssistantContext;
+  hasCoachAccess?: boolean;
+  isCloud?: boolean;
+  onNavigate: (tab: AppTab) => void;
+  onOpenClient: (clientId: string) => void;
+  onOpenSettings?: () => void;
+  onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
+}) {
+  const firstName = context.activeUser.name.split(' ')[0] || 'Agent';
+  const isCoach = Boolean(hasCoachAccess);
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState('');
+  const [coachSnap, setCoachSnap] = useState<CoachSnapshotMeta | null>(null);
+  const [messages, setMessages] = useState<ChatItem[]>(() => [
+    buildWelcomeMessage(firstName, isCoach, null),
   ]);
+  const [isTyping, setIsTyping] = useState(false);
+  const [typingStatusIdx, setTypingStatusIdx] = useState(0);
+  const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
+  const [streamedText, setStreamedText] = useState('');
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const timersRef = useRef<number[]>([]);
+  const reqIdRef = useRef(0);
+  const autoFollowRef = useRef(true);
+  const historyLoadedRef = useRef(false);
+
+  const clearTimers = useCallback(() => {
+    for (const t of timersRef.current) {
+      window.clearTimeout(t);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((x) => x !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
 
   useEffect(() => {
-    if (open && scrollRef.current) {
+    return () => clearTimers();
+  }, [clearTimers]);
+
+  // Allow other screens (like LiveCoach or Home) to open the unified sheet
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener('open-assistant', onOpen);
+    return () => window.removeEventListener('open-assistant', onOpen);
+  }, []);
+
+  // Re-initialize welcome card if plan tier switches (e.g., billing loaded)
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].id.startsWith('welcome')) {
+        return [buildWelcomeMessage(firstName, isCoach, coachSnap)];
+      }
+      return prev;
+    });
+  }, [isCoach, firstName, coachSnap]);
+
+  // Load CoachAI snapshot & chat history for Growth+ users in cloud mode
+  useEffect(() => {
+    if (!open || !isCoach || !isCloud) return;
+    let active = true;
+
+    fetch('/api/coach/snapshot', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        const enabled = Array.isArray(d.context?.permissions?.enabledSources)
+          ? d.context.permissions.enabledSources.length
+          : undefined;
+        const disabled = Array.isArray(d.context?.permissions?.disabledSources)
+          ? d.context.permissions.disabledSources.length
+          : undefined;
+        setCoachSnap({
+          momentumScore: typeof d.snapshot?.momentumScore === 'number' ? d.snapshot.momentumScore : undefined,
+          headline: typeof d.snapshot?.headline === 'string' ? d.snapshot.headline : undefined,
+          enabledCount: enabled,
+          totalSources: enabled !== undefined && disabled !== undefined ? enabled + disabled : 8,
+        });
+      })
+      .catch(() => {});
+
+    if (!historyLoadedRef.current) {
+      historyLoadedRef.current = true;
+      fetch('/api/coach/messages?sessionId=coach_sheet', { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !Array.isArray(d?.messages) || d.messages.length === 0) return;
+          const hydrated: ChatItem[] = d.messages.slice(-20).map((m: {
+            id: string;
+            role: string;
+            content: string;
+            meta?: { title?: string; badge?: string; bullets?: string[]; script?: string | null; actions?: unknown[]; followUps?: string[] };
+            createdAt?: string;
+          }) => {
+            if (m.role === 'user') {
+              return {
+                id: m.id,
+                role: 'user' as const,
+                text: m.content,
+                timestamp: m.createdAt || new Date().toISOString(),
+              };
+            }
+            const parsedActions = Array.isArray(m.meta?.actions)
+              ? m.meta!.actions.map(normalizeServerAction).filter((x): x is SheetAction => Boolean(x))
+              : undefined;
+            return {
+              id: m.id,
+              role: 'assistant' as const,
+              title: m.meta?.title || 'CoachAI',
+              badge: m.meta?.badge || 'CoachAI',
+              body: m.content,
+              bullets: Array.isArray(m.meta?.bullets) && m.meta!.bullets.length > 0 ? m.meta!.bullets : undefined,
+              script: m.meta?.script || undefined,
+              actions: parsedActions && parsedActions.length > 0 ? parsedActions : undefined,
+              followUps: Array.isArray(m.meta?.followUps) && m.meta!.followUps.length > 0 ? m.meta!.followUps : undefined,
+              timestamp: m.createdAt || new Date().toISOString(),
+            };
+          });
+          setMessages((prev) => {
+            // Only replace welcome message if user hasn't started chatting yet
+            if (prev.length === 1 && prev[0].id.startsWith('welcome')) {
+              return [prev[0], ...hydrated];
+            }
+            return prev;
+          });
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [open, isCoach, isCloud]);
+
+  // Smart scroll following
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    autoFollowRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+  };
+
+  useEffect(() => {
+    if (open && autoFollowRef.current && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, open]);
+  }, [messages, open, isTyping, streamedText]);
 
-  const ask = (text: string) => {
+  // Cycle gentle status text while typing bubble stays visible
+  useEffect(() => {
+    if (!isTyping) {
+      setTypingStatusIdx(0);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setTypingStatusIdx((i) => (i + 1) % TYPING_STATUSES.length);
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [isTyping]);
+
+  // Focus input on open
+  useEffect(() => {
+    if (open && window.innerWidth >= 768) {
+      const t = window.setTimeout(() => inputRef.current?.focus(), 180);
+      return () => window.clearTimeout(t);
+    }
+  }, [open]);
+
+  const finishStreamingImmediately = useCallback((msgId: string) => {
+    clearTimers();
+    setStreamingMsgId(null);
+    setStreamedText('');
+    setMessages((prev) =>
+      prev.map((m) => (m.id === msgId && m.role === 'assistant' ? { ...m, streaming: false } : m))
+    );
+  }, [clearTimers]);
+
+  const streamAssistantReply = useCallback(
+    (reply: SheetAssistantMessage, myReqId: number) => {
+      if (myReqId !== reqIdRef.current) return;
+      setIsTyping(false);
+
+      if (prefersReducedMotion() || !reply.body) {
+        setMessages((prev) => [...prev, { ...reply, streaming: false }]);
+        return;
+      }
+
+      const fullText = reply.body;
+      const tokens = fullText.match(/\S+\s*|\n+/g) || [fullText];
+      setMessages((prev) => [...prev, { ...reply, streaming: true }]);
+      setStreamingMsgId(reply.id);
+      setStreamedText('');
+
+      let idx = 0;
+      const step = () => {
+        if (myReqId !== reqIdRef.current) return;
+        // Larger responses stream slightly faster so pacing stays comfortable
+        const chunkSize = tokens.length > 60 ? 2 : 1;
+        const nextIdx = Math.min(tokens.length, idx + chunkSize);
+        const chunk = tokens.slice(idx, nextIdx).join('');
+        idx = nextIdx;
+        setStreamedText(tokens.slice(0, idx).join(''));
+
+        if (idx >= tokens.length) {
+          schedule(() => {
+            if (myReqId !== reqIdRef.current) return;
+            setStreamingMsgId(null);
+            setStreamedText('');
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === reply.id && m.role === 'assistant' ? { ...m, streaming: false } : m
+              )
+            );
+          }, 120);
+          return;
+        }
+
+        // Natural human pacing: pause briefly on sentence boundaries and line breaks
+        let delay = 22 + Math.floor(Math.random() * 18);
+        if (/\n/.test(chunk)) delay += 70;
+        else if (/[.!?]\s*$/.test(chunk)) delay += 85;
+        else if (/[,;:]\s*$/.test(chunk)) delay += 35;
+        schedule(step, delay);
+      };
+
+      schedule(step, 55);
+    },
+    [schedule]
+  );
+
+  const ask = async (text: string) => {
     const clean = text.trim();
     if (!clean) return;
+
+    // Cancel any in-progress reveal cleanly so messages stay ordered
+    if (streamingMsgId) {
+      finishStreamingImmediately(streamingMsgId);
+    } else {
+      clearTimers();
+    }
+
+    const myReqId = ++reqIdRef.current;
+    autoFollowRef.current = true;
     const userMsg: ChatItem = {
-      id: `usr-${Date.now().toString(36)}`,
+      id: `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       role: 'user',
       text: clean,
       timestamp: new Date().toISOString(),
     };
-    const reply = answerAssistantQuestion(clean, context);
-    setMessages((prev) => [...prev, userMsg, reply]);
+    setMessages((prev) => [...prev, userMsg]);
     setInput('');
+
+    const reduced = prefersReducedMotion();
+    const minPauseMs = reduced ? 0 : 680 + Math.floor(Math.random() * 340);
+    const startTs = Date.now();
+
+    // Natural beat before typing bubble appears
+    if (reduced) {
+      setIsTyping(true);
+    } else {
+      schedule(() => {
+        if (myReqId === reqIdRef.current) setIsTyping(true);
+      }, 160);
+    }
+
+    let finalReply: SheetAssistantMessage | null = null;
+
+    if (isCoach && isCloud) {
+      try {
+        const res = await fetch('/api/coach/chat', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: clean, sessionId: 'coach_sheet' }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.message) {
+          const m = data.message;
+          const serverActions = Array.isArray(m.meta?.actions)
+            ? m.meta.actions.map(normalizeServerAction).filter((x: SheetAction | null): x is SheetAction => Boolean(x))
+            : [];
+          finalReply = {
+            id: m.id || `coach-${Date.now().toString(36)}`,
+            role: 'assistant',
+            title: m.meta?.title || 'CoachAI',
+            badge: m.meta?.badge || 'CoachAI',
+            body: String(m.content || ''),
+            bullets: Array.isArray(m.meta?.bullets) && m.meta.bullets.length > 0 ? m.meta.bullets : undefined,
+            script: m.meta?.script || undefined,
+            actions: serverActions.length > 0 ? serverActions : undefined,
+            followUps: Array.isArray(m.meta?.followUps) && m.meta.followUps.length > 0 ? m.meta.followUps : undefined,
+            timestamp: m.createdAt || new Date().toISOString(),
+          };
+          // If server gave generic greeting & user asked a pure static insurance question (no account data!), enrich with static guide
+          if (finalReply.title === 'CoachAI is ready') {
+            const ref = matchStaticInsuranceReference(clean, context);
+            if (ref) {
+              finalReply = {
+                ...ref,
+                id: finalReply.id,
+                badge: ref.badge || 'CoachAI Guide',
+              };
+            }
+          }
+        } else if (res.status === 403) {
+          finalReply = {
+            id: `upgrade-${Date.now().toString(36)}`,
+            role: 'assistant',
+            title: 'Upgrade to CoachAI',
+            badge: 'Growth · $99/mo',
+            body: 'Full CoachAI account & profile coaching is included with **Growth ($99/mo)** and above.',
+            actions: [{ label: 'Compare Plans in Billing', type: 'navigate', tab: 'billing' }],
+            timestamp: new Date().toISOString(),
+          };
+        }
+      } catch {
+        // Fallback below only uses static insurance reference (never bypasses account permissions!)
+      }
+
+      if (!finalReply) {
+        const ref = matchStaticInsuranceReference(clean, context);
+        finalReply = ref
+          ? { ...ref, badge: ref.badge || 'CoachAI Guide' }
+          : {
+              id: `fallback-${Date.now().toString(36)}`,
+              role: 'assistant',
+              title: 'CoachAI couldn’t reach your account right now',
+              badge: 'Connection',
+              body: 'Check your connection and try again in a moment. You can still ask me about medications, conditions, carriers, scripts, or objections.',
+              followUps: ['What if a client takes Eliquis?', 'Explain the Pivot Ladder', 'Client says I need to think about it'],
+              timestamp: new Date().toISOString(),
+            };
+      }
+    } else if (isCoach) {
+      // Demo / non-cloud Growth preview: uses workspace data + coaching framing
+      const basic = answerAssistantQuestion(clean, context);
+      finalReply = {
+        ...basic,
+        badge: basic.badge === 'iAgent AI' ? 'CoachAI' : basic.badge,
+      };
+    } else {
+      // Below Growth: basic assistant
+      finalReply = answerAssistantQuestion(clean, context);
+    }
+
+    if (myReqId !== reqIdRef.current) return;
+    const elapsed = Date.now() - startTs;
+    const remaining = Math.max(0, minPauseMs - elapsed);
+    const replyToShow = finalReply;
+
+    if (remaining === 0) {
+      streamAssistantReply(replyToShow, myReqId);
+    } else {
+      schedule(() => streamAssistantReply(replyToShow, myReqId), remaining);
+    }
   };
 
-  const handleAction = async (action: AssistantAction) => {
-    if (action.type === 'navigate' && action.tab) {
+  const handleAction = async (action: SheetAction) => {
+    if (action.type === 'navigate' && 'tab' in action && action.tab) {
       onNavigate(action.tab);
       setOpen(false);
-    } else if (action.type === 'open_client' && action.clientId) {
+    } else if (action.type === 'open_client' && 'clientId' in action && action.clientId) {
       onOpenClient(action.clientId);
       setOpen(false);
-    } else if (action.type === 'copy_text' && action.text) {
+    } else if (action.type === 'open_permissions') {
+      setOpen(false);
+      if (onOpenSettings) {
+        onOpenSettings();
+      } else {
+        onToast('Open Settings → AI Permissions', 'Choose which sources CoachAI may read.', 'info');
+      }
+    } else if (action.type === 'start_focus') {
+      onNavigate('home');
+      setOpen(false);
+      onToast('Ready for your focus sprint', 'Start the 25-minute Focus block on Home.', 'info');
+    } else if (action.type === 'create_task' || action.type === 'schedule_call') {
+      onNavigate('tasks');
+      setOpen(false);
+      onToast('Opening Tasks', 'Add your follow-up reminder or call block here.', 'info');
+    } else if (action.type === 'create_goal') {
+      onNavigate('home');
+      setOpen(false);
+      onToast('Opening Goals', 'Track your target in Live Coach on Home.', 'info');
+    } else if (action.type === 'copy_text' && 'text' in action && action.text) {
       try {
         await navigator.clipboard.writeText(action.text);
         onToast('Copied to clipboard', 'Ready to paste into SMS or call notes.', 'success');
@@ -116,67 +606,107 @@ export function AssistantSheet({
   };
 
   const resetChat = () => {
-    setMessages([
-      {
-        id: `welcome-${Date.now()}`,
-        role: 'assistant',
-        title: `Fresh chat — ${context.activeUser.name.split(' ')[0]}`,
-        badge: '100% Local',
-        body: 'Ask about your book of business, any team member, a medication, or any insurance question.',
-        followUps: [
-          'Summarize my business & AP',
-          'Who is my top producer?',
-          'Explain chargebacks',
-        ],
-        timestamp: new Date().toISOString(),
-      },
-    ]);
+    reqIdRef.current += 1;
+    clearTimers();
+    setIsTyping(false);
+    setStreamingMsgId(null);
+    setStreamedText('');
+    setMessages([buildWelcomeMessage(firstName, isCoach, coachSnap)]);
   };
+
+  const promptLibrary = useMemo(
+    () => (isCoach ? COACH_QUICK_PROMPTS : ASSISTANT_QUICK_PROMPTS),
+    [isCoach]
+  );
+
+  const headerSubtitle = isCoach
+    ? coachSnap && typeof coachSnap.enabledCount === 'number'
+      ? `Your account & sales coach · ${coachSnap.enabledCount}/${coachSnap.totalSources ?? 8} sources`
+      : 'Your account & sales coach'
+    : 'Your insurance & CRM helper';
 
   return (
     <>
-      {/* Persistent Floating Liquid Glass AI Orb — tucked beside Menu pill on mobile so it never covers Continue/form actions */}
+      {/* Persistent Floating Liquid Glass Orb */}
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+64px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-11 h-11 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group shadow-[var(--shadow-md)]"
-          aria-label="Open Assistant"
-          title="Assistant"
+          className={`fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+64px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-11 h-11 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group ${isCoach ? 'coach-orb-glow' : 'shadow-[var(--shadow-md)]'}`}
+          aria-label={isCoach ? 'Open CoachAI' : 'Open Assistant'}
+          title={isCoach ? 'CoachAI' : 'iAgent Assistant'}
         >
-          <Bot className="w-5 h-5 md:w-4 md:h-4" />
-          <span className="hidden md:inline text-[13px] font-medium">Assistant</span>
+          {isCoach ? (
+            <Sparkles className="w-5 h-5 md:w-4 md:h-4" />
+          ) : (
+            <Bot className="w-5 h-5 md:w-4 md:h-4" />
+          )}
+          <span className="hidden md:inline text-[13px] font-medium">
+            {isCoach ? 'CoachAI' : 'Assistant'}
+          </span>
         </button>
       ) : null}
 
-      {/* Slide-Over Chat Sheet */}
+      {/* Liquid Glass Slide-Over Chat Sheet */}
       {open ? (
         <div className="fixed inset-0 z-[80] flex justify-end">
           <div
-            className="absolute inset-0 bg-slate-950/40 backdrop-blur-[5px]"
+            className="absolute inset-0 bg-slate-950/38 backdrop-blur-[6px]"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-[440px] h-full glass-elevated border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isCoach ? 'CoachAI' : 'iAgent Assistant'}
+            className="relative z-10 w-full max-w-[448px] h-full coach-sheet-glass border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet"
+          >
             {/* Header */}
             <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-[11px] bg-[var(--bg-fill)] text-[var(--text-primary)] flex items-center justify-center shrink-0">
-                  <Bot className="w-4 h-4" />
+                <div
+                  className={`w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 ${
+                    isCoach
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25'
+                      : 'bg-[var(--bg-fill)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isCoach ? <Sparkles className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[15px] font-semibold leading-tight">iAgent Assistant</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[15px] font-semibold leading-tight">
+                      {isCoach ? 'CoachAI' : 'iAgent Assistant'}
+                    </p>
+                    {isCoach ? (
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                        Growth
+                      </span>
+                    ) : null}
+                  </div>
                   <p className="text-[12px] text-[var(--text-muted)] mt-0.5 truncate">
-                    Local engine · {context.clients.length} clients indexed
+                    {headerSubtitle}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                {isCoach ? (
+                  <button
+                    type="button"
+                    onClick={() => handleAction({ label: 'Manage AI Permissions', type: 'open_permissions' })}
+                    className="glass-btn rounded-full p-2 cursor-pointer"
+                    title="AI Permissions"
+                    aria-label="Manage AI Permissions"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={resetChat}
                   className="glass-btn rounded-full p-2 cursor-pointer"
                   title="New chat"
+                  aria-label="New chat"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
@@ -184,41 +714,89 @@ export function AssistantSheet({
                   type="button"
                   onClick={() => setOpen(false)}
                   className="glass-btn rounded-full p-2 cursor-pointer"
-                  aria-label="Close AI Assistant"
+                  aria-label={isCoach ? 'Close CoachAI' : 'Close Assistant'}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
+            {/* Subtle Growth Upsell Banner for Below-Growth Users */}
+            {!isCoach ? (
+              <div className="px-4 pt-3">
+                <div className="coach-assistant-bubble rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0 mt-0.5">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-[var(--text-primary)] leading-tight flex items-center gap-1.5">
+                        Unlock CoachAI
+                        <Lock className="w-3 h-3 text-[var(--text-muted)]" />
+                      </p>
+                      <p className="text-[11.5px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Upgrade to Growth ($99/mo) for permission-scoped account coaching, daily briefings, live call cues &amp; goals.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate('billing');
+                      setOpen(false);
+                    }}
+                    className="primary-glass-btn rounded-full px-3 py-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Upgrade
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
+            <div
+              ref={scrollRef}
+              onScroll={handleScroll}
+              className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5"
+            >
               {messages.map((msg) => {
                 if (msg.role === 'user') {
                   return (
-                    <div key={msg.id} className="flex justify-end">
+                    <div key={msg.id} className="flex justify-end coach-bubble-in">
                       <div className="primary-glass-btn rounded-2xl rounded-br-md px-3.5 py-2.5 max-w-[85%] text-[13px] leading-snug">
                         {msg.text}
                       </div>
                     </div>
                   );
                 }
+
+                const isCurrentlyStreaming = msg.streaming && msg.id === streamingMsgId;
+                const visibleBody = isCurrentlyStreaming ? streamedText : msg.body;
+                const showExtras = !isCurrentlyStreaming;
+
                 return (
-                  <div key={msg.id} className="flex flex-col gap-2 max-w-[95%]">
-                    <div className="glass-subtle rounded-2xl rounded-bl-md p-3.5 flex flex-col gap-2">
+                  <div key={msg.id} className="flex flex-col gap-2 max-w-[95%] coach-bubble-in">
+                    <div
+                      className="coach-assistant-bubble rounded-2xl rounded-bl-md p-3.5 flex flex-col gap-2"
+                      onClick={() => {
+                        if (isCurrentlyStreaming) finishStreamingImmediately(msg.id);
+                      }}
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-[13.5px] font-bold">{msg.title}</h4>
                         {msg.badge ? (
-                          <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                          <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                             {msg.badge}
                           </span>
                         ) : null}
                       </div>
                       <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
-                        <RichText text={msg.body} />
+                        <RichText text={visibleBody} />
+                        {isCurrentlyStreaming ? <span className="coach-caret" aria-hidden="true" /> : null}
                       </p>
-                      {msg.bullets && msg.bullets.length > 0 ? (
-                        <ul className="space-y-1 text-[12px] text-[var(--text-secondary)] leading-snug">
+
+                      {showExtras && msg.bullets && msg.bullets.length > 0 ? (
+                        <ul className="space-y-1 text-[12px] text-[var(--text-secondary)] leading-snug coach-details-in">
                           {msg.bullets.map((b, i) => (
                             <li key={i} className="flex items-start gap-1.5">
                               <span className="text-[var(--accent)] mt-0.5">•</span>
@@ -229,13 +807,15 @@ export function AssistantSheet({
                           ))}
                         </ul>
                       ) : null}
-                      {msg.script ? (
-                        <div className="rounded-xl p-3 bg-[var(--accent-soft)]/70 border border-[var(--accent)]/20 text-[12px] italic leading-relaxed text-[var(--text-primary)]">
+
+                      {showExtras && msg.script ? (
+                        <div className="rounded-xl p-3 bg-[var(--accent-soft)]/70 border border-[var(--accent)]/20 text-[12px] italic leading-relaxed text-[var(--text-primary)] coach-details-in">
                           “{msg.script}”
                         </div>
                       ) : null}
-                      {msg.actions && msg.actions.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
+
+                      {showExtras && msg.actions && msg.actions.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5 pt-1 coach-details-in">
                           {msg.actions.map((act) => (
                             <button
                               key={act.label}
@@ -245,6 +825,8 @@ export function AssistantSheet({
                             >
                               {act.type === 'copy_text' ? (
                                 <ClipboardCopy className="w-3 h-3" />
+                              ) : act.type === 'open_permissions' ? (
+                                <ShieldCheck className="w-3 h-3" />
                               ) : (
                                 <ArrowRight className="w-3 h-3" />
                               )}
@@ -254,13 +836,14 @@ export function AssistantSheet({
                         </div>
                       ) : null}
                     </div>
-                    {msg.followUps && msg.followUps.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
+
+                    {showExtras && msg.followUps && msg.followUps.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 coach-details-in">
                         {msg.followUps.map((fp) => (
                           <button
                             key={fp}
                             type="button"
-                            onClick={() => ask(fp)}
+                            onClick={() => void ask(fp)}
                             className="rounded-full px-2.5 py-1 text-[12px] font-medium glass-subtle hover:border-[var(--accent)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
                           >
                             {fp}
@@ -272,12 +855,42 @@ export function AssistantSheet({
                 );
               })}
 
+              {/* Natural Liquid Glass Typing Bubble */}
+              {isTyping ? (
+                <div
+                  className="flex flex-col gap-1.5 max-w-[78%] coach-bubble-in"
+                  role="status"
+                  aria-live="polite"
+                  aria-label={isCoach ? 'CoachAI is typing' : 'Assistant is typing'}
+                >
+                  <div className="coach-assistant-bubble rounded-2xl rounded-bl-md px-4 py-3 inline-flex items-center gap-2.5 w-fit">
+                    <div className="flex items-center gap-1.5" aria-hidden="true">
+                      <span
+                        className="w-2 h-2 rounded-full bg-[var(--accent)] coach-typing-dot"
+                        style={{ animationDelay: '0ms' }}
+                      />
+                      <span
+                        className="w-2 h-2 rounded-full bg-[var(--accent)] coach-typing-dot"
+                        style={{ animationDelay: '160ms' }}
+                      />
+                      <span
+                        className="w-2 h-2 rounded-full bg-[var(--accent)] coach-typing-dot"
+                        style={{ animationDelay: '320ms' }}
+                      />
+                    </div>
+                    <span className="text-[12px] font-medium text-[var(--text-muted)]">
+                      {TYPING_STATUSES[typingStatusIdx]}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+
               {/* Prompt Suggestions Library on fresh chat */}
-              {messages.length === 1 ? (
-                <div className="flex flex-col gap-3 pt-2">
-                  {ASSISTANT_QUICK_PROMPTS.map((grp) => (
+              {messages.length === 1 && !isTyping ? (
+                <div className="flex flex-col gap-3 pt-1">
+                  {promptLibrary.map((grp) => (
                     <div key={grp.group} className="space-y-1.5">
-                      <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
                         {grp.group}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -285,7 +898,7 @@ export function AssistantSheet({
                           <button
                             key={p}
                             type="button"
-                            onClick={() => ask(p)}
+                            onClick={() => void ask(p)}
                             className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
                           >
                             {p}
@@ -302,13 +915,18 @@ export function AssistantSheet({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                ask(input);
+                void ask(input);
               }}
               className="p-3 border-t border-[var(--divider)] flex items-center gap-2 safe-pb"
             >
               <input
+                ref={inputRef}
                 className="glass-input flex-1 !rounded-full"
-                placeholder="Ask about insurance, meds, clients, AP, team..."
+                placeholder={
+                  isCoach
+                    ? 'Ask CoachAI about your account, calls, or scripts…'
+                    : 'Ask about insurance, meds, clients, AP, team…'
+                }
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
               />
@@ -316,7 +934,7 @@ export function AssistantSheet({
                 type="submit"
                 disabled={!input.trim()}
                 className="primary-glass-btn rounded-full w-10 h-10 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
-                aria-label="Send question"
+                aria-label="Send message"
               >
                 <Send className="w-4 h-4" />
               </button>

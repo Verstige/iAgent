@@ -485,6 +485,7 @@ export function formatBilling(row, user, affiliateState = null) {
     isPaid,
     hasProAccess: isOwner || isPaid || Boolean(override),
     hasOutreachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
+    hasCoachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
     unlimited: isOwner,
     monthlyCredits: effectiveCredits,
     creditsUsed: row.credits_used,
@@ -648,7 +649,7 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
 
       const stripe = getStripe();
       if (!stripe) {
-        return res.status(400).json({ error: 'Stripe is not configured yet. Add STRIPE_SECRET_KEY first.' });
+        return res.status(400).json({ error: 'Checkout is temporarily unavailable. Please contact your administrator.' });
       }
 
       const row = await ensureBillingRow(pool, req.user);

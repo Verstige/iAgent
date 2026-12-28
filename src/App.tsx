@@ -748,6 +748,7 @@ export default function App() {
   }, [walkthrough, activeUser.id]);
 
   const [hasPaidProAccess, setHasPaidProAccess] = useState(false);
+  const [hasCoachPlanAccess, setHasCoachPlanAccess] = useState(false);
 
   useEffect(() => {
     if (!isCloud || !activeUser?.id) return;
@@ -757,6 +758,7 @@ export default function App() {
       .then((d) => {
         if (!active || !d?.billing) return;
         setHasPaidProAccess(Boolean(d.billing.hasOutreachAccess));
+        setHasCoachPlanAccess(Boolean(d.billing.hasCoachAccess ?? d.billing.hasOutreachAccess));
         setHasAgencyOverride(d.billing.tierOverride === 'agency');
       })
       .catch(() => {});
@@ -767,6 +769,11 @@ export default function App() {
 
   const canSeeAiOutreach =
     hasPaidProAccess ||
+    activeUser.role === 'owner' ||
+    String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
+
+  const hasCoachAccess =
+    hasCoachPlanAccess ||
     activeUser.role === 'owner' ||
     String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
 
@@ -1693,8 +1700,11 @@ export default function App() {
           activeUser,
           downlineIds: businessMetrics.scopeIds,
         }}
+        hasCoachAccess={hasCoachAccess}
+        isCloud={isCloud}
         onNavigate={setTab}
         onOpenClient={handleOpenClient}
+        onOpenSettings={() => setShowSettings(true)}
         onToast={pushToast}
       />
 

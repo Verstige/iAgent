@@ -290,7 +290,7 @@ export function GmailConnectModal({
                       : !isCloud
                         ? 'Sign into your cloud iAgent account to authorize a live Gmail mailbox.'
                         : status.missingEnv.length
-                          ? `Admin must set: ${status.missingEnv.join(', ')}`
+                          ? 'Awaiting workspace administrator setup'
                           : 'Click Connect Gmail below to complete Google OAuth via Composio.'}
                   </p>
                 </div>

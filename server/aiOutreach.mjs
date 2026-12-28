@@ -1056,7 +1056,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
       const speed = Math.max(0.7, Math.min(1.2, Number(req.body?.speed) || 0.94));
       const stability = Math.max(0.2, Math.min(0.9, Number(req.body?.stability) || 0.42));
       if (!apiKey || !agentId || !voiceId) {
-        return res.status(400).json({ error: 'ELEVENLABS_API_KEY, agentId, and voiceId are required.' });
+        return res.status(400).json({ error: 'Voice integration configuration is incomplete. Contact your administrator.' });
       }
       const r = await fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(agentId)}`, {
         method: 'PATCH',

@@ -542,13 +542,13 @@ export function answerAssistantQuestion(
     };
   }
 
-  // 13. Smart fallback listing what the local assistant can do
+  // 13. Smart fallback listing what the assistant can do
   return {
     id,
     role: 'assistant',
     title: 'I can help with your entire book & insurance questions',
-    badge: 'Local AI',
-    body: `I run **100% locally inside iAgent** with zero external API. I didn't find an exact match for "${q}", so try asking about one of these:`,
+    badge: 'iAgent AI',
+    body: `I didn't find an exact match for "${q}", so try asking about one of these:`,
     bullets: [
       '**Your Business & CRM**: *"Summarize my business & AP"*, *"Who is pending underwriting?"*, *"Who is my top producer?"*, *"What are my overdue tasks?"*',
       '**Specific Client**: *"Tell me about Margaret"*, *"Draft a follow-up text for Sandra"*',

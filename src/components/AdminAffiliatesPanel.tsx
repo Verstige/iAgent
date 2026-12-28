@@ -315,12 +315,12 @@ export function AdminAffiliatesPanel({
                 <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
                 Whop Integration &amp; Webhook Safety
                 <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-medium ${whopStatus.apiConfigured && whopStatus.webhookSecretConfigured ? 'pill-ok' : 'pill-depends'}`}>
-                  {whopStatus.apiConfigured && whopStatus.webhookSecretConfigured ? 'Live' : 'Needs env config'}
+                  {whopStatus.apiConfigured && whopStatus.webhookSecretConfigured ? 'Live' : 'Setup pending'}
                 </span>
               </p>
               <p className="text-[12px] text-[var(--text-muted)] mt-1">
-                Stripe &amp; Whop webhooks enforce durable idempotency, HMAC signature verification, and refund/dispute reconciliation.
-                {whopStatus.missing.length > 0 ? ` Missing: ${whopStatus.missing.join(', ')}.` : ''}
+                Stripe &amp; Whop webhooks enforce durable idempotency, signature verification, and refund/dispute reconciliation.
+                {whopStatus.missing.length > 0 ? ' Awaiting payment provider setup.' : ''}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">

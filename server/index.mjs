@@ -115,7 +115,7 @@ function authRateLimit(req, res, next) {
 function requireDb(req, res, next) {
   if (!pool) {
     return res.status(503).json({
-      error: 'Cloud database is not configured on this server. Set DATABASE_URL to enable accounts.',
+      error: 'Cloud accounts are temporarily unavailable. Please try again shortly.',
     });
   }
   next();

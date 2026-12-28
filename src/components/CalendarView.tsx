@@ -891,10 +891,9 @@ export function CalendarView({
             </div>
             <ol className="space-y-2.5 text-[12.5px] text-[var(--text-secondary)]">
               <li className="rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] p-3">
-                <p className="font-semibold text-[var(--text-primary)]">1. Server Environment Variables (Admin)</p>
+                <p className="font-semibold text-[var(--text-primary)]">1. Workspace Calendar Setup</p>
                 <p className="mt-1">
-                  Configure <code className="rounded bg-[var(--glass-bg-elevated)] px-1 font-mono text-[11.5px]">COMPOSIO_API_KEY</code> and{' '}
-                  <code className="rounded bg-[var(--glass-bg-elevated)] px-1 font-mono text-[11.5px]">COMPOSIO_GCAL_AUTH_CONFIG_ID</code> on Railway.
+                  Your workspace administrator enables Google Calendar integration for your agency before agents can connect.
                 </p>
               </li>
               <li className="rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] p-3">

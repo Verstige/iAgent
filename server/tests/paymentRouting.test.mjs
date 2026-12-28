@@ -136,7 +136,7 @@ test('billing checkout endpoints block Stripe subscriptions for affiliates and b
     });
     assert.equal(affStripePack.status, 400);
     const affPackJson = await affStripePack.json();
-    assert.match(affPackJson.error, /STRIPE_SECRET_KEY/);
+    assert.match(affPackJson.error, /temporarily unavailable/i);
 
     // 3) Default user attempting Stripe subscription -> passes routing guard (hits missing STRIPE_SECRET_KEY = 400)
     const defStripeSub = await fetch(`${base}/api/billing/stripe/checkout`, {

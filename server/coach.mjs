@@ -143,6 +143,11 @@ async function safeQuery(pool, text, params = []) {
  *   aggregates non-PHI, non-PII, non-compensation metrics.
  */
 export async function buildCoachContext(pool, user, { now = new Date() } = {}) {
+  const consent = await permissions(pool, user.id).catch(() => ({ permissions: {} }));
+  const permMap = consent?.permissions || {};
+  const enabledSources = Object.keys(permMap).filter((k) => permMap[k] === 'read');
+  const allSources = ['email', 'messages', 'crm', 'calendar', 'campaigns', 'tasks', 'performance', 'transcripts'];
+  const disabledSources = allSources.filter((k) => permMap[k] !== 'read');
   pool = scopedPool(pool, user.id);
   const scope = await resolveCoachScope(pool, user);
   const today = todayKey(now);
@@ -199,6 +204,8 @@ export async function buildCoachContext(pool, user, { now = new Date() } = {}) {
   let writingAP = 0;
   let staleLeadsCount = 0;
   const staleLeads = [];
+  const pendingCases = [];
+  const clientDirectory = [];
   const sevenDaysAgoMs = now.getTime() - 7 * 86400_000;
 
   for (const row of ownClientsQ.rows) {
@@ -206,6 +213,34 @@ export async function buildCoachContext(pool, user, { now = new Date() } = {}) {
     const stage = PIPELINE_STAGES.includes(c.stage) ? c.stage : 'new_lead';
     stageCounts[stage] += 1;
     const ap = Math.round(getMonthlyPremium(c) * 12);
+
+    if (clientDirectory.length < 40 && c.name) {
+      clientDirectory.push({
+        id: String(c.id || row.id),
+        name: String(c.name).slice(0, 80),
+        age: c.age || null,
+        state: String(c.state || '').slice(0, 24),
+        city: String(c.city || '').slice(0, 40),
+        stage,
+        coverageAmount: Number(c.coverageAmount || 0) || 0,
+        carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+        product: String(c.policy?.productName || c.recommendedProduct || '').slice(0, 60),
+        monthlyPremium: getMonthlyPremium(c),
+        policyStatus: String(c.policy?.status || ''),
+        notes: String(c.notes || '').slice(0, 140),
+        updatedAt: safeDateKey(c.updatedAt || row.updated_at),
+      });
+    }
+    if (stage === 'pending_uw' || stage === 'app_submitted') {
+      pendingCases.push({
+        id: String(c.id || row.id),
+        name: String(c.name || 'Client'),
+        stage,
+        carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+        product: String(c.policy?.productName || c.recommendedProduct || '').slice(0, 60),
+        ap,
+      });
+    }
 
     if (isIssuedClient(c)) {
       issuedCount += 1;
@@ -384,10 +419,15 @@ export async function buildCoachContext(pool, user, { now = new Date() } = {}) {
     today,
     user: {
       id: user.id,
+      name: String(user.name || 'Agent'),
       firstName: String(user.name || 'Agent').split(' ')[0],
       role: user.role || 'agent',
       agencyName: user.agencyName || 'Independent Agency',
       canViewDownline: scope.canViewDownline,
+    },
+    permissions: {
+      enabledSources,
+      disabledSources,
     },
     crm: {
       totalClients,
@@ -400,6 +440,8 @@ export async function buildCoachContext(pool, user, { now = new Date() } = {}) {
       closeRatePct,
       staleLeadsCount,
       staleLeads,
+      pendingCases: pendingCases.slice(0, 12),
+      clients: clientDirectory,
       carrierMix: Array.from(carrierTotals.entries())
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
@@ -681,20 +723,27 @@ export function buildLocalLiveCallSuggestion({ transcript = '', objection = '', 
 }
 
 export function buildLocalCoachChatReply(question, ctx) {
-  const ql = String(question || '').toLowerCase();
+  const q = String(question || '').trim();
+  const ql = q.toLowerCase();
   const first = ctx.user?.firstName || 'Agent';
   const crm = ctx.crm || {};
   const tasks = ctx.tasks || {};
+  const appts = ctx.appointments || {};
   const focus = ctx.focus || {};
   const goals = ctx.goals || {};
   const dl = ctx.downline;
+  const enabledSources = ctx.permissions?.enabledSources || [];
+  const disabledSources = ctx.permissions?.disabledSources || [];
+  const crmEnabled = enabledSources.includes('crm');
+  const tasksEnabled = enabledSources.includes('tasks');
+  const clients = Array.isArray(crm.clients) ? crm.clients : [];
 
   const actions = [];
-  if (/(schedule|book|call)\b/.test(ql)) {
+  if (/(schedule|book|call)\b/.test(ql) && !/(what|who|how|when|upcoming)/.test(ql)) {
     actions.push({
       type: 'schedule_call',
       label: 'Schedule follow-up call',
-      payload: { title: `Follow-up call: ${question.slice(0, 48)}`, priority: 'high' },
+      payload: { title: `Follow-up call: ${q.slice(0, 48)}`, priority: 'high' },
     });
   }
   if (/(goal|target|quota)/.test(ql)) {
@@ -704,58 +753,225 @@ export function buildLocalCoachChatReply(question, ctx) {
       payload: { title: 'Weekly Outbound Calls', category: 'calls', target: 25, unit: 'calls' },
     });
   }
-  if (/(task|todo|reminder)/.test(ql)) {
+  if (/(add|create|make)\s+(a\s+)?(task|todo|reminder)/.test(ql)) {
     actions.push({
       type: 'create_task',
       label: 'Add task to queue',
-      payload: { title: question.replace(/^(add|create|make)\s+(a\s+)?task\s*(to|for|:)?\s*/i, '').slice(0, 80) || 'Coach action item', priority: 'medium' },
+      payload: { title: q.replace(/^(add|create|make)\s+(a\s+)?(task|todo|reminder)\s*(to|for|:)?\s*/i, '').slice(0, 80) || 'Coach action item', priority: 'medium' },
     });
   }
 
+  // Permission / access inquiry
+  if (/(permission|access|what can you read|what data|privacy|connected source)/.test(ql)) {
+    return {
+      engine: 'coach',
+      title: 'CoachAI Access & Permissions',
+      badge: `${enabledSources.length}/8 Sources`,
+      reply: `I only read account data you explicitly enable in **Settings → AI Permissions**.\n• **Enabled (${enabledSources.length})**: ${enabledSources.length ? enabledSources.join(', ') : 'None yet'}\n• **Off (${disabledSources.length})**: ${disabledSources.length ? disabledSources.join(', ') : 'All enabled'}\n\nYou can turn any source on or off anytime — changes take effect immediately.`,
+      actions: [{ type: 'open_permissions', label: 'Manage AI Permissions', payload: {} }],
+      followUps: ['Summarize my business & AP', 'Show my overdue tasks', 'Give me a daily briefing'],
+    };
+  }
+
+  // Named client lookup or follow-up draft (strictly permission-scoped via crm.clients)
+  const matchedClient = crmEnabled
+    ? clients.find((c) => {
+        const full = String(c.name || '').toLowerCase();
+        const firstName = full.split(' ')[0];
+        return full && (ql.includes(full) || (firstName.length >= 3 && new RegExp(`\\b${firstName}\\b`).test(ql)));
+      })
+    : null;
+
+  if (matchedClient && /(text|sms|message|draft|follow.?up|script|email)/.test(ql)) {
+    const clientFirst = String(matchedClient.name || 'there').split(' ')[0];
+    const prod = matchedClient.product || 'your coverage option';
+    const coverageStr = matchedClient.coverageAmount ? `$${Number(matchedClient.coverageAmount).toLocaleString('en-US')}` : 'your requested coverage';
+    const script = `Hi ${clientFirst}, it's ${first} checking in about ${prod} for ${coverageStr}. Do you have 5 minutes today or tomorrow morning to review the details and answer any questions?`;
+    return {
+      engine: 'coach',
+      title: `Follow-up Draft for ${matchedClient.name}`,
+      badge: 'Client Draft',
+      reply: `Here's a ready-to-send message tailored to **${matchedClient.name}** (${String(matchedClient.stage || '').replace('_', ' ')}). Keep the ask low-friction and lock a specific 5-minute window.`,
+      script,
+      actions: [
+        { type: 'copy_text', label: 'Copy Message', payload: { text: script } },
+        { type: 'open_client', label: `Open ${clientFirst} in CRM`, payload: { clientId: matchedClient.id } },
+      ],
+      followUps: [`Tell me about ${clientFirst}`, 'Coach me on the next call', 'Show my overdue tasks'],
+    };
+  }
+
+  if (matchedClient) {
+    const ap = Math.round((Number(matchedClient.monthlyPremium) || 0) * 12);
+    const bullets = [
+      `**Stage**: ${String(matchedClient.stage || '').replace('_', ' ')}${matchedClient.coverageAmount ? ` · Target: $${Number(matchedClient.coverageAmount).toLocaleString('en-US')}` : ''}`,
+      matchedClient.product || matchedClient.carrierId ? `**Carrier / Product**: ${matchedClient.carrierId || 'Unassigned'}${matchedClient.product ? ` (${matchedClient.product})` : ''}` : '',
+      matchedClient.monthlyPremium ? `**Policy**: $${matchedClient.monthlyPremium}/mo ($${ap.toLocaleString('en-US')} AP)` : 'No quoted monthly premium recorded yet.',
+      matchedClient.notes ? `**Notes**: ${matchedClient.notes}` : '',
+    ].filter(Boolean);
+    return {
+      engine: 'coach',
+      title: matchedClient.name,
+      badge: String(matchedClient.stage || 'client').replace('_', ' ').toUpperCase(),
+      reply: `${matchedClient.age ? `${matchedClient.age} yrs · ` : ''}${matchedClient.city ? `${matchedClient.city}, ` : ''}${matchedClient.state || 'Profile on file'}. Here's the latest snapshot and coaching angle:`,
+      bullets,
+      actions: [
+        { type: 'open_client', label: 'Open in CRM', payload: { clientId: matchedClient.id } },
+        { type: 'copy_text', label: 'Draft Follow-Up', payload: { text: `Hi ${String(matchedClient.name).split(' ')[0]}, it's ${first} checking in about your coverage option. Is today a good time for a quick 5-minute chat?` } },
+      ],
+      followUps: [`Draft a follow-up text for ${String(matchedClient.name).split(' ')[0]}`, 'Who is pending underwriting?'],
+    };
+  }
+
+  // Pending underwriting / submitted cases
+  if (/(pending|underwriting|submitted|in uw|waiting approval)/.test(ql)) {
+    if (!crmEnabled) {
+      return {
+        engine: 'coach',
+        title: 'CRM access is turned off',
+        badge: 'Permissions',
+        reply: 'Enable **CRM** read access in Settings → AI Permissions so I can inspect your submitted and pending underwriting cases.',
+        actions: [{ type: 'open_permissions', label: 'Enable CRM Access', payload: {} }],
+      };
+    }
+    const pending = Array.isArray(crm.pendingCases) ? crm.pendingCases : [];
+    return {
+      engine: 'coach',
+      title: `Submitted & Pending Underwriting (${pending.length})`,
+      badge: 'Pipeline',
+      reply: pending.length
+        ? `Keep these **${pending.length} pending case${pending.length === 1 ? '' : 's'}** warm so placement stays strong:`
+        : 'You have no submitted or pending underwriting cases right now — great window to book new discovery calls.',
+      bullets: pending.map((c) => `**${c.name}** — ${c.product || c.carrierId || 'Policy'} · $${Number(c.ap || 0).toLocaleString('en-US')} AP · *${String(c.stage).replace('_', ' ')}*`),
+      actions: pending[0]
+        ? [
+            { type: 'open_client', label: `Open ${String(pending[0].name).split(' ')[0]}`, payload: { clientId: pending[0].id } },
+            { type: 'navigate', label: 'View CRM Pipeline', payload: { tab: 'crm' } },
+          ]
+        : [{ type: 'navigate', label: 'Open CRM', payload: { tab: 'crm' } }],
+      followUps: ['What are my overdue tasks?', 'Give me a daily briefing'],
+    };
+  }
+
+  // Tasks & overdue reminders
+  if (/(task|tasks|overdue|reminder|reminders|due today|schedule|to-do|todo)/.test(ql)) {
+    if (!tasksEnabled) {
+      return {
+        engine: 'coach',
+        title: 'Tasks access is turned off',
+        badge: 'Permissions',
+        reply: 'Enable **Tasks** read access in Settings → AI Permissions so I can surface your overdue items, reminders, and focus blocks.',
+        actions: [{ type: 'open_permissions', label: 'Enable Tasks Access', payload: {} }],
+      };
+    }
+    const overdue = tasks.topOverdue || [];
+    const dueToday = tasks.topDueToday || [];
+    return {
+      engine: 'coach',
+      title: `Task Queue (${tasks.overdueCount || 0} overdue · ${tasks.dueTodayCount || 0} today)`,
+      badge: tasks.overdueCount > 0 ? 'Action Needed' : 'On Track',
+      reply: tasks.overdueCount + tasks.dueTodayCount > 0
+        ? 'Knock out overdue follow-ups first to protect speed-to-lead, then clear today’s block:'
+        : 'You are completely caught up on overdue and today’s reminders! Great time to dial new prospects.',
+      bullets: [
+        ...overdue.map((t) => `**Overdue (${t.dueDate})**: ${t.title}`),
+        ...dueToday.map((t) => `**Today ${t.dueTime || ''}**: ${t.title}`),
+      ],
+      actions: [
+        { type: 'navigate', label: 'Open Tasks Hub', payload: { tab: 'tasks' } },
+        { type: 'start_focus', label: 'Start 25m Sprint', payload: { minutes: 25, label: 'Clear task queue' } },
+      ],
+      followUps: ['Summarize my business & AP', 'Who is pending underwriting?'],
+    };
+  }
+
+  // Downline / team coaching (strictly non-PII/non-PHI/non-comp)
   if (/(downline|team|agency|leader)/.test(ql)) {
     if (!dl) {
       return {
-        engine: 'local',
-        reply: `Your coach scope is limited to your own account (${crm.totalClients} clients, $${crm.issuedAP.toLocaleString('en-US')} issued AP). Downline insights unlock automatically for leader and owner accounts in the same agency.`,
+        engine: 'coach',
+        title: 'Your Account Scope',
+        badge: 'Personal Scope',
+        reply: `Your coach scope covers your own account (${crm.totalClients} clients, $${(crm.issuedAP || 0).toLocaleString('en-US')} issued AP). Team insights appear automatically for leader and owner accounts within the same agency.`,
         actions: [{ type: 'navigate', label: 'Open CRM', payload: { tab: 'crm' } }],
+        followUps: ['Summarize my business & AP', 'Give me a daily briefing'],
       };
     }
     return {
-      engine: 'local',
-      reply: `Across your **${dl.teamSize} same-agency downline agent${dl.teamSize === 1 ? '' : 's'}**, you have **$${dl.issuedAP.toLocaleString('en-US')} issued AP**, **$${dl.writingAP.toLocaleString('en-US')} writing AP**, and **${dl.overdueTasks} overdue tasks**.\n\nFocus coaching on unblocking stale leads and clearing overdue tasks (compensation spreads and client PII/PHI are strictly redacted from downline scope).`,
+      engine: 'coach',
+      title: `Team Coaching Snapshot (${dl.teamSize} agents)`,
+      badge: 'Leadership',
+      reply: `Across your **${dl.teamSize} same-agency downline agent${dl.teamSize === 1 ? '' : 's'}**, you have **$${dl.issuedAP.toLocaleString('en-US')} issued AP**, **$${dl.writingAP.toLocaleString('en-US')} writing AP**, and **${dl.overdueTasks} overdue tasks**.\n\nFocus coaching on unblocking stale leads and clearing overdue tasks.`,
       actions: [{ type: 'navigate', label: 'Open Downline', payload: { tab: 'downline' } }],
+      followUps: ['Summarize my business & AP', 'Coach me through a slump'],
     };
   }
 
-  if (/(motivat|burnout|slump|focus|tired|stuck|pep)/.test(ql)) {
+  // Motivation / focus / coaching pep talk
+  if (/(motivat|burnout|slump|focus|tired|stuck|pep|briefing|daily|coach me|game plan|next move)/.test(ql)) {
+    const topPriority = tasks.overdueCount > 0
+      ? `clearing **${tasks.overdueCount} overdue task${tasks.overdueCount === 1 ? '' : 's'}**`
+      : crm.staleLeadsCount > 0
+      ? `re-engaging **${crm.staleLeadsCount} quiet lead${crm.staleLeadsCount === 1 ? '' : 's'}**`
+      : 'running a focused **25-minute outbound dial sprint**';
     return {
-      engine: 'local',
-      reply: `${first}, you don't need to solve the whole month right now — just win the next **25 minutes**.\n\nToday you have **${focus.todayMinutes} focus min** logged, **${tasks.dueTodayCount} task${tasks.dueTodayCount === 1 ? '' : 's'} due today**, and **$${crm.writingAP.toLocaleString('en-US')} AP** already in motion. Pick one overdue item, start the Focus Clock, and protect that block.`,
-      actions: [{ type: 'start_focus', label: 'Start 25m Focus Sprint', payload: { minutes: 25, label: 'Coach Power Block' } }],
+      engine: 'coach',
+      title: `${first}'s Coaching Game Plan`,
+      badge: 'CoachAI',
+      reply: `${first}, you don't need to solve the whole month at once — win the next **25 minutes**.\n\nStart by ${topPriority}. Today you have **${focus.todayMinutes || 0} focus min** logged, **${tasks.dueTodayCount || 0} due today**, and **$${(crm.writingAP || 0).toLocaleString('en-US')} AP** already in motion.`,
+      actions: [
+        { type: 'start_focus', label: 'Start 25m Focus Sprint', payload: { minutes: 25, label: 'Coach Power Block' } },
+        { type: 'navigate', label: 'Open Tasks', payload: { tab: 'tasks' } },
+      ],
+      followUps: ['Summarize my business & AP', 'Who is pending underwriting?', 'Client says I need to think about it'],
     };
   }
 
-  if (/(summary|snapshot|business|pipeline|ap|numbers|stats|how am i)/.test(ql)) {
+  // Business / AP / pipeline summary
+  if (/(summary|snapshot|business|pipeline|ap|numbers|stats|how am i|account|profile)/.test(ql)) {
+    const disabledNote = disabledSources.length
+      ? `\n\n*${disabledSources.length} source${disabledSources.length === 1 ? '' : 's'} currently off (${disabledSources.slice(0, 4).join(', ')}${disabledSources.length > 4 ? '…' : ''}).*`
+      : '';
     return {
-      engine: 'local',
-      reply: `Here's your live scoped snapshot, ${first}:\n• **CRM**: ${crm.totalClients} clients · $${crm.issuedAP.toLocaleString('en-US')} issued AP · $${crm.writingAP.toLocaleString('en-US')} writing AP (${crm.closeRatePct}% write rate)\n• **Queue**: ${tasks.overdueCount} overdue · ${tasks.dueTodayCount} due today · ${ctx.appointments.upcomingBookingsCount} upcoming bookings\n• **Reach**: ${ctx.campaigns.activeCampaigns} active drips · ${ctx.inbox.unreadCount} unread inbox · ${focus.todayMinutes}m focus today\n• **Goals**: ${goals.activeCount} active (${goals.avgProgressPct}% avg progress)`,
+      engine: 'coach',
+      title: `Account Snapshot — ${ctx.user?.name || first}`,
+      badge: `${enabledSources.length}/8 Sources`,
+      reply: `Here's your live scoped snapshot, **${first}** (${ctx.user?.agencyName || 'Workspace'}):${disabledNote}`,
+      bullets: [
+        crmEnabled
+          ? `**CRM & Pipeline**: ${crm.totalClients} clients · $${(crm.issuedAP || 0).toLocaleString('en-US')} issued AP · $${(crm.writingAP || 0).toLocaleString('en-US')} writing AP (${crm.closeRatePct}% write rate)`
+          : '**CRM**: Turn on CRM access in AI Permissions to include pipeline totals.',
+        tasksEnabled
+          ? `**Queue & Focus**: ${tasks.overdueCount} overdue · ${tasks.dueTodayCount} due today · ${focus.todayMinutes}m focus today · ${goals.activeCount} active goals`
+          : '**Tasks & Goals**: Turn on Tasks access in AI Permissions to include reminders & focus stats.',
+        `**Appointments & Reach**: ${appts.upcomingBookingsCount} upcoming bookings · ${ctx.campaigns.activeCampaigns} active drips · ${ctx.inbox.unreadCount} unread inbox`,
+      ],
       actions: [
         { type: 'navigate', label: 'Open CRM', payload: { tab: 'crm' } },
         { type: 'navigate', label: 'Open Tasks', payload: { tab: 'tasks' } },
+        ...(disabledSources.length ? [{ type: 'open_permissions', label: 'Manage AI Permissions', payload: {} }] : []),
       ],
+      followUps: ['Who is pending underwriting?', 'Give me a daily briefing', 'What are my overdue tasks?'],
     };
   }
 
   return {
-    engine: 'local',
-    reply: `I have your full scoped workspace indexed (${crm.totalClients} clients, ${tasks.openCount} open tasks, ${goals.activeCount} active goals, ${focus.weekMinutes}m focus this week).\n\nRight now your biggest leverage move is: **${tasks.overdueCount > 0 ? `clearing ${tasks.overdueCount} overdue task(s)` : crm.staleLeadsCount > 0 ? `re-engaging ${crm.staleLeadsCount} quiet lead(s)` : 'running a 25m outbound dial sprint'}**.\n\n*Tip: Connect OPENAI_API_KEY on the server for live LLM enterprise coaching; local rule-based mode is active and free (0 credits).*`,
+    engine: 'coach',
+    title: 'CoachAI is ready',
+    badge: 'Growth Coach',
+    reply: enabledSources.length === 0
+      ? `I'm your **CoachAI** assistant! Right now all account data sources are turned off for privacy. Turn on the sources you want in **Settings → AI Permissions**, or ask me any insurance, objection, script, medication, or coaching question right now.`
+      : `I'm tracking **${enabledSources.length} enabled source${enabledSources.length === 1 ? '' : 's'}** (${crm.totalClients} clients, ${tasks.openCount} open tasks, ${goals.activeCount} active goals, ${focus.weekMinutes}m focus this week).\n\nYour highest-leverage next move is **${tasks.overdueCount > 0 ? `clearing ${tasks.overdueCount} overdue task(s)` : crm.staleLeadsCount > 0 ? `re-engaging ${crm.staleLeadsCount} quiet lead(s)` : 'running a 25m outbound dial sprint'}**.`,
     actions:
       actions.length > 0
         ? actions
+        : enabledSources.length === 0
+        ? [{ type: 'open_permissions', label: 'Manage AI Permissions', payload: {} }]
         : [
             { type: 'start_focus', label: 'Start 25m Sprint', payload: { minutes: 25 } },
             { type: 'navigate', label: 'Open Tasks', payload: { tab: 'tasks' } },
           ],
+    followUps: ['Give me a daily briefing', 'Summarize my business & AP', 'What can you access?', 'Client says I need to think about it'],
   };
 }
 
@@ -971,12 +1187,9 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
     ]);
     return res.json({
       ok: true,
-      openaiConfigured: Boolean(String(process.env.OPENAI_API_KEY || '').trim()),
-      model: process.env.COACH_OPENAI_MODEL || process.env.OPENAI_MODEL || 'gpt-4o-mini',
-      realtimeVoiceAvailable: Boolean(String(process.env.OPENAI_API_KEY || '').trim()),
+      voiceAvailable: Boolean(String(process.env.OPENAI_API_KEY || '').trim()),
       canViewDownline: hasDownlineAccess(req.user),
       isAdmin: isCoachAdmin(req.user),
-      pricingStatus: 'provisional_configurable',
       rates,
       usage,
     });
@@ -1061,26 +1274,29 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
       let replyPayload = null;
       if (hasOpenAI && creditCheck.allowed) {
         try {
-          const histQ = await pool.query(
-            `SELECT role, content FROM coach_messages WHERE owner_id = $1 AND session_id = $2 ORDER BY created_at DESC LIMIT 8`,
-            [req.user.id, sessionId]
-          );
-          const history = histQ.rows.reverse().map((r) => `${r.role}: ${r.content}`).join('\n');
+          const history = ''; // Past replies can contain data whose consent has since been revoked.
           const ai = await callOpenAIJson({
             system: [
-              'You are iAgent Enterprise Coach — a real-time executive business coach for licensed life insurance agents.',
-              'Use ONLY the supplied permission-scoped context. Never invent client data, rates, or guarantees.',
-              'If the user wants to schedule a call, add a task, start a focus timer, or set a goal, return a structured action object so the app can execute it immediately.',
-              'Respond strictly as JSON: { "reply": string (concise, actionable, markdown bold allowed, <=160 words), "actions": Array<{ "type": "schedule_call"|"create_task"|"create_goal"|"start_focus"|"navigate", "label": string, "payload": object }> }.',
+              'You are CoachAI — a crisp, warm, high-performing executive sales coach and workspace assistant for licensed life insurance agents inside iAgent.',
+              'Use ONLY the supplied permission-scoped context. Never mention API keys, environment variables, server internals, LLM provider names, model names, or database details.',
+              'If a source is listed in permissions.disabledSources, never guess or claim to see data from it; politely mention it can be enabled in Settings → AI Permissions.',
+              'You can help with everything: client lookups, follow-up SMS/email drafts, underwriting/medication/carrier guidance, objection scripts, pipeline summaries, tasks, goals, focus sprints, and daily coaching.',
+              'If the user wants to schedule a call, add a task, start a focus timer, open permissions, or set a goal, return structured action objects so the app can execute them.',
+              'Respond strictly as JSON: { "title": string (short heading), "badge": string (1-2 word tag), "reply": string (concise, actionable, markdown bold allowed, <=160 words), "bullets": string[] (optional up to 4), "script": string (optional ready-to-send SMS or spoken line), "actions": Array<{ "type": "schedule_call"|"create_task"|"create_goal"|"start_focus"|"navigate"|"open_client"|"copy_text"|"open_permissions", "label": string, "payload": object }>, "followUps": string[] (optional up to 3 short prompt chips) }.',
             ].join(' '),
             userPrompt: JSON.stringify({ question: message, voiceMode, recentConversation: history, context: ctx }),
-            maxTokens: 550,
+            maxTokens: 650,
           });
           if (ai && typeof ai.reply === 'string') {
             replyPayload = {
-              engine: 'openai',
+              engine: 'coach',
+              title: typeof ai.title === 'string' ? ai.title.slice(0, 100) : 'CoachAI',
+              badge: typeof ai.badge === 'string' ? ai.badge.slice(0, 28) : 'CoachAI',
               reply: ai.reply.slice(0, 2000),
+              bullets: Array.isArray(ai.bullets) ? ai.bullets.slice(0, 6).map((b) => String(b).slice(0, 260)) : undefined,
+              script: typeof ai.script === 'string' && ai.script.trim() ? ai.script.slice(0, 600) : undefined,
               actions: Array.isArray(ai.actions) ? ai.actions.slice(0, 4) : [],
+              followUps: Array.isArray(ai.followUps) ? ai.followUps.slice(0, 4).map((f) => String(f).slice(0, 80)) : undefined,
             };
             await recordCoachCreditEvent(pool, req.user, {
               actionKey,
@@ -1090,7 +1306,7 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
             });
           }
         } catch (err) {
-          console.error('[coach/chat] OpenAI fallback:', err.message);
+          console.error('[coach/chat] fallback:', err.message);
         }
       }
 
@@ -1101,10 +1317,19 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
         }
       }
 
+      const metaPayload = {
+        title: replyPayload.title || 'CoachAI',
+        badge: replyPayload.badge || 'CoachAI',
+        bullets: replyPayload.bullets || [],
+        script: replyPayload.script || null,
+        actions: replyPayload.actions || [],
+        followUps: replyPayload.followUps || [],
+        capNotice: replyPayload.capNotice || null,
+      };
       const botMsgId = makeId('cmsg');
       await pool.query(
         `INSERT INTO coach_messages (id, owner_id, session_id, role, content, meta) VALUES ($1,$2,$3,'assistant',$4,$5::jsonb)`,
-        [botMsgId, req.user.id, sessionId, replyPayload.reply, JSON.stringify({ engine: replyPayload.engine, actions: replyPayload.actions, capNotice: replyPayload.capNotice || null })]
+        [botMsgId, req.user.id, sessionId, replyPayload.reply, JSON.stringify(metaPayload)]
       );
 
       const usage = await getCoachUsageSummary(pool, req.user);
@@ -1113,7 +1338,7 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
           id: botMsgId,
           role: 'assistant',
           content: replyPayload.reply,
-          meta: { engine: replyPayload.engine, actions: replyPayload.actions, capNotice: replyPayload.capNotice || null },
+          meta: metaPayload,
           createdAt: new Date().toISOString(),
         },
         usage,

@@ -1,4 +1,3 @@
-import { APP_URL } from '../../utils/appUrl';
 /**
  * Adapted from DaystackOS / DEV-BOT (Apache License 2.0) — see /NOTICE.
  * Modified for iAgent Quiet Liquid Glass unified inbox (Gmail + SMS + Calls).
@@ -184,11 +183,10 @@ export function fileToBase64(file: File): Promise<string> {
 }
 
 export function buildDemoMailStatus(): MailStatus {
-  const origin = APP_URL;
   return {
     configured: false,
     hasExplicitAuthConfig: false,
-    missingEnv: ['COMPOSIO_API_KEY', 'COMPOSIO_GMAIL_AUTH_CONFIG_ID'],
+    missingEnv: [],
     connected: false,
     status: 'DISCONNECTED',
     accountEmail: '',
@@ -204,25 +202,19 @@ export function buildDemoMailStatus(): MailStatus {
     setupGuide: {
       id: 'gmail-composio-mcp',
       title: 'Connect Gmail via Google',
-      subtitle: 'Per-user OAuth connection. Your password and tokens are never stored in iAgent or exposed to the browser.',
+      subtitle: 'Secure sign-in with Google. Your password and access tokens are never exposed to the browser.',
       steps: [
         {
-          title: '1. Configure Composio in your server environment',
-          body: 'Set COMPOSIO_API_KEY and COMPOSIO_GMAIL_AUTH_CONFIG_ID on Railway. Create a Gmail Auth Config in Composio Dashboard with least-privilege scopes (read, compose, modify labels).',
-          copyValue: { label: 'Required env var names', value: 'COMPOSIO_API_KEY, COMPOSIO_GMAIL_AUTH_CONFIG_ID' },
+          title: '1. Enable Google Mail in your workspace',
+          body: 'Ask your workspace administrator to activate Google Mail integration if it is not enabled yet.',
         },
         {
-          title: '2. Register the OAuth callback URL (if using custom Google OAuth)',
-          body: 'If you bring your own Google Cloud OAuth client inside Composio, enable the Gmail API and add this callback URI.',
-          copyValue: { label: 'App callback URI', value: `${origin}/api/mail/gmail/callback` },
+          title: '2. Click "Connect Gmail" to authorize your personal mailbox',
+          body: 'Each agent authorizes their own Gmail account privately via Google’s secure sign-in screen. Access stays strictly scoped to your iAgent login.',
         },
         {
-          title: '3. Click "Connect Gmail" to authorize your personal mailbox',
-          body: 'Each agent authorizes their own Gmail account privately via Composio’s hosted OAuth screen. Access stays strictly scoped to your iAgent login.',
-        },
-        {
-          title: '4. Read, triage, and send directly from Unified Inbox',
-          body: 'Once connected, Composio enables Gmail tools to sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
+          title: '3. Read, triage, and send directly from Unified Inbox',
+          body: 'Once connected, sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
         },
       ],
       requestedScopes: [
