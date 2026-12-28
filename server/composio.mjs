@@ -375,12 +375,11 @@ export async function completeComposioOAuthCallback(
   try {
     const row = q.rows[0];
     const accounts = await client.listConnectedAccounts({ userId: req.user.id, toolkitSlug });
-    const active =
-      accounts.find((a) => a.status === 'ACTIVE') ||
-      accounts.find((a) => a.id && a.id === row.created_connected_account_id) ||
-      accounts[0];
-    const connectedAccountId =
-      active?.id || String(req.query?.connectedAccountId || row.created_connected_account_id || '');
+    const active = accounts.find((a) =>
+      a.id === row.created_connected_account_id &&
+      a.toolkitSlug === toolkitSlug && a.status === 'ACTIVE'
+    );
+    const connectedAccountId = active?.id;
     if (!connectedAccountId || !SAFE_ID_RE.test(connectedAccountId)) {
       return res.redirect(`${redirectBase}=error`);
     }
