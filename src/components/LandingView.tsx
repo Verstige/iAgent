@@ -359,7 +359,7 @@ export function LandingView({
               Gmail + Calendar included from $49.99. Cancel anytime.
             </p>
           </div>
-          <p className="text-center text-sm">Starter includes Gmail + Calendar. Growth adds full Live Coach. Agency increases the credit allowance; leadership permissions still control team views. AI Outreach parallel lines are unverified and are not a paid entitlement.</p>
+          <p className="text-center text-sm">Starter includes Gmail, Calendar and basic Copilot. Growth unlocks AI Outreach, Campaigns, full Live Coach and confirmed Copilot actions. Pro and Agency increase your monthly credit allowance.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
@@ -367,7 +367,7 @@ export function LandingView({
                 price: '$49.99',
                 credits: '300 credits / mo',
                 sub: 'New agents',
-                features: ['Core CRM, script & Rx engine', 'Gmail + Calendar integration', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line', 'Live Coach preview; upgrade to Growth'],
+                features: ['Core CRM, script & Rx engine', 'Gmail + Calendar integration', 'Basic Copilot chat, reads & insights', '300 monthly credits; Outreach requires Growth', 'Campaign viewing; upgrade to build & automate'],
                 featured: false,
               },
               {
@@ -375,7 +375,7 @@ export function LandingView({
                 price: '$99',
                 credits: '900 credits / mo',
                 sub: 'Most popular',
-                features: ['Everything in Starter', '~180 Standard AI call mins', 'Two-way smart messaging', '8 AM briefing & auto-tasks', 'Full Live Coach, including voice'],
+                features: ['Everything in Starter', '~180 Standard AI call mins', 'AI Outreach calls & smart messaging', 'Campaign builder & scheduled automations', 'Full Live Coach, including voice', 'Copilot confirmed edits & sends'],
                 featured: true,
               },
               {
@@ -446,7 +446,18 @@ export function LandingView({
               <tbody>{[
                 ['CRM, funnels, script & Rx engine', 'Included', 'Included', 'Included', 'Included'],
                 ['Gmail + Calendar', 'Included', 'Included', 'Included', 'Included'],
-                ['Full Live Coach, including voice', 'Preview', 'Included', 'Included', 'Included'],
+                ['Full Live Coach, including voice', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['Basic Copilot: chat, reads & insights', 'Included', 'Included', 'Included', 'Included'],
+                ['Copilot confirmed edits & sends', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['AI Outreach calls & messaging', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['Campaign builder & automations', 'View existing only', 'Included', 'Included', 'Included'],
+                ['Outreach recordings, transcripts & downloads', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['Standard AI call minutes (approximate)', 'Outreach unavailable', '180', '400', '900'],
+                ['CRM custom columns, tasks & analytics', 'Included', 'Included', 'Included', 'Included'],
+                ['Agency chat, deal cards & social flyers', 'Included', 'Included', 'Included', 'Included'],
+                ['Push notifications & email preferences', 'Included', 'Included', 'Included', 'Included'],
+                ['Public booking & quote links', 'Included', 'Included', 'Included', 'Included'],
+                ['Whop package affiliate commission (opt-in)', '20%', '20%', '20%', '20%'],
                 ['Credits per account / 30 days', '300', '900', '2,000', '4,500'],
                 ['Business portal & downline snapshots', 'Leadership permission', 'Leadership permission', 'Leadership permission', 'Leadership permission'],
                 ['Leaderboards', 'Available', 'Available', 'Available', 'Available'],
@@ -456,7 +467,7 @@ export function LandingView({
               ].map(([feature, ...values]) => <tr key={feature}><th scope="row" className="p-4 font-medium border-b border-[var(--divider)]">{feature}</th>{values.map((value, index) => <td key={index} className="p-4 border-b border-[var(--divider)] text-[var(--text-secondary)]">{value}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="text-center text-sm text-[var(--text-secondary)]">Agency subscription does not grant administrator or leadership permissions. Pro is available at $179/month. Parallel calling capacity must be verified and backtested before being offered.</p>
+          <p className="text-center text-sm text-[var(--text-secondary)]">Plans are per account. Leadership and administrator views require separate permissions. Call-minute estimates assume Standard AI calls; mixed usage changes the total. Connected Gmail and Calendar accounts require authorization. Copilot writes require confirmation. Parallel calling is unavailable and is not included in any package. Affiliate participation is optional: earn 20% on all Whop subscription packages; credit top-ups are excluded.</p>
           <p className="text-center text-[13px] text-[var(--text-muted)]">
             Need extra volume mid-month? Non-expiring credit packs: 250 for $19 · 1,000 for $59 · 3,000 for $149.
           </p>
