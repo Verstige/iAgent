@@ -21,6 +21,7 @@ import {
   Inbox,
   LogOut,
   Megaphone,
+  MessageCircle,
   Moon,
   PieChart,
   Settings,
@@ -37,6 +38,7 @@ import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
 import { CalendarView } from './components/CalendarView';
 import { CarriersView } from './components/CarriersView';
+import { ChatView } from './components/ChatView';
 import { CrmView } from './components/CrmView';
 import { DemographicsView } from './components/DemographicsView';
 import { DownlineView } from './components/DownlineView';
@@ -95,6 +97,7 @@ import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwrit
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'inbox', label: 'Inbox', Icon: Inbox },
+  { id: 'chat', label: 'Chat', Icon: MessageCircle },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
@@ -129,6 +132,7 @@ export default function App() {
     const path = location.pathname.toLowerCase();
     const t = (params.get('tab') || '').toLowerCase();
     if (path === '/inbox' || t === 'inbox' || params.has('gmail')) return 'inbox';
+    if (path === '/chat' || t === 'chat') return 'chat';
     if (path === '/calendar' || t === 'calendar' || params.has('calendar')) return 'calendar';
     if (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips' || path === '/campaigns' || t === 'funnels' || t === 'drip' || t === 'campaigns') {
       if (path !== '/campaigns' && (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips')) {
@@ -783,12 +787,52 @@ export default function App() {
       activeUser.role === 'leader'
   );
 
+  // Agency Team Chat visibility: ONLY users under an agency owner or agency owners/leaders
+  const [cloudChatEligible, setCloudChatEligible] = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!isCloud || !activeUser?.id) {
+      setCloudChatEligible(false);
+      setChatUnreadCount(0);
+      return;
+    }
+    let active = true;
+    const refreshChatAccess = () => {
+      fetch('/api/chat/access', { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !d) return;
+          setCloudChatEligible(Boolean(d.eligible));
+          setChatUnreadCount(Number(d.unreadCount) || 0);
+        })
+        .catch(() => {});
+    };
+    refreshChatAccess();
+    const iv = setInterval(refreshChatAccess, 30_000);
+    return () => {
+      active = false;
+      clearInterval(iv);
+    };
+  }, [isCloud, activeUser?.id]);
+
+  const canSeeChat = isCloud
+    ? cloudChatEligible
+    : Boolean(
+        activeUser.uplineId ||
+          activeUser.isLeader ||
+          activeUser.isAdmin ||
+          activeUser.role === 'owner' ||
+          activeUser.role === 'leader'
+      );
+
   useEffect(() => { const open = () => setTab('billing'); window.addEventListener('open-billing', open); return () => window.removeEventListener('open-billing', open); }, [setTab]);
 
   const navItems = useMemo(() => {
     const items = BASE_NAV_ITEMS.filter((item) => {
       if (item.id === 'business') return canSeeBusiness;
       if (item.id === 'downline') return canSeeDownline;
+      if (item.id === 'chat') return canSeeChat;
       return true;
     });
     const tasksIdx = items.findIndex((i) => i.id === 'tasks');
@@ -803,7 +847,7 @@ export default function App() {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
     }
     return items;
-  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness, canSeeDownline]);
+  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness, canSeeDownline, canSeeChat]);
 
   // Initial loading splash
   if (authMode === 'checking') {
@@ -1042,7 +1086,7 @@ export default function App() {
               {/* Nav Items organized into quiet sections */}
               <nav className="flex flex-col gap-3.5 pb-2" aria-label="Main navigation">
                 {[
-                  { heading: 'Core', ids: ['home', 'inbox', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                  { heading: 'Core', ids: ['home', 'inbox', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                   { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },
@@ -1099,6 +1143,16 @@ export default function App() {
                                 }`}
                               >
                                 {openDueCount}
+                              </span>
+                            ) : id === 'chat' && chatUnreadCount > 0 ? (
+                              <span
+                                className={`rounded-full px-1.5 min-w-[20px] text-center py-0.5 text-[12px] font-semibold tabular-nums shrink-0 ${
+                                  active
+                                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                                    : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                }`}
+                              >
+                                {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
                               </span>
                             ) : null}
                           </button>
@@ -1593,8 +1647,34 @@ export default function App() {
             <InboxView
               activeUser={activeUser}
               isCloud={isCloud}
+              canAccessChat={canSeeChat}
+              chatUnreadCount={chatUnreadCount}
+              onOpenChat={() => setTab('chat')}
               onToast={pushToast}
             />
+          ) : null}
+
+          {tab === 'chat' ? (
+            canSeeChat ? (
+              <ChatView
+                activeUser={activeUser}
+                team={team}
+                isCloud={isCloud}
+                onUnreadChange={setChatUnreadCount}
+                onToast={pushToast}
+              />
+            ) : (
+              <div className="glass-surface rounded-[24px] p-8 max-w-xl mx-auto mt-8 text-center space-y-2">
+                <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">
+                  Agency Team Chat
+                </h2>
+                <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
+                  Team chat is only available for agency owners and agents under an agency owner.
+                  Join an agency with an invite code or invite your first agent to unlock private
+                  channels and direct messaging.
+                </p>
+              </div>
+            )
           ) : null}
 
           {tab === 'calendar' ? (
@@ -1631,6 +1711,7 @@ export default function App() {
         appearance={settings.appearance}
         activeUser={activeUser}
         hasProAccess={canSeeAiOutreach}
+        chatUnreadCount={chatUnreadCount}
         onNavigate={(id) => {
           if (id === 'onboarding') setOpenExamOnOnboarding(false);
           setTab(id);

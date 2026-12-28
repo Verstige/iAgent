@@ -28,6 +28,7 @@ import {
   startCampaignsScheduler,
   triggerAutomationsSafely,
 } from './campaigns.mjs';
+import { initChatSchema, mountChat } from './chat.mjs';
 import {
   emitNotificationSafely,
   initNotificationSchema,
@@ -170,6 +171,7 @@ mountDripProviderRoutes(app, pool, requireDb, requireAuth);
 mountDripDeliveryRoutes(app, pool, requireDb, requireAuth);
 mountCampaignPresets(app, pool, requireDb, requireAuth);
 mountNotifications(app, pool, requireDb, requireAuth);
+mountChat(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
 app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) => {
@@ -1524,6 +1526,7 @@ async function start() {
     await initCampaignsSchema(pool);
     await initCampaignPresetsSchema(pool);
     await initNotificationSchema(pool);
+    await initChatSchema(pool);
     await initCoachSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);

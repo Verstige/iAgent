@@ -11,6 +11,7 @@ import {
   GitBranch,
   Handshake,
   MailOpen,
+  MessageCircle,
   MessageSquare,
   RefreshCw,
   Send,
@@ -59,6 +60,7 @@ const CATEGORY_DISPLAY_LABELS: Record<NotificationCategory, string> = {
   tasks: 'Tasks',
   appointments: 'Appointments',
   inbox: 'Inbox',
+  chat: 'Chat',
   workflows: 'Workflows',
   affiliates: 'Affiliates',
   billing: 'Billing',
@@ -75,6 +77,8 @@ function getCategoryIcon(category: NotificationCategory) {
       return Calendar;
     case 'inbox':
       return MessageSquare;
+    case 'chat':
+      return MessageCircle;
     case 'workflows':
       return Workflow;
     case 'affiliates':

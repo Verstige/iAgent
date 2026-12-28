@@ -24,6 +24,7 @@ export function MobileNavDrawer({
   appearance,
   activeUser,
   hasProAccess,
+  chatUnreadCount = 0,
   onNavigate,
   onToggleAppearance,
   onOpenSettings,
@@ -34,6 +35,7 @@ export function MobileNavDrawer({
   appearance: AppearanceMode;
   activeUser: TeamMember;
   hasProAccess?: boolean;
+  chatUnreadCount?: number;
   onNavigate: (tab: AppTab) => void;
   onToggleAppearance: () => void;
   onOpenSettings: () => void;
@@ -216,7 +218,7 @@ export function MobileNavDrawer({
             {/* Organized Category Sections */}
             <div className="flex flex-col gap-5 max-h-[56vh] overflow-y-auto pr-0.5">
               {[
-                { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                { heading: 'Core', ids: ['home', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                 { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                 { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                 { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
@@ -265,6 +267,10 @@ export function MobileNavDrawer({
                             ) : id === 'tasks' && openDueCount > 0 ? (
                               <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[12px] font-semibold flex items-center justify-center tabular-nums">
                                 {openDueCount > 9 ? '9+' : openDueCount}
+                              </span>
+                            ) : id === 'chat' && chatUnreadCount > 0 ? (
+                              <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-semibold flex items-center justify-center tabular-nums">
+                                {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
                               </span>
                             ) : null}
                           </button>

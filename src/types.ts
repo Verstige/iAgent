@@ -24,6 +24,7 @@ export type AppTab =
   | 'walkthrough'
   | 'crm'
   | 'inbox'
+  | 'chat'
   | 'carriers'
   | 'business'
   | 'downline'

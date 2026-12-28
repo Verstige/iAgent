@@ -5,6 +5,7 @@ export type NotificationCategory =
   | 'tasks'
   | 'appointments'
   | 'inbox'
+  | 'chat'
   | 'workflows'
   | 'affiliates'
   | 'billing'
@@ -57,6 +58,7 @@ export const DEFAULT_NOTIFICATION_CATEGORIES: NotificationCategoryMeta[] = [
   { id: 'tasks', label: 'Tasks', description: 'Due-today, overdue, and newly added tasks' },
   { id: 'appointments', label: 'Appointments', description: 'Client bookings and calendar requests' },
   { id: 'inbox', label: 'Inbox & AI Calls', description: 'Inbound SMS messages and completed AI calls' },
+  { id: 'chat', label: 'Agency Chat', description: 'Team channels, direct messages, @mentions, and announcements' },
   { id: 'workflows', label: 'Workflows', description: 'Follow-up sequences and automation updates' },
   { id: 'affiliates', label: 'Affiliates', description: 'New referrals, commissions, and payouts' },
   { id: 'billing', label: 'Billing', description: 'Subscription renewals, credits, and payment alerts' },

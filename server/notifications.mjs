@@ -5,6 +5,7 @@ export const NOTIFICATION_CATEGORIES = [
   { id: 'tasks', label: 'Tasks & Reminders', description: 'Due-today, overdue, and newly added tasks' },
   { id: 'appointments', label: 'Appointments', description: 'Client bookings and calendar requests' },
   { id: 'inbox', label: 'Inbox & AI Calls', description: 'Inbound SMS messages and completed AI calls' },
+  { id: 'chat', label: 'Agency Chat', description: 'Team channels, direct messages, @mentions, and announcements' },
   { id: 'workflows', label: 'Workflows & Drip', description: 'Follow-up sequences and automation updates' },
   { id: 'affiliates', label: 'Affiliates', description: 'New referrals, commissions, and payouts' },
   { id: 'billing', label: 'Billing & Credits', description: 'Subscription renewals, credits, and payment alerts' },
@@ -15,6 +16,8 @@ export const NOTIFICATION_CATEGORY_IDS = new Set(NOTIFICATION_CATEGORIES.map((c)
 export const VALID_SEVERITIES = new Set(['info', 'success', 'warning', 'danger']);
 export const VALID_DEEP_LINK_TABS = new Set([
   'home',
+  'chat',
+  'inbox',
   'walkthrough',
   'crm',
   'calendar',

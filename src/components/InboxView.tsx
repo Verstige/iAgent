@@ -19,6 +19,7 @@ import {
   Mail,
   MailOpen,
   Menu,
+  MessageCircle,
   MessageSquare,
   MoreHorizontal,
   Paperclip,
@@ -114,10 +115,16 @@ function ChannelBadge({ channel }: { channel: UnifiedThread['channel'] }) {
 export function InboxView({
   activeUser,
   isCloud,
+  canAccessChat = false,
+  chatUnreadCount = 0,
+  onOpenChat,
   onToast,
 }: {
   activeUser: TeamMember;
   isCloud: boolean;
+  canAccessChat?: boolean;
+  chatUnreadCount?: number;
+  onOpenChat?: () => void;
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [status, setStatus] = useState<MailStatus | null>(() => (isCloud ? null : buildDemoMailStatus()));
@@ -974,6 +981,21 @@ export function InboxView({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canAccessChat && onOpenChat ? (
+            <button
+              type="button"
+              onClick={onOpenChat}
+              className="glass-btn inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-medium cursor-pointer"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <span>Team Chat</span>
+              {chatUnreadCount > 0 ? (
+                <span className="rounded-full bg-[var(--accent)] px-1.5 min-w-[18px] h-[18px] text-[10.5px] font-semibold tabular-nums text-[var(--accent-fg)] flex items-center justify-center">
+                  {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setConnectOpen(true)}
