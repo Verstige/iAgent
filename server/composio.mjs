@@ -6,6 +6,8 @@ export const DEFAULT_COMPOSIO_BASE_URL = 'https://backend.composio.dev';
 export const DEFAULT_COMPOSIO_PROJECT_ID = 'pr_MaZ3ayKYb7Q5';
 export const DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID = 'ac_XC7JozgvuLjC';
 export const DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID = 'ac_sHIE6rNOQb_N';
+export const DEFAULT_COMPOSIO_GMAIL_TOOLKIT_VERSION = '20261216_01';
+export const DEFAULT_COMPOSIO_GOOGLECALENDAR_TOOLKIT_VERSION = '20261221_00';
 
 export const COMPOSIO_TOOLKITS = {
   googlecalendar: {
@@ -14,6 +16,8 @@ export const COMPOSIO_TOOLKITS = {
     authConfigEnv: 'COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID',
     legacyAuthConfigEnvs: ['COMPOSIO_GCAL_AUTH_CONFIG_ID'],
     defaultAuthConfigId: DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID,
+    toolkitVersionEnv: 'COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR',
+    defaultToolkitVersion: DEFAULT_COMPOSIO_GOOGLECALENDAR_TOOLKIT_VERSION,
     requestedScopes: [
       'https://www.googleapis.com/auth/calendar.readonly',
       'https://www.googleapis.com/auth/calendar.events',
@@ -25,6 +29,8 @@ export const COMPOSIO_TOOLKITS = {
     label: 'Gmail',
     authConfigEnv: 'COMPOSIO_GMAIL_AUTH_CONFIG_ID',
     defaultAuthConfigId: DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID,
+    toolkitVersionEnv: 'COMPOSIO_TOOLKIT_VERSION_GMAIL',
+    defaultToolkitVersion: DEFAULT_COMPOSIO_GMAIL_TOOLKIT_VERSION,
     requestedScopes: [
       'https://www.googleapis.com/auth/gmail.readonly',
       'https://www.googleapis.com/auth/gmail.compose',
@@ -47,6 +53,9 @@ export function getComposioConfig(toolkitSlug) {
         .find(Boolean) || ''
     : '';
   const authConfigId = envAuthConfigId || meta?.defaultAuthConfigId || '';
+  const toolkitVersion = meta
+    ? (process.env[meta.toolkitVersionEnv] || '').trim() || meta.defaultToolkitVersion || ''
+    : '';
   const missingEnv = [];
   if (!apiKey) missingEnv.push('COMPOSIO_API_KEY');
   if (meta && !authConfigId) missingEnv.push(meta.authConfigEnv);
@@ -55,12 +64,22 @@ export function getComposioConfig(toolkitSlug) {
     apiKey,
     projectId,
     authConfigId,
+    toolkitVersion,
     configured: Boolean(apiKey),
     oauthReady: Boolean(apiKey && (!meta || authConfigId)),
     hasExplicitAuthConfig: Boolean(envAuthConfigId),
     usingDefaultAuthConfig: Boolean(!envAuthConfigId && meta?.defaultAuthConfigId),
     missingEnv,
   };
+}
+
+export function getComposioToolkitVersions() {
+  const versions = {};
+  for (const slug of Object.keys(COMPOSIO_TOOLKITS)) {
+    const version = getComposioConfig(slug).toolkitVersion;
+    if (version) versions[slug] = version;
+  }
+  return versions;
 }
 
 export function sanitizeComposioError(raw) {
@@ -144,7 +163,11 @@ export function createComposioClient({ sdk } = {}) {
     if (sdk) return sdk;
     const cfg = getComposioConfig();
     if (!cfg.apiKey) throw Object.assign(new Error('Composio requires COMPOSIO_API_KEY.'), { statusCode: 503 });
-    sdk = new Composio({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl });
+    sdk = new Composio({
+      apiKey: cfg.apiKey,
+      baseURL: cfg.baseUrl,
+      toolkitVersions: getComposioToolkitVersions(),
+    });
     return sdk;
   }
 
@@ -219,14 +242,20 @@ export function createComposioClient({ sdk } = {}) {
     return { ok: true };
   }
 
-  async function executeTool({ userId, connectedAccountId, toolkitSlug, toolSlug, args = {} }) {
+  async function executeTool({ userId, connectedAccountId, toolkitSlug, toolSlug, args = {}, version }) {
     if (!/^[A-Z0-9_]{3,96}$/.test(String(toolSlug || ''))) {
       throw new Error('Invalid tool identifier.');
     }
     const scopedUserId = getScopedUserId(userId);
     if (!connectedAccountId || !SAFE_ID_RE.test(connectedAccountId)) throw new Error('Connected account required.');
     if (!COMPOSIO_TOOLKITS[toolkitSlug] || !toolSlug.startsWith(toolkitSlug.toUpperCase() + '_')) throw new Error('Tool does not belong to toolkit.');
-    return client().tools.execute(toolSlug, { userId: scopedUserId, connectedAccountId, arguments: args });
+    const resolvedVersion = String(version || getComposioConfig(toolkitSlug).toolkitVersion || '').trim();
+    return client().tools.execute(toolSlug, {
+      userId: scopedUserId,
+      connectedAccountId,
+      ...(resolvedVersion ? { version: resolvedVersion } : {}),
+      arguments: args,
+    });
   }
 
   return {

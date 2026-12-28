@@ -2,12 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID,
+  DEFAULT_COMPOSIO_GMAIL_TOOLKIT_VERSION,
   DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID,
+  DEFAULT_COMPOSIO_GOOGLECALENDAR_TOOLKIT_VERSION,
   DEFAULT_COMPOSIO_PROJECT_ID,
   completeComposioOAuthCallback,
   createComposioClient,
   disconnectComposioToolkit,
   getComposioConfig,
+  getComposioToolkitVersions,
   initiateComposioOAuth,
   sanitizeComposioError,
 } from '../composio.mjs';
@@ -30,24 +33,30 @@ test('getComposioConfig uses project and auth config defaults and reports missin
     gmail: process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID,
     gcal: process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID,
     legacyGcal: process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID,
+    gmailVer: process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL,
+    gcalVer: process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR,
   };
   delete process.env.COMPOSIO_API_KEY;
   delete process.env.COMPOSIO_PROJECT_ID;
   delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID;
   delete process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID;
   delete process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID;
+  delete process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL;
+  delete process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR;
   try {
     const gmailCfg = getComposioConfig('gmail');
     assert.equal(gmailCfg.configured, false);
     assert.equal(gmailCfg.oauthReady, false);
     assert.equal(gmailCfg.projectId, DEFAULT_COMPOSIO_PROJECT_ID);
     assert.equal(gmailCfg.authConfigId, DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID);
+    assert.equal(gmailCfg.toolkitVersion, DEFAULT_COMPOSIO_GMAIL_TOOLKIT_VERSION);
     assert.equal(gmailCfg.hasExplicitAuthConfig, false);
     assert.equal(gmailCfg.usingDefaultAuthConfig, true);
     assert.deepEqual(gmailCfg.missingEnv, ['COMPOSIO_API_KEY']);
 
     const calCfg = getComposioConfig('googlecalendar');
     assert.equal(calCfg.authConfigId, DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID);
+    assert.equal(calCfg.toolkitVersion, DEFAULT_COMPOSIO_GOOGLECALENDAR_TOOLKIT_VERSION);
     assert.equal(calCfg.usingDefaultAuthConfig, true);
     assert.deepEqual(calCfg.missingEnv, ['COMPOSIO_API_KEY']);
 
@@ -64,15 +73,88 @@ test('getComposioConfig uses project and auth config defaults and reports missin
     if (saved.gmail === undefined) delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID = saved.gmail;
     if (saved.gcal === undefined) delete process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID; else process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID = saved.gcal;
     if (saved.legacyGcal === undefined) delete process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID = saved.legacyGcal;
+    if (saved.gmailVer === undefined) delete process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL; else process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL = saved.gmailVer;
+    if (saved.gcalVer === undefined) delete process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR; else process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR = saved.gcalVer;
   }
 });
 
-test('SDK execution uses the user entity and connected account', async () => {
-  let captured;
-  const client = createComposioClient({ sdk: { tools: { execute: async (...args) => { captured = args; return { successful: true }; } } } });
-  await client.executeTool({ userId: 'agent-42', connectedAccountId: 'ca_999', toolkitSlug: 'gmail', toolSlug: 'GMAIL_FETCH_EMAILS' });
-  assert.equal(captured[1].userId, 'iagent:agent-42');
-  assert.equal(captured[1].connectedAccountId, 'ca_999');
+test('SDK execution uses the user entity, connected account, and pinned toolkit version', async () => {
+  const prevGmailVer = process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL;
+  const prevCalVer = process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR;
+  delete process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL;
+  delete process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR;
+  try {
+    const calls = [];
+    const client = createComposioClient({
+      sdk: {
+        tools: {
+          execute: async (...args) => {
+            calls.push(args);
+            return { successful: true };
+          },
+        },
+      },
+    });
+    await client.executeTool({
+      userId: 'agent-42',
+      connectedAccountId: 'ca_999',
+      toolkitSlug: 'gmail',
+      toolSlug: 'GMAIL_FETCH_EMAILS',
+      args: { max_results: 10 },
+    });
+    await client.executeTool({
+      userId: 'agent-42',
+      connectedAccountId: 'ca_cal',
+      toolkitSlug: 'googlecalendar',
+      toolSlug: 'GOOGLECALENDAR_EVENTS_LIST',
+      args: { calendarId: 'primary' },
+    });
+    assert.deepEqual(calls[0], [
+      'GMAIL_FETCH_EMAILS',
+      {
+        userId: 'iagent:agent-42',
+        connectedAccountId: 'ca_999',
+        version: DEFAULT_COMPOSIO_GMAIL_TOOLKIT_VERSION,
+        arguments: { max_results: 10 },
+      },
+    ]);
+    assert.deepEqual(calls[1], [
+      'GOOGLECALENDAR_EVENTS_LIST',
+      {
+        userId: 'iagent:agent-42',
+        connectedAccountId: 'ca_cal',
+        version: DEFAULT_COMPOSIO_GOOGLECALENDAR_TOOLKIT_VERSION,
+        arguments: { calendarId: 'primary' },
+      },
+    ]);
+
+    process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL = '20261208_00';
+    process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR = '20261207_00';
+    assert.deepEqual(getComposioToolkitVersions(), {
+      googlecalendar: '20261207_00',
+      gmail: '20261208_00',
+    });
+    await client.executeTool({
+      userId: 'agent-42',
+      connectedAccountId: 'ca_999',
+      toolkitSlug: 'gmail',
+      toolSlug: 'GMAIL_FETCH_EMAILS',
+    });
+    assert.equal(calls[2][1].version, '20261208_00');
+    await client.executeTool({
+      userId: 'agent-42',
+      connectedAccountId: 'ca_999',
+      toolkitSlug: 'gmail',
+      toolSlug: 'GMAIL_FETCH_EMAILS',
+      version: '20261125_00',
+    });
+    assert.equal(calls[3][1].version, '20261125_00');
+  } finally {
+    if (prevGmailVer === undefined) delete process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL;
+    else process.env.COMPOSIO_TOOLKIT_VERSION_GMAIL = prevGmailVer;
+    if (prevCalVer === undefined) delete process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR;
+    else process.env.COMPOSIO_TOOLKIT_VERSION_GOOGLECALENDAR = prevCalVer;
+  }
 });
 
 test('SDK OAuth link uses default auth configs when env overrides are unset', async () => {
