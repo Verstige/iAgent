@@ -444,7 +444,7 @@ export function LandingView({
               <caption className="p-4 text-left font-semibold">Compare monthly plans</caption>
               <thead><tr>{['Feature', 'Starter · $49.99', 'Growth · $99', 'Pro · $179', 'Agency · $299.99'].map(label => <th key={label} scope="col" className="p-4 border-b border-[var(--divider)]">{label}</th>)}</tr></thead>
               <tbody>{[
-                ['CRM, funnels, script & Rx engine', 'Included', 'Included', 'Included', 'Included'],
+                ['CRM, script & Rx engine', 'Included', 'Included', 'Included', 'Included'],
                 ['Gmail + Calendar', 'Included', 'Included', 'Included', 'Included'],
                 ['Full Live Coach, including voice', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
                 ['Basic Copilot: chat, reads & insights', 'Included', 'Included', 'Included', 'Included'],
@@ -463,7 +463,7 @@ export function LandingView({
                 ['Leaderboards', 'Available', 'Available', 'Available', 'Available'],
                 ['Additional seats / shared credits', 'Not bundled', 'Not bundled', 'Not bundled', 'Not bundled'],
                 ['Affiliate administration', 'Admin permission', 'Admin permission', 'Admin permission', 'Admin permission'],
-                ['AI Outreach parallel lines', 'Unverified; not sold', 'Unverified; not sold', 'Unverified; not sold', 'Unverified; not sold'],
+                ['AI Outreach parallel lines', 'Unavailable', 'Unavailable', 'Unavailable', 'Unavailable'],
               ].map(([feature, ...values]) => <tr key={feature}><th scope="row" className="p-4 font-medium border-b border-[var(--divider)]">{feature}</th>{values.map((value, index) => <td key={index} className="p-4 border-b border-[var(--divider)] text-[var(--text-secondary)]">{value}</td>)}</tr>)}</tbody>
             </table>
           </div>
