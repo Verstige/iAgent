@@ -670,3 +670,13 @@ html.dark .cgpt-medallion {
     transition-duration: 1ms !important;
   }
 }
+
+/* Persistent vector field: no raster frames or phase remounts. */
+.cgpt-morph-scene { position:absolute; inset:-34%; width:168%; height:168%; color:var(--cgpt-accent); pointer-events:none; will-change:transform; }
+.cgpt-logo-stage { isolation:isolate; }
+.cgpt-splash-card { transition: border-color .6s ease, box-shadow .6s ease; }
+.cgpt-orb { will-change:transform; }
+@media (prefers-reduced-motion: reduce) {
+  .cgpt-morph-scene { will-change:auto; }
+  .cgpt-splash-root *, .cgpt-splash-root *::before, .cgpt-splash-root *::after { animation:none !important; transition:none !important; }
+}
