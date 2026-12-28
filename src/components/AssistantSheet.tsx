@@ -668,7 +668,8 @@ export function AssistantSheet({
                 ...m,
                 title: `Saved: ${data.client.name}`,
                 badge: 'Saved',
-                body: `**${data.client.name}** is now in your CRM under **${data.contactCard?.stageMeta?.label || 'Pipeline'}**${data.enrollment ? ` — ${data.enrollmentNote}` : ' (no drip campaign)'}.`,
+                body: `**${data.client.name}** is now in your CRM under **${data.contactCard?.stageMeta?.label || 'Pipeline'}**${data.enrollment ? ` — ${String(data.enrollmentNote || '').replace(/\.$/, '')}` : ' (no drip campaign)'}.`,
+                followUps: ['Add a new CRM contact'],
                 contactCard: data.contactCard,
               }
             : m
@@ -819,6 +820,8 @@ export function AssistantSheet({
                 ...m,
                 title: `Undone: ${data.clientName || m.contactCard.draft.name}`,
                 badge: 'Undone',
+                body: `**${data.clientName || m.contactCard.draft.name}** was removed from your CRM${data.cancelledEnrollments > 0 ? ` and ${data.cancelledEnrollments} drip enrollment${data.cancelledEnrollments === 1 ? ' was' : 's were'} cancelled` : ''}.`,
+                followUps: ['Add a new CRM contact'],
                 contactCard: {
                   ...m.contactCard,
                   status: 'undone',
@@ -858,6 +861,8 @@ export function AssistantSheet({
                 ...m,
                 title: 'Contact Draft Cancelled',
                 badge: 'Cancelled',
+                body: 'No problem — that draft was discarded and nothing was saved to your CRM.',
+                followUps: ['Add a new CRM contact'],
                 contactCard: { ...m.contactCard, status: 'cancelled' },
               }
             : m

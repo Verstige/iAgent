@@ -494,7 +494,7 @@ export function extractContactFields(text, { existingDraft = {}, step = '', colu
   else if (/\b(mst|mountain|denver)\b/i.test(ql)) patch.timezone = 'America/Denver';
   else if (/\b(cst|central|chicago|texas\s+time)\b/i.test(ql)) patch.timezone = 'America/Chicago';
   else if (/\b(est|edt|eastern|new\s+york\s+time)\b/i.test(ql)) patch.timezone = 'America/New_York';
-  else if (patch.state && !existingDraft.timezone) {
+  else if (patch.state) {
     patch.timezone = guessTimezoneFromState(patch.state);
   }
 
@@ -571,7 +571,7 @@ export function mergeDraft(existing = {}, patch = {}) {
     dripCampaignId: null,
     dripCampaignName: '',
     consentToContact: false,
-    timezone: 'America/New_York',
+    timezone: '',
     contactInfoSkipped: false,
     ...existing,
   };
@@ -620,6 +620,9 @@ export function mergeDraft(existing = {}, patch = {}) {
     }
   }
 
+  if (!next.timezone) {
+    next.timezone = guessTimezoneFromState(next.state);
+  }
   return next;
 }
 
@@ -825,7 +828,7 @@ function buildConfirmCardResponse({ draft, columns, dripCampaigns, extraNote = '
         visibility: c.visibility,
       })),
     },
-    followUps: ['Confirm & save', 'Cancel'],
+    followUps: [],
   };
 }
 
@@ -1270,6 +1273,7 @@ export async function confirmAndSaveCoachContact(pool, user, { draftInput, sessi
       ...prev,
       title: `Saved: ${client.name}`,
       badge: 'Saved',
+      followUps: ['Add a new CRM contact'],
       contactCard,
     }));
   }
@@ -1520,6 +1524,7 @@ export async function undoCoachContact(pool, user, clientId, messageId = '') {
     ...prev,
     title: `Undone: ${clientName}`,
     badge: 'Undone',
+    followUps: ['Add a new CRM contact'],
     contactCard: {
       ...(prev.contactCard || {}),
       status: 'undone',
@@ -1641,7 +1646,7 @@ export async function handleCoachContactChatTurn(
       return {
         title: `Saved: ${saved.client.name}`,
         badge: 'Saved',
-        reply: `**${saved.client.name}** is now in your CRM under **${saved.contactCard.stageMeta.label}**${saved.enrollment ? ` — ${saved.enrollmentNote}` : ' (no drip campaign)'}.\n\nYou can **Open in CRM**, **Edit**, or **Undo** anytime from this card.`,
+        reply: `**${saved.client.name}** is now in your CRM under **${saved.contactCard.stageMeta.label}**${saved.enrollment ? ` — ${String(saved.enrollmentNote || '').replace(/\.$/, '')}` : ' (no drip campaign)'}.\n\nYou can **Open in CRM**, **Edit**, or **Undo** anytime from this card.`,
         contactCard: saved.contactCard,
         followUps: ['Add a new CRM contact', 'Give me a daily briefing'],
         savedClient: saved.client,
