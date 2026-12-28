@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import { emitNotificationSafely } from './notifications.mjs';
+import { syncBookingToGoogleCalendar } from './calendar.mjs';
+import { triggerAutomationsSafely } from './campaigns.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -170,6 +172,16 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
         `INSERT INTO public_bookings (id, agent_id, client_name, client_phone, client_email, booking_date, booking_time, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [id, agentId, clientName, clientPhone, clientEmail, bookingDate, bookingTime, notes]
       );
+      const googleSync = await syncBookingToGoogleCalendar(pool, agentId, {
+        id,
+        clientName,
+        clientPhone,
+        clientEmail,
+        bookingDate,
+        bookingTime,
+        durationMin: Number(b.durationMin) || 30,
+        notes,
+      });
       try {
         await pool.query(
           `INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status) VALUES ($1,$2,$3,$4,$5,$6,'ai_call_center','pending') ON CONFLICT (owner_id, client_id) DO NOTHING`,
@@ -189,10 +201,19 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
         deepLinkEntityId: id,
         severity: 'success',
       });
+      triggerAutomationsSafely(pool, {
+        type: 'appointment_booked',
+        ownerId: agentId,
+        client: { id: `book_${id}`, name: clientName, phone: clientPhone, email: clientEmail, stage: 'ai_call_center', source: 'booking_link', tags: ['booking'] },
+        clientName,
+        clientPhone,
+        clientEmail,
+      });
       return res.json({
         ok: true,
         id,
         booking: { clientName, clientPhone, clientEmail, bookingDate, bookingTime, advisor: agent.name },
+        googleSynced: Boolean(googleSync?.synced),
         message: 'Appointment confirmed! We look forward to speaking with you.',
       });
     } catch (err) {
@@ -269,6 +290,16 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
         deepLinkEntityType: 'lead',
         deepLinkEntityId: id,
         severity: 'info',
+      });
+      triggerAutomationsSafely(pool, {
+        type: 'new_lead',
+        ownerId: agentId,
+        client: { id: `lead_${id}`, name: clientName, phone: clientPhone, email: clientEmail, state, goal, source, stage: 'ai_call_center', tags: [source] },
+        clientName,
+        clientPhone,
+        clientEmail,
+        state,
+        source,
       });
       return res.json({ ok: true, id, queued: Boolean(clientPhone) });
     } catch (err) {

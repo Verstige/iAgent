@@ -17,8 +17,8 @@ import {
   Handshake,
   Camera,
   Home,
-  Link2,
   LogOut,
+  Megaphone,
   Moon,
   PieChart,
   Settings,
@@ -39,7 +39,7 @@ import { CrmView } from './components/CrmView';
 import { DemographicsView } from './components/DemographicsView';
 import { DownlineView } from './components/DownlineView';
 import { EducationView } from './components/EducationView';
-import { FunnelsView } from './components/FunnelsView';
+import { CampaignsView } from './components/CampaignsView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
 import { LandingView } from './components/LandingView';
@@ -95,7 +95,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
   { id: 'tasks', label: 'Tasks', Icon: Bell },
-  { id: 'funnels', label: 'Funnels & Workflows', Icon: Link2 },
+  { id: 'campaigns', label: 'Campaigns', Icon: Megaphone },
   { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
   { id: 'payments', label: 'Payments', Icon: Banknote },
@@ -120,7 +120,22 @@ export default function App() {
   const [clients, setClients] = useState<CrmClient[]>(() => loadClients());
   const [tasks, setTasks] = useState<CrmTask[]>(() => loadTasks());
   const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
-  const [tab, setTab] = useState<AppTab>(() => new URLSearchParams(location.search).has('calendar') ? 'workspace' : 'home');
+  const [tab, setTabState] = useState<AppTab>(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.has('calendar')) return 'workspace';
+    const path = location.pathname.toLowerCase();
+    const t = (params.get('tab') || '').toLowerCase();
+    if (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips' || path === '/campaigns' || t === 'funnels' || t === 'drip' || t === 'campaigns') {
+      if (path !== '/campaigns' && (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips')) {
+        window.history.replaceState({}, '', '/campaigns' + location.search);
+      }
+      return 'campaigns';
+    }
+    return 'home';
+  });
+  const setTab = useCallback((next: AppTab) => {
+    setTabState(next === 'funnels' ? 'campaigns' : next);
+  }, []);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [gateView, setGateView] = useState<'onboarding' | 'affiliates'>('onboarding');
@@ -1010,7 +1025,7 @@ export default function App() {
               <nav className="flex flex-col gap-3.5 pb-2" aria-label="Main navigation">
                 {[
                   { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
-                  { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
+                  { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                   { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
                 ].map((group) => {
@@ -1550,8 +1565,8 @@ export default function App() {
 
           {tab === 'lookup' ? <LookupView /> : null}
 
-          {tab === 'funnels' ? (
-            <FunnelsView activeUser={activeUser} onToast={pushToast} />
+          {tab === 'campaigns' || tab === 'funnels' ? (
+            <CampaignsView activeUser={activeUser} clients={clients} onToast={pushToast} />
           ) : null}
 
           {tab === 'calendar' ? (

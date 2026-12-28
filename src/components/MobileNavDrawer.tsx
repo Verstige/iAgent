@@ -217,7 +217,7 @@ export function MobileNavDrawer({
             <div className="flex flex-col gap-5 max-h-[56vh] overflow-y-auto pr-0.5">
               {[
                 { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
-                { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
+                { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                 { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                 { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
               ].map((group) => {
@@ -256,7 +256,7 @@ export function MobileNavDrawer({
                               strokeWidth={active ? 2 : 1.75}
                             />
                             <span className="text-[12px] font-medium truncate max-w-full">
-                              {label === 'Funnels & Workflows' ? 'Funnels' : label}
+                              {label === 'Funnels & Workflows' ? 'Campaigns' : label}
                             </span>
                             {isLockedPro ? (
                               <span className="absolute top-1.5 right-1.5 rounded-full bg-[var(--pill-bg)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-muted)]">

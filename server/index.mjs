@@ -1,6 +1,8 @@
 import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
-import { mountCalendar } from './calendar.mjs';
+import { initCalendarSyncSchema, mountCalendar } from './calendar.mjs';
+import { initComposioSchema } from './composio.mjs';
+import { initMailSchema, mountMail } from './mail.mjs';
 import { mountDownline } from './downline.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import {
@@ -11,6 +13,12 @@ import {
 } from './affiliates.mjs';
 import { createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
+import {
+  initCampaignsSchema,
+  mountCampaigns,
+  startCampaignsScheduler,
+  triggerAutomationsSafely,
+} from './campaigns.mjs';
 import {
   emitNotificationSafely,
   initNotificationSchema,
@@ -126,6 +134,7 @@ function requireLeader(req, res, next) {
 }
 
 mountCalendar(app, pool, requireDb, requireAuth);
+mountMail(app, pool, requireDb, requireAuth);
 mountDownline(app, pool, requireDb, requireAuth);
 mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
@@ -133,6 +142,7 @@ mountAiOutreach(app, pool, requireDb, requireAuth);
 mountBilling(app, pool, requireDb, requireAuth);
 mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit, createStripeMigrationActions());
 mountGhlFeatures(app, pool, requireDb, requireAuth);
+mountCampaigns(app, pool, requireDb, requireAuth);
 mountNotifications(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
@@ -765,6 +775,13 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         deepLinkEntityId: clientId,
         severity: 'info',
       });
+      triggerAutomationsSafely(pool, {
+        type: 'new_lead',
+        ownerId,
+        client: cleanData,
+        toStage: nextStage,
+        source: cleanData.source || 'crm',
+      });
     } else if (nextPolicyStatus === 'issued' && prevPolicyStatus !== 'issued' || (nextStage === 'issued' && prevStage !== 'issued')) {
       emitNotificationSafely(pool, {
         userId: ownerId,
@@ -791,6 +808,22 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         severity: 'success',
         dedupeKeyPrefix: `ev:policy_issued:${clientId}`,
       }).catch(() => {});
+      triggerAutomationsSafely(pool, {
+        type: 'policy_issued',
+        ownerId,
+        client: cleanData,
+        fromStage: prevStage,
+        toStage: nextStage,
+      });
+      if (nextStage && nextStage !== prevStage) {
+        triggerAutomationsSafely(pool, {
+          type: 'kanban_transition',
+          ownerId,
+          client: cleanData,
+          fromStage: prevStage,
+          toStage: nextStage,
+        });
+      }
     } else if (nextStage && nextStage !== prevStage) {
       emitNotificationSafely(pool, {
         userId: ownerId,
@@ -803,6 +836,33 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         deepLinkEntityId: clientId,
         severity: 'info',
       });
+      triggerAutomationsSafely(pool, {
+        type: 'kanban_transition',
+        ownerId,
+        client: cleanData,
+        fromStage: prevStage,
+        toStage: nextStage,
+      });
+    }
+
+    // Tag-added automation trigger
+    if (!isNew) {
+      const prevTags = new Set(
+        (Array.isArray(prevData?.tags) ? prevData.tags : []).map((t) => String(t || '').trim().toLowerCase()).filter(Boolean)
+      );
+      const nextTags = (Array.isArray(cleanData.tags) ? cleanData.tags : [])
+        .map((t) => String(t || '').trim().toLowerCase())
+        .filter(Boolean);
+      const addedTags = Array.from(new Set(nextTags.filter((t) => !prevTags.has(t))));
+      if (addedTags.length > 0) {
+        triggerAutomationsSafely(pool, {
+          type: 'tag_added',
+          ownerId,
+          client: cleanData,
+          tag: addedTags[0],
+          addedTags,
+        });
+      }
     }
 
     return res.json({ client: cleanData });
@@ -1421,12 +1481,17 @@ app.get('/{*splat}', (_req, res) => {
 async function start() {
   try {
     await initSchema(pool);
+    await initComposioSchema(pool);
     await initAiOutreachSchema(pool);
     await initBillingSchema(pool);
     await initAffiliateSchema(pool);
     await initGhlSchema(pool);
+    await initCalendarSyncSchema(pool);
+    await initMailSchema(pool);
+    await initCampaignsSchema(pool);
     await initNotificationSchema(pool);
     startAiOutreachScheduler(pool);
+    startCampaignsScheduler(pool);
     const server = app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
     });

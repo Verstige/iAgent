@@ -35,6 +35,7 @@ export type AppTab =
   | 'lookup'
   | 'tasks'
   | 'calendar'
+  | 'campaigns'
   | 'funnels'
   | 'admin'
   | 'ai_outreach';

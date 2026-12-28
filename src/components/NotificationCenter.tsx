@@ -216,7 +216,7 @@ function buildDemoNotifications(
       eventType: 'inbox.sms_inbound',
       title: 'New SMS from Maria Santos',
       body: '"Sounds good, can we talk around 2pm tomorrow?"',
-      deepLinkTab: 'funnels',
+      deepLinkTab: 'campaigns',
       deepLinkEntityType: 'thread',
       deepLinkEntityId: 'demo_thread_1',
       severity: 'info',
