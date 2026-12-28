@@ -43,10 +43,24 @@ const DATA_GAPS = [
     detail:
       'Per agency privacy policy, compensation levels, commission percentages, and override spreads are excluded from all downline endpoints and views.',
   },
+  {
+    key: 'customer_privacy_fields',
+    title: 'Customer List Privacy Scope',
+    detail:
+      'Downline customer lists show CRM status, stage, policy/issued details, last activity type/date, and linked appointment timing. SSN, bank/routing details, health conditions, medications, free-text notes, call transcripts, and contact PII (phone, email, address, DOB) are intentionally excluded.',
+  },
+  {
+    key: 'booking_client_link',
+    title: 'Public Booking Matching',
+    detail:
+      'Tasks link to CRM customers by clientId. Public bookings (/book/:id) store only client name/contact without a clientId foreign key, so any booking shown on a customer row is flagged as a name match.',
+  },
 ];
 
 const DATA_SOURCES = {
   clients: 'clients table (owner_id = user.id)',
+  customerList:
+    'GET /api/downline/:memberId/clients — clients table (non-PHI/non-PII projection) joined with client.activity timestamps, tasks (linked by clientId), and public_bookings (flagged exact-name match)',
   analysis: 'Computed from clients table (stage, policy.carrierId, policy.monthlyPremium, source)',
   weeklyMonthlyPerformance:
     'Computed from clients table timestamps (policy.issuedPaidDate → effectiveDate → submittedDate → updatedAt for issued; submittedDate → createdAt for written; createdAt for new leads)',
@@ -232,6 +246,369 @@ export function sanitizeUserProfile(row, { depth = 0, uplineName = null } = {}) 
   };
 }
 
+function normalizeNameKey(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function toTimestampMs(raw) {
+  if (!raw) return 0;
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d, 12, 0, 0).getTime();
+  }
+  const ms = new Date(s).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function buildBookingTimestamp(dateKey, timeStr) {
+  if (!dateKey) return 0;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const tm = String(timeStr || '').match(/(\d{1,2}):(\d{2})/);
+  const hh = tm ? Math.min(23, Math.max(0, Number(tm[1]))) : 9;
+  const mm = tm ? Math.min(59, Math.max(0, Number(tm[2]))) : 0;
+  return new Date(y, m - 1, d, hh, mm, 0).getTime();
+}
+
+function deriveLastActivity(client, rowUpdatedAt) {
+  let bestMs = 0;
+  let bestIso = '';
+  let bestType = null;
+
+  const consider = (raw, type) => {
+    const ms = toTimestampMs(raw);
+    if (ms > bestMs) {
+      bestMs = ms;
+      bestIso = new Date(ms).toISOString();
+      bestType = type;
+    }
+  };
+
+  if (Array.isArray(client?.activity)) {
+    for (const a of client.activity) {
+      if (!a || typeof a !== 'object') continue;
+      const t = String(a.type || 'note').toLowerCase();
+      const allowed = ['note', 'call', 'sms', 'email', 'walkthrough', 'stage', 'policy', 'task'].includes(t)
+        ? t
+        : 'note';
+      consider(a.timestamp, allowed);
+    }
+  }
+  if (Array.isArray(client?.aiCalls)) {
+    for (const ac of client.aiCalls) {
+      if (!ac || typeof ac !== 'object') continue;
+      consider(ac.createdAt, 'ai_call');
+    }
+  }
+  if (bestMs === 0) {
+    consider(client?.updatedAt || rowUpdatedAt, 'updated');
+  } else {
+    const updMs = toTimestampMs(client?.updatedAt || rowUpdatedAt);
+    if (updMs > bestMs + 60_000) {
+      consider(client?.updatedAt || rowUpdatedAt, 'updated');
+    }
+  }
+
+  return {
+    lastActivityAt: bestIso || null,
+    lastActivityType: bestType,
+  };
+}
+
+function buildClientScheduleIndex(taskRows = [], bookingRows = [], now = new Date()) {
+  const todayKey = toDateKey(now);
+  const tasksByClientId = new Map();
+  const bookingsByName = new Map();
+
+  for (const row of taskRows) {
+    const t = row?.data && typeof row.data === 'object' ? row.data : {};
+    const cid = t.clientId ? String(t.clientId).trim() : '';
+    if (!cid) continue;
+    const list = tasksByClientId.get(cid) || [];
+    list.push({
+      id: String(t.id || row?.id || ''),
+      dueDate: toDateKey(t.dueDate),
+      dueTime: String(t.dueTime || ''),
+      category: String(t.category || 'general'),
+      completed: Boolean(t.completed),
+      priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
+      createdAt: t.createdAt || (row?.updated_at ? new Date(row.updated_at).toISOString() : ''),
+    });
+    tasksByClientId.set(cid, list);
+  }
+
+  for (const b of bookingRows) {
+    const key = normalizeNameKey(b.client_name);
+    if (!key) continue;
+    const list = bookingsByName.get(key) || [];
+    const dateKey = toDateKey(b.booking_date);
+    list.push({
+      id: String(b.id || ''),
+      bookingDate: dateKey,
+      bookingTime: String(b.booking_time || ''),
+      status: String(b.status || 'confirmed'),
+      ts: buildBookingTimestamp(dateKey, b.booking_time),
+    });
+    bookingsByName.set(key, list);
+  }
+
+  const getScheduleForClient = (clientId, clientName) => {
+    const linkedTasks = tasksByClientId.get(clientId) || [];
+    const openTasks = linkedTasks.filter((t) => !t.completed);
+    const openTasksCount = openTasks.length;
+
+    const upcomingTasks = openTasks
+      .filter((t) => t.dueDate)
+      .sort((a, b) => {
+        const aCall = a.category === 'call' ? 0 : 1;
+        const bCall = b.category === 'call' ? 0 : 1;
+        const aPast = a.dueDate < todayKey ? 0 : 1;
+        const bPast = b.dueDate < todayKey ? 0 : 1;
+        if (aPast !== bPast) return bPast - aPast; // prefer today/future before overdue
+        if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+        if (aCall !== bCall) return aCall - bCall;
+        return String(a.dueTime || '').localeCompare(String(b.dueTime || ''));
+      });
+
+    const nameKey = normalizeNameKey(clientName);
+    const matchedBookings = (nameKey ? bookingsByName.get(nameKey) || [] : []).filter(
+      (b) => b.status !== 'cancelled' && b.bookingDate
+    );
+    const upcomingBookings = matchedBookings
+      .filter((b) => b.bookingDate >= todayKey)
+      .sort((a, b) => a.ts - b.ts);
+    const pastBookings = matchedBookings
+      .filter((b) => b.bookingDate < todayKey)
+      .sort((a, b) => b.ts - a.ts);
+
+    const pastCompletedCalls = linkedTasks
+      .filter((t) => t.completed && t.category === 'call' && t.dueDate)
+      .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+
+    let nextAppointmentAt = null;
+    let nextAppointmentTime = '';
+    let nextAppointmentKind = null;
+    let nextAppointmentStatus = null;
+    let nextAppointmentSource = null;
+
+    const nextTask = upcomingTasks.find((t) => t.dueDate >= todayKey && t.category === 'call')
+      || upcomingTasks.find((t) => t.dueDate >= todayKey)
+      || upcomingTasks[0];
+    const nextBooking = upcomingBookings[0];
+
+    const pickBooking =
+      nextBooking &&
+      (!nextTask || nextTask.dueDate < todayKey || nextBooking.bookingDate <= nextTask.dueDate);
+
+    if (pickBooking) {
+      nextAppointmentAt = nextBooking.bookingDate;
+      nextAppointmentTime = nextBooking.bookingTime;
+      nextAppointmentKind = 'booking';
+      nextAppointmentStatus = nextBooking.status;
+      nextAppointmentSource = 'booking_name_match';
+    } else if (nextTask) {
+      nextAppointmentAt = nextTask.dueDate;
+      nextAppointmentTime = nextTask.dueTime;
+      nextAppointmentKind = nextTask.category === 'call' ? 'call_task' : 'task';
+      nextAppointmentStatus =
+        nextTask.dueDate < todayKey ? 'overdue' : nextTask.dueDate === todayKey ? 'today' : 'upcoming';
+      nextAppointmentSource = 'client_id_task';
+    }
+
+    let lastAppointmentAt = null;
+    if (pastBookings[0] && pastCompletedCalls[0]) {
+      lastAppointmentAt =
+        pastBookings[0].bookingDate >= pastCompletedCalls[0].dueDate
+          ? pastBookings[0].bookingDate
+          : pastCompletedCalls[0].dueDate;
+    } else if (pastBookings[0]) {
+      lastAppointmentAt = pastBookings[0].bookingDate;
+    } else if (pastCompletedCalls[0]) {
+      lastAppointmentAt = pastCompletedCalls[0].dueDate;
+    }
+
+    return {
+      openTasksCount,
+      nextAppointmentAt,
+      nextAppointmentTime,
+      nextAppointmentKind,
+      nextAppointmentStatus,
+      nextAppointmentSource,
+      lastAppointmentAt,
+    };
+  };
+
+  return { getScheduleForClient };
+}
+
+/**
+ * Privacy-safe CRM customer projection for leader downline views.
+ * Explicitly excludes SSN, bank/routing, DOB, address, phone, email, health conditions,
+ * medications, free-text notes, and call transcripts.
+ */
+export function sanitizeClientRow(row, scheduleIndex) {
+  const c = row?.data && typeof row.data === 'object' ? row.data : {};
+  const cid = String(c.id || row?.id || '');
+  const name = String(c.name || 'Unnamed Client');
+  const stage = PIPELINE_STAGES.includes(c.stage) ? c.stage : 'new_lead';
+  const monthlyPrem = getMonthlyPremium(c);
+  const ap = getAnnualAP(c);
+  const policyStatus = derivePolicyStatus(c);
+  const { lastActivityAt, lastActivityType } = deriveLastActivity(c, row?.updated_at);
+  const schedule = scheduleIndex
+    ? scheduleIndex.getScheduleForClient(cid, name)
+    : {
+        openTasksCount: 0,
+        nextAppointmentAt: null,
+        nextAppointmentTime: '',
+        nextAppointmentKind: null,
+        nextAppointmentStatus: null,
+        nextAppointmentSource: null,
+        lastAppointmentAt: null,
+      };
+
+  return {
+    id: cid,
+    name,
+    state: String(c.state || '').toUpperCase().slice(0, 2),
+    stage,
+    goal: String(c.goal || ''),
+    source: String(c.source || 'Unspecified').trim() || 'Unspecified',
+    coverageAmount: Number(c.policy?.coverageAmount || c.coverageAmount || 0) || 0,
+    monthlyPremium: Number(monthlyPrem.toFixed(2)),
+    annualizedAP: ap,
+    carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+    productName: String(c.policy?.productName || c.recommendedProduct || ''),
+    policyStatus: policyStatus || null,
+    policyNumber: String(c.policy?.policyNumber || ''),
+    draftDay: String(c.policy?.draftDay || ''),
+    submittedDate: toDateKey(c.policy?.submittedDate),
+    effectiveDate: toDateKey(c.policy?.effectiveDate),
+    issuedPaidDate: toDateKey(c.policy?.issuedPaidDate),
+    lastActivityAt,
+    lastActivityType,
+    openTasksCount: schedule.openTasksCount,
+    nextAppointmentAt: schedule.nextAppointmentAt,
+    nextAppointmentTime: schedule.nextAppointmentTime,
+    nextAppointmentKind: schedule.nextAppointmentKind,
+    nextAppointmentStatus: schedule.nextAppointmentStatus,
+    nextAppointmentSource: schedule.nextAppointmentSource,
+    lastAppointmentAt: schedule.lastAppointmentAt,
+    updatedAt: c.updatedAt || (row?.updated_at ? new Date(row.updated_at).toISOString() : ''),
+    createdAt: c.createdAt || '',
+  };
+}
+
+const STAGE_SORT_RANK = new Map(PIPELINE_STAGES.map((s, i) => [s, i]));
+
+export function buildMemberClientsPayload({
+  clientRows = [],
+  taskRows = [],
+  bookingRows = [],
+  query = {},
+  now = new Date(),
+}) {
+  const scheduleIndex = buildClientScheduleIndex(taskRows, bookingRows, now);
+  const stageCounts = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0]));
+  const policyStatusCounts = Object.fromEntries(POLICY_STATUSES.map((s) => [s, 0]));
+
+  const allItems = clientRows.map((row) => {
+    const item = sanitizeClientRow(row, scheduleIndex);
+    stageCounts[item.stage] = (stageCounts[item.stage] || 0) + 1;
+    if (item.policyStatus) {
+      policyStatusCounts[item.policyStatus] = (policyStatusCounts[item.policyStatus] || 0) + 1;
+    }
+    return item;
+  });
+
+  const q = String(query.q || '').trim().toLowerCase();
+  const stageFilter = String(query.stage || 'all').trim().toLowerCase();
+  const policyFilter = String(query.policyStatus || 'all').trim().toLowerCase();
+  const sortKey = ['last_activity', 'name', 'stage', 'ap', 'next_appt', 'issued_date'].includes(
+    String(query.sort || '')
+  )
+    ? String(query.sort)
+    : 'last_activity';
+  const defaultDir = sortKey === 'name' || sortKey === 'next_appt' ? 'asc' : 'desc';
+  const dir = query.dir === 'asc' || query.dir === 'desc' ? query.dir : defaultDir;
+  const mult = dir === 'asc' ? 1 : -1;
+
+  const filtered = allItems.filter((item) => {
+    if (stageFilter && stageFilter !== 'all' && item.stage !== stageFilter) return false;
+    if (policyFilter && policyFilter !== 'all') {
+      if (policyFilter === 'issued_only') {
+        if (item.policyStatus !== 'issued' && item.stage !== 'issued') return false;
+      } else if (policyFilter === 'declined_lapsed') {
+        if (item.policyStatus !== 'declined' && item.policyStatus !== 'lapsed') return false;
+      } else if (policyFilter === 'none') {
+        if (item.policyStatus) return false;
+      } else if (item.policyStatus !== policyFilter) {
+        return false;
+      }
+    }
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.state.toLowerCase().includes(q) ||
+      item.source.toLowerCase().includes(q) ||
+      item.carrierId.toLowerCase().includes(q) ||
+      item.productName.toLowerCase().includes(q) ||
+      item.policyNumber.toLowerCase().includes(q) ||
+      item.stage.toLowerCase().includes(q) ||
+      (item.policyStatus || '').toLowerCase().includes(q)
+    );
+  });
+
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    if (sortKey === 'name') {
+      cmp = a.name.localeCompare(b.name);
+    } else if (sortKey === 'stage') {
+      cmp = (STAGE_SORT_RANK.get(a.stage) ?? -1) - (STAGE_SORT_RANK.get(b.stage) ?? -1);
+    } else if (sortKey === 'ap') {
+      cmp = a.annualizedAP - b.annualizedAP || a.monthlyPremium - b.monthlyPremium;
+    } else if (sortKey === 'issued_date') {
+      const aD = a.issuedPaidDate || a.effectiveDate || a.submittedDate || '';
+      const bD = b.issuedPaidDate || b.effectiveDate || b.submittedDate || '';
+      if (!aD && bD) return 1;
+      if (aD && !bD) return -1;
+      cmp = aD.localeCompare(bD);
+    } else if (sortKey === 'next_appt') {
+      const aD = a.nextAppointmentAt || '';
+      const bD = b.nextAppointmentAt || '';
+      if (!aD && bD) return 1;
+      if (aD && !bD) return -1;
+      cmp = `${aD} ${a.nextAppointmentTime || ''}`.localeCompare(
+        `${bD} ${b.nextAppointmentTime || ''}`
+      );
+    } else {
+      cmp = String(a.lastActivityAt || a.updatedAt || '').localeCompare(
+        String(b.lastActivityAt || b.updatedAt || '')
+      );
+    }
+    if (cmp !== 0) return cmp * mult;
+    return a.name.localeCompare(b.name);
+  });
+
+  const rawLimit = Number(query.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(250, Math.round(rawLimit)) : 50;
+  const rawOffset = Number(query.offset);
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.round(rawOffset) : 0;
+
+  return {
+    totalCount: allItems.length,
+    filteredCount: filtered.length,
+    limit,
+    offset,
+    hasMore: offset + limit < filtered.length,
+    stageCounts,
+    policyStatusCounts,
+    items: filtered.slice(offset, offset + limit),
+    sort: sortKey,
+    dir,
+  };
+}
+
 export function buildMemberAnalytics({
   clientRows = [],
   taskRows = [],
@@ -240,6 +617,7 @@ export function buildMemberAnalytics({
 }) {
   const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayKey = toDateKey(todayDate);
+  const scheduleIndex = buildClientScheduleIndex(taskRows, bookingRows, now);
 
   // Stage & policy status counts
   const stageCounts = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0]));
@@ -430,26 +808,15 @@ export function buildMemberAnalytics({
       });
     }
 
-    // Sanitized client record (NO SSN, NO bank info, NO health conditions, NO medications)
-    recentClients.push({
-      id: cid,
-      name: String(c.name || 'Unnamed Client'),
-      state: String(c.state || '').toUpperCase().slice(0, 2),
-      stage,
-      goal: String(c.goal || ''),
-      source,
-      coverageAmount: Number(c.policy?.coverageAmount || c.coverageAmount || 0) || 0,
-      monthlyPremium: Number(monthlyPrem.toFixed(2)),
-      annualizedAP: ap,
-      carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
-      productName: String(c.policy?.productName || c.recommendedProduct || ''),
-      policyStatus: policyStatus || null,
-      updatedAt: c.updatedAt || (row?.updated_at ? new Date(row.updated_at).toISOString() : ''),
-      createdAt: c.createdAt || '',
-    });
+    // Sanitized client record (NO SSN, NO bank info, NO health conditions, NO medications, NO contact PII)
+    recentClients.push(sanitizeClientRow(row, scheduleIndex));
   }
 
-  recentClients.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  recentClients.sort((a, b) =>
+    String(b.lastActivityAt || b.updatedAt || '').localeCompare(
+      String(a.lastActivityAt || a.updatedAt || '')
+    )
+  );
   issuedPolicies.sort((a, b) =>
     String(b.issuedPaidDate || b.effectiveDate || b.submittedDate).localeCompare(
       String(a.issuedPaidDate || a.effectiveDate || a.submittedDate)
@@ -1051,6 +1418,71 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
     } catch (err) {
       console.error('[downline snapshot]', err.message);
       return res.status(500).json({ error: 'Could not load user snapshot.' });
+    }
+  });
+
+  // GET /api/downline/:memberId/clients — full searchable/sortable CRM customer list (strictly authorized, privacy-safe)
+  app.get('/api/downline/:memberId/clients', ...guard, async (req, res) => {
+    if (!hasDownlineAccess(req.user)) {
+      return res.status(403).json({ error: 'Leader or agency access required.' });
+    }
+    const targetId = String(req.params.memberId || '').trim();
+    if (!targetId) {
+      return res.status(400).json({ error: 'Member ID is required.' });
+    }
+    try {
+      const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
+      const authorizedRows = await queryAuthorizedDownlineTree(pool, req.user.id, agencyName);
+
+      const isSelf = targetId === req.user.id;
+      const targetRow = isSelf
+        ? (
+            await pool.query(
+              `SELECT id, name, agency_name FROM users WHERE id = $1 LIMIT 1`,
+              [req.user.id]
+            )
+          ).rows[0]
+        : authorizedRows.find((r) => r.id === targetId);
+
+      if (!targetRow || !isSameAgency(targetRow.agency_name, agencyName)) {
+        return res.status(403).json({ error: 'Not authorized to view this user.' });
+      }
+
+      const [clientsQ, tasksQ, bookingsQ] = await Promise.all([
+        pool.query(
+          'SELECT id, owner_id, data, updated_at FROM clients WHERE owner_id = $1',
+          [targetRow.id]
+        ),
+        pool.query(
+          'SELECT id, owner_id, data, updated_at FROM tasks WHERE owner_id = $1',
+          [targetRow.id]
+        ),
+        pool.query(
+          'SELECT id, agent_id, client_name, booking_date, booking_time, status, created_at FROM public_bookings WHERE agent_id = $1 ORDER BY booking_date DESC LIMIT 500',
+          [targetRow.id]
+        ),
+      ]);
+
+      const now = new Date();
+      const payload = buildMemberClientsPayload({
+        clientRows: clientsQ.rows,
+        taskRows: tasksQ.rows,
+        bookingRows: bookingsQ.rows,
+        query: req.query || {},
+        now,
+      });
+
+      return res.json({
+        memberId: targetRow.id,
+        memberName: targetRow.name || 'Unnamed User',
+        agencyName,
+        ...payload,
+        dataSource: DATA_SOURCES.customerList,
+        updatedAt: now.toISOString(),
+      });
+    } catch (err) {
+      console.error('[downline clients]', err.message);
+      return res.status(500).json({ error: 'Could not load downline customers.' });
     }
   });
 }

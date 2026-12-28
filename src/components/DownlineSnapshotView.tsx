@@ -22,8 +22,9 @@ import type { DownlineSnapshotPayload } from '../services/api';
 import type { CarrierId } from '../types';
 import { formatCurrency } from '../utils/storage';
 import { EmptyState, GlassCard, ListGroup, SectionHeader, SegmentedControl } from './GlassUI';
+import { DownlineClientsSection } from './DownlineClientsSection';
 
-type SnapshotTab = 'overview' | 'performance' | 'policies' | 'team' | 'schedule' | 'analysis';
+type SnapshotTab = 'overview' | 'customers' | 'performance' | 'policies' | 'team' | 'schedule' | 'analysis';
 
 const STAGE_LABEL_MAP = new Map(PIPELINE_STAGES.map((s) => [s.id, { label: s.label, color: s.color }]));
 
@@ -76,12 +77,14 @@ function formatDateShort(raw?: string | null): string {
 export function DownlineSnapshotView({
   snapshot,
   loading,
+  isCloud = false,
   onBack,
   onRefresh,
   onSelectSubMember,
 }: {
   snapshot: DownlineSnapshotPayload;
   loading?: boolean;
+  isCloud?: boolean;
   onBack: () => void;
   onRefresh: () => void;
   onSelectSubMember?: (memberId: string) => void;
@@ -291,6 +294,7 @@ export function DownlineSnapshotView({
         onChange={setSection}
         options={[
           { value: 'overview', label: 'Overview' },
+          { value: 'customers', label: 'Customers', badge: clients.totalCount },
           { value: 'performance', label: 'Weekly & Monthly' },
           { value: 'policies', label: 'Issued & Policies', badge: issuedAndPolicies.totals.issuedCount },
           { value: 'team', label: 'Their Downline', badge: downline.totalCount },
@@ -538,8 +542,36 @@ export function DownlineSnapshotView({
             )}
           </GlassCard>
 
-          {/* Extension slot: Searchable CRM customer list can be layered here cleanly */}
+          {/* Searchable CRM customer list preview */}
+          <div className="lg:col-span-12">
+            <DownlineClientsSection
+              key={`${profile.id}-preview`}
+              memberId={profile.id}
+              memberName={profile.name}
+              totalCount={clients.totalCount}
+              stageCounts={clients.stageCounts}
+              policyStatusCounts={clients.policyStatusCounts}
+              initialClients={clients.recentClients}
+              isCloud={isCloud}
+              compact
+              onViewAll={() => setSection('customers')}
+            />
+          </div>
         </div>
+      ) : null}
+
+      {/* CUSTOMERS TAB */}
+      {section === 'customers' ? (
+        <DownlineClientsSection
+          key={`${profile.id}-full`}
+          memberId={profile.id}
+          memberName={profile.name}
+          totalCount={clients.totalCount}
+          stageCounts={clients.stageCounts}
+          policyStatusCounts={clients.policyStatusCounts}
+          initialClients={clients.recentClients}
+          isCloud={isCloud}
+        />
       ) : null}
 
       {/* WEEKLY & MONTHLY PERFORMANCE TAB */}

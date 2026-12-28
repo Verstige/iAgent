@@ -4,6 +4,7 @@ import type {
   DownlinePolicyStatusCounts,
   DownlineSnapshotPayload,
 } from '../services/api';
+import type { DownlineCustomerRow } from '../services/downlineClientsApi';
 import type { CrmClient, CrmTask, TeamMember } from '../types';
 
 const PIPELINE_STAGES = [
@@ -431,22 +432,53 @@ export function buildDemoDownlineSnapshot(
       writingAP,
       stageCounts,
       policyStatusCounts,
-      recentClients: memberClients.map((c) => ({
-        id: c.id,
-        name: c.name,
-        state: c.state,
-        stage: c.stage,
-        goal: c.goal,
-        source: c.source,
-        coverageAmount: c.policy?.coverageAmount || c.coverageAmount || 0,
-        monthlyPremium: Number(c.policy?.monthlyPremium || 0) || 0,
-        annualizedAP: getAnnualAP(c),
-        carrierId: c.policy?.carrierId || c.recommendedCarrierId || '',
-        productName: c.policy?.productName || c.recommendedProduct || '',
-        policyStatus: derivePolicyStatus(c),
-        updatedAt: c.updatedAt,
-        createdAt: c.createdAt,
-      })),
+      recentClients: memberClients.map((c): DownlineCustomerRow => {
+        const linked = memberTasks.filter((t) => t.clientId === c.id);
+        const openLinked = linked.filter((t) => !t.completed);
+        const nextTask = [...openLinked]
+          .filter((t) => toDateKey(t.dueDate))
+          .sort((a, b) => toDateKey(a.dueDate).localeCompare(toDateKey(b.dueDate)))[0];
+        const latestAct = Array.isArray(c.activity) && c.activity.length > 0
+          ? [...c.activity].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')))[0]
+          : null;
+        const nextDate = nextTask ? toDateKey(nextTask.dueDate) : '';
+        return {
+          id: c.id,
+          name: c.name,
+          state: c.state,
+          stage: c.stage,
+          goal: c.goal,
+          source: c.source,
+          coverageAmount: c.policy?.coverageAmount || c.coverageAmount || 0,
+          monthlyPremium: Number(c.policy?.monthlyPremium || 0) || 0,
+          annualizedAP: getAnnualAP(c),
+          carrierId: c.policy?.carrierId || c.recommendedCarrierId || '',
+          productName: c.policy?.productName || c.recommendedProduct || '',
+          policyStatus: derivePolicyStatus(c),
+          policyNumber: c.policy?.policyNumber || '',
+          draftDay: c.policy?.draftDay || '',
+          submittedDate: toDateKey(c.policy?.submittedDate),
+          effectiveDate: toDateKey(c.policy?.effectiveDate),
+          issuedPaidDate: toDateKey(c.policy?.issuedPaidDate),
+          lastActivityAt: latestAct?.timestamp || c.updatedAt || c.createdAt || null,
+          lastActivityType: latestAct?.type || 'updated',
+          openTasksCount: openLinked.length,
+          nextAppointmentAt: nextDate || null,
+          nextAppointmentTime: nextTask?.dueTime || '',
+          nextAppointmentKind: nextTask ? (nextTask.category === 'call' ? 'call_task' : 'task') : null,
+          nextAppointmentStatus: nextDate
+            ? nextDate < todayKey
+              ? 'overdue'
+              : nextDate === todayKey
+              ? 'today'
+              : 'upcoming'
+            : null,
+          nextAppointmentSource: nextTask ? 'client_id_task' : null,
+          lastAppointmentAt: null,
+          updatedAt: c.updatedAt,
+          createdAt: c.createdAt,
+        };
+      }),
     },
     analysis: {
       writeRatePct: totalClients > 0 ? Math.round((writtenOrIssued / totalClients) * 100) : 0,

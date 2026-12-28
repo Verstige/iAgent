@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildMemberAnalytics,
+  buildMemberClientsPayload,
   hasDownlineAccess,
   isSameAgency,
   mountDownline,
@@ -545,4 +546,171 @@ test('buildMemberAnalytics categorizes weekly/monthly performance with determini
   assert.equal(analytics.performance.missingIssuedPaidDatesCount, 1);
   assert.equal(analytics.issuedAndPolicies.totals.confirmedPaidDateCount, 1);
   assert.equal(analytics.issuedAndPolicies.totals.missingPaidDateCount, 1);
+});
+
+test('clients endpoint enforces same leader/downline/agency permissions and returns 403 otherwise', async () => {
+  const fixtures = makeFixtures();
+  const pool = makeFakePool(fixtures);
+  const app = makeMockApp();
+  mountDownline(app, pool, (_req, _res, n) => n(), (_req, _res, n) => n());
+
+  const clientsHandler = app.routes.get('GET /api/downline/:memberId/clients');
+  assert.ok(clientsHandler, 'GET /api/downline/:memberId/clients must be mounted');
+
+  // Plain agent gets 403 with zero SQL queries
+  const plainAgent = fixtures.users.find((u) => u.id === 'agent-a2');
+  const agentRes = makeMockRes();
+  await clientsHandler({ user: plainAgent, params: { memberId: 'agent-a2' }, query: {} }, agentRes);
+  assert.equal(agentRes.code, 403);
+  assert.equal(pool.executedSql.length, 0);
+
+  // Leader cannot access peer, owner, cross-agency child, other agency owner, or unknown id
+  const leaderA1 = fixtures.users.find((u) => u.id === 'leader-a1');
+  for (const forbiddenId of ['leader-a-peer', 'owner-a', 'cross-agency-child', 'owner-b', 'nonexistent']) {
+    const res = makeMockRes();
+    await clientsHandler({ user: leaderA1, params: { memberId: forbiddenId }, query: {} }, res);
+    assert.equal(res.code, 403, `Expected 403 for ${forbiddenId}`);
+  }
+
+  // Leader can access own transitive downline (agent-a2) and self (leader-a1)
+  const downlineRes = makeMockRes();
+  await clientsHandler({ user: leaderA1, params: { memberId: 'agent-a2' }, query: {} }, downlineRes);
+  assert.equal(downlineRes.code, 200);
+  assert.equal(downlineRes.data.memberId, 'agent-a2');
+  assert.equal(downlineRes.data.totalCount, 2);
+  assert.doesNotMatch(JSON.stringify(downlineRes.data), /Beta Secret Client|comp_level|compLevel|commissionLevel/);
+
+  // Owner can access leader-a1 and sensitive fields are strictly redacted
+  const ownerA = fixtures.users.find((u) => u.id === 'owner-a');
+  const ownerRes = makeMockRes();
+  await clientsHandler({ user: ownerA, params: { memberId: 'leader-a1' }, query: {} }, ownerRes);
+  assert.equal(ownerRes.code, 200);
+  assert.equal(ownerRes.data.items.length, 1);
+  const c1 = ownerRes.data.items[0];
+  assert.equal(c1.name, 'Client One');
+  assert.equal(c1.stage, 'issued');
+  assert.equal(c1.policyStatus, 'issued');
+  assert.equal(c1.policyNumber, 'POL-101');
+  assert.equal(c1.openTasksCount, 1);
+  assert.equal(c1.nextAppointmentSource, 'client_id_task');
+
+  const json = JSON.stringify(ownerRes.data);
+  assert.doesNotMatch(
+    json,
+    /9999|SECRET-BANK|secret_diabetes|secret_insulin|comp_level|compLevel|commissionLevel|"phone"|"email"|"address"|"dob"|"notes"|"transcript"/
+  );
+});
+
+test('clients endpoint redacts contact PII, PHI, notes, and transcripts and derives activity & appointments', () => {
+  const now = new Date(2026, 11, 27);
+  const payload = buildMemberClientsPayload({
+    now,
+    clientRows: [
+      {
+        id: 'x1',
+        updated_at: '2026-12-20T12:00:00Z',
+        data: {
+          id: 'x1',
+          name: 'Alpha Customer',
+          phone: '555-000-1111',
+          email: 'alpha@secret.test',
+          address: '123 Secret St',
+          dob: '1960-01-01',
+          stage: 'quoted',
+          source: 'Facebook Lead',
+          notes: 'SECRET_NOTE_PHI',
+          conditions: ['copd'],
+          medications: ['spiriva'],
+          contract: { ssnLast4: '1234', bankName: 'Secret Bank', routingHint: '999' },
+          aiCalls: [{ id: 'ac1', createdAt: '2026-12-26T15:00:00Z', transcript: [{ role: 'client', text: 'SECRET_TRANSCRIPT' }] }],
+          activity: [{ id: 'a1', type: 'sms', text: 'SECRET_ACT_TEXT', timestamp: '2026-12-24T10:00:00Z' }],
+          policy: { carrierId: 'americo', productName: 'Eagle', monthlyPremium: 80, status: 'quoting' },
+        },
+      },
+      {
+        id: 'x2',
+        updated_at: '2026-12-22T12:00:00Z',
+        data: {
+          id: 'x2',
+          name: 'Zeta Issued',
+          stage: 'issued',
+          source: 'Referral',
+          activity: [{ id: 'a2', type: 'policy', text: 'Issued', timestamp: '2026-12-25T10:00:00Z' }],
+          policy: { carrierId: 'mutual_of_omaha', productName: 'Living Promise', monthlyPremium: 120, issuedPaidDate: '2026-12-25', status: 'issued' },
+        },
+      },
+    ],
+    taskRows: [
+      {
+        id: 'tk1',
+        data: { id: 'tk1', clientId: 'x1', dueDate: '2026-12-29', dueTime: '10:30', category: 'call', completed: false },
+      },
+    ],
+    bookingRows: [
+      {
+        id: 'bk1',
+        client_name: '  zeta issued ',
+        booking_date: '2026-12-28',
+        booking_time: '14:00',
+        status: 'confirmed',
+      },
+    ],
+    query: { sort: 'last_activity', dir: 'desc' },
+  });
+
+  assert.equal(payload.items[0].id, 'x1');
+  assert.equal(payload.items[0].lastActivityType, 'ai_call');
+  assert.equal(payload.items[0].nextAppointmentAt, '2026-12-29');
+  assert.equal(payload.items[0].nextAppointmentKind, 'call_task');
+  assert.equal(payload.items[0].nextAppointmentSource, 'client_id_task');
+
+  assert.equal(payload.items[1].id, 'x2');
+  assert.equal(payload.items[1].nextAppointmentAt, '2026-12-28');
+  assert.equal(payload.items[1].nextAppointmentKind, 'booking');
+  assert.equal(payload.items[1].nextAppointmentSource, 'booking_name_match');
+
+  const raw = JSON.stringify(payload);
+  assert.doesNotMatch(
+    raw,
+    /555-000-1111|alpha@secret\.test|123 Secret St|1960-01-01|SECRET_NOTE_PHI|copd|spiriva|1234|Secret Bank|SECRET_TRANSCRIPT|SECRET_ACT_TEXT/
+  );
+});
+
+test('clients endpoint supports search, stage/policy filtering, sorting, and pagination beyond 50 rows', () => {
+  const rows = Array.from({ length: 65 }, (_, i) => ({
+    id: `c-${i}`,
+    updated_at: `2026-12-${String((i % 28) + 1).padStart(2, '0')}T12:00:00Z`,
+    data: {
+      id: `c-${i}`,
+      name: i === 64 ? 'Special Target Name' : `Customer ${String(i).padStart(2, '0')}`,
+      state: i % 2 === 0 ? 'TX' : 'FL',
+      stage: i % 3 === 0 ? 'issued' : 'quoted',
+      source: 'Web',
+      policy: {
+        carrierId: i % 2 === 0 ? 'americo' : 'corebridge',
+        monthlyPremium: i + 10,
+        status: i % 3 === 0 ? 'issued' : 'quoting',
+        issuedPaidDate: i % 3 === 0 ? `2026-12-${String((i % 28) + 1).padStart(2, '0')}` : '',
+      },
+    },
+  }));
+
+  const page1 = buildMemberClientsPayload({ clientRows: rows, query: { limit: '30', offset: '0', sort: 'ap', dir: 'desc' } });
+  assert.equal(page1.totalCount, 65);
+  assert.equal(page1.filteredCount, 65);
+  assert.equal(page1.items.length, 30);
+  assert.equal(page1.hasMore, true);
+  assert.ok(page1.items[0].annualizedAP >= page1.items[1].annualizedAP);
+
+  const page3 = buildMemberClientsPayload({ clientRows: rows, query: { limit: '30', offset: '60', sort: 'ap', dir: 'desc' } });
+  assert.equal(page3.items.length, 5);
+  assert.equal(page3.hasMore, false);
+
+  const searchRes = buildMemberClientsPayload({ clientRows: rows, query: { q: 'special target' } });
+  assert.equal(searchRes.filteredCount, 1);
+  assert.equal(searchRes.items[0].name, 'Special Target Name');
+
+  const issuedRes = buildMemberClientsPayload({ clientRows: rows, query: { policyStatus: 'issued_only' } });
+  assert.ok(issuedRes.filteredCount > 0 && issuedRes.filteredCount < 65);
+  assert.ok(issuedRes.items.every((c) => c.policyStatus === 'issued'));
 });

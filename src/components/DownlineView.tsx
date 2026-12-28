@@ -165,6 +165,7 @@ export function DownlineView({
       <DownlineSnapshotView
         snapshot={snapshot}
         loading={snapshotLoading}
+        isCloud={isCloud}
         onBack={() => {
           setSelectedId(null);
           setCloudSnapshot(null);
