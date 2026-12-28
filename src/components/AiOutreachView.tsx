@@ -325,7 +325,6 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
     Array<{ phoneNumber: string; friendlyName: string; locality: string; region: string }>
   >([]);
   const [searchingNumbers, setSearchingNumbers] = useState(false);
-  const [showSetupWizard, setShowSetupWizard] = useState(true);
   const [phoneRequests, setPhoneRequests] = useState<
     Array<{ id: string; user_id: string; user_name: string; user_email: string; business_name: string; preferred_area_code: string; status: string; assigned_number: string }>
   >([]);
@@ -720,7 +719,6 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
 
   return (
     <div className="space-y-5">
-      {!billingOnly && <AiPermissions />}
       {billingOnly && (
         <GlassCard className="p-5 space-y-3.5">
           <div>
@@ -852,85 +850,6 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
             Monitor Live
           </GlassButton>
         </div>
-      )}
-
-      {/* 4-Step Self-Serve AI Outreach Setup Walkthrough */}
-      {showSetupWizard && (
-        <GlassCard className="p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">
-                Self-serve setup guide
-              </div>
-              <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
-                Launch your automated calling line in 4 steps.
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowSetupWizard(false)}
-              className="rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] px-3 py-1 text-[12px] font-medium text-[var(--text-secondary)] cursor-pointer transition-colors"
-            >
-              Hide
-            </button>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                num: 1,
-                title: 'Pick Plan & Credits',
-                desc: 'Activate your monthly tier or credit pack.',
-                done: Boolean(billing && (billing.unlimited || billing.totalRemaining > 0)),
-                action: () => window.dispatchEvent(new CustomEvent('open-billing')),
-              },
-              {
-                num: 2,
-                title: 'Claim Calling Line',
-                desc: 'Search your area code & pick a live number.',
-                done: Boolean(settings.twilioFromNumber),
-                action: () => setSubTab('settings'),
-              },
-              {
-                num: 3,
-                title: 'Preview & Pick Voice',
-                desc: 'Listen to voices & apply your favorite live.',
-                done: Boolean(settings.elevenlabsVoiceId),
-                action: () => setSubTab('settings'),
-              },
-              {
-                num: 4,
-                title: 'Set Hours & Go Live',
-                desc: 'Arm your AI Call Center column & work hours.',
-                done: Boolean(settings.enabled),
-                action: () => setSubTab('queue'),
-              },
-            ].map((s) => (
-              <button
-                key={s.num}
-                type="button"
-                onClick={s.action}
-                className={`flex flex-col items-start rounded-[16px] p-4 text-left transition-colors cursor-pointer ${
-                  s.done
-                    ? 'bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)]'
-                    : 'bg-[var(--bg-fill)] border border-transparent hover:bg-[var(--bg-fill-hover)]'
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span className="text-[12px] font-medium text-[var(--text-muted)]">
-                    Step {s.num}
-                  </span>
-                  {s.done ? (
-                    <CheckCircle2 className="h-4 w-4 text-[var(--status-ok)]" />
-                  ) : (
-                    <span className="h-2 w-2 rounded-full bg-[var(--text-muted)] opacity-40" />
-                  )}
-                </div>
-                <div className="mt-1.5 text-[14px] font-semibold text-[var(--text-primary)]">{s.title}</div>
-                <div className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">{s.desc}</div>
-              </button>
-            ))}
-          </div>
-        </GlassCard>
       )}
 
       {/* Provider readiness strip */}
@@ -1946,6 +1865,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
       {/* SETTINGS TAB */}
       {!billingOnly && subTab === 'settings' && (
         <GlassCard className="space-y-4 p-5">
+          <AiPermissions />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="flex items-center justify-between rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3 text-[13px]">
               <div>
@@ -2428,6 +2348,73 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
             </GlassButton>
           </div>
         </GlassCard>
+      )}
+      {/* Completion is not reliably established by provider configuration alone. */}
+      {!billingOnly && (
+        <details className="glass-subtle rounded-2xl p-5">
+          <summary className="cursor-pointer text-[13.5px] font-semibold">
+            Self-serve setup guide
+          </summary>
+          <p className="mt-2 mb-4 text-[12.5px] text-[var(--text-muted)]">
+            Launch your automated calling line in 4 steps.
+          </p>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                num: 1,
+                title: 'Pick Plan & Credits',
+                desc: 'Activate your monthly tier or credit pack.',
+                done: Boolean(billing && (billing.unlimited || billing.totalRemaining > 0)),
+                action: () => window.dispatchEvent(new CustomEvent('open-billing')),
+              },
+              {
+                num: 2,
+                title: 'Claim Calling Line',
+                desc: 'Search your area code & pick a live number.',
+                done: Boolean(settings.twilioFromNumber),
+                action: () => setSubTab('settings'),
+              },
+              {
+                num: 3,
+                title: 'Preview & Pick Voice',
+                desc: 'Listen to voices & apply your favorite live.',
+                done: Boolean(settings.elevenlabsVoiceId),
+                action: () => setSubTab('settings'),
+              },
+              {
+                num: 4,
+                title: 'Set Hours & Go Live',
+                desc: 'Arm your AI Call Center column & work hours.',
+                done: Boolean(settings.enabled),
+                action: () => setSubTab('queue'),
+              },
+            ].map((s) => (
+              <button
+                key={s.num}
+                type="button"
+                onClick={s.action}
+                className={`flex flex-col items-start rounded-[16px] p-4 text-left transition-colors cursor-pointer ${
+                  s.done
+                    ? 'bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)]'
+                    : 'bg-[var(--bg-fill)] border border-transparent hover:bg-[var(--bg-fill-hover)]'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <span className="text-[12px] font-medium text-[var(--text-muted)]">
+                    Step {s.num}
+                  </span>
+                  {s.done ? (
+                    <CheckCircle2 className="h-4 w-4 text-[var(--status-ok)]" />
+                  ) : (
+                    <span className="h-2 w-2 rounded-full bg-[var(--text-muted)] opacity-40" />
+                  )}
+                </div>
+                <div className="mt-1.5 text-[14px] font-semibold text-[var(--text-primary)]">{s.title}</div>
+                <div className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">{s.desc}</div>
+              </button>
+            ))}
+          </div>
+        </details>
       )}
     </div>
   );
