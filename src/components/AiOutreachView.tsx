@@ -718,7 +718,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
 
   return (
     <div className="space-y-5">
-      {!billingOnly && <AiPermissions />} 
+      {!billingOnly && <AiPermissions />}
       {billingOnly && (
         <GlassCard className="p-5 space-y-3.5">
           <div>
