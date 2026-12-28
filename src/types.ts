@@ -17,6 +17,7 @@ export type CoverageGoal =
   | 'iul_cash_value';
 
 export type AppTab =
+  | 'billing'
   | 'social'
   | 'workspace'
   | 'home'

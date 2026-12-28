@@ -133,9 +133,7 @@ export const BILLING_PLANS = [
     whopPlanIdEnv: 'WHOP_PLAN_STARTER_ID',
     features: [
       'Full iAgent CRM, Walkthrough & Rx Engine',
-      '300 AI Outreach credits / 30 days',
-      '~60 AI call mins or 300 AI SMS messages',
-      'Real-time call recordings & AI summaries',
+      'AI Outreach available with Growth ($99/month)',
     ],
   },
   {
@@ -190,6 +188,8 @@ export const BILLING_PLANS = [
 ];
 
 export const CREDIT_PACKS = [
+  { id: 'pack_50', name: '50 Credits', credits: 50, price: 5 },
+  { id: 'pack_100', name: '100 Credits', credits: 100, price: 10 },
   { id: 'pack_250', name: '250 Credits', credits: 250, price: 19, whopUrlEnv: 'WHOP_PACK_250_URL', whopPlanIdEnv: 'WHOP_PACK_250_ID' },
   { id: 'pack_1000', name: '1,000 Credits', credits: 1000, price: 59, whopUrlEnv: 'WHOP_PACK_1000_URL', whopPlanIdEnv: 'WHOP_PACK_1000_ID' },
   { id: 'pack_3000', name: '3,000 Credits', credits: 3000, price: 149, whopUrlEnv: 'WHOP_PACK_3000_URL', whopPlanIdEnv: 'WHOP_PACK_3000_ID' },
@@ -443,6 +443,8 @@ export async function userHasProAccess(pool, user) {
     );
     const r = q.rows[0];
     if (!r) return false;
+    const tier = activeTierOverride(r) || r.plan_id;
+    if (!['growth', 'pro', 'agency'].includes(tier)) return false;
     if (activeTierOverride(r)) return true;
     return (
       r.status === 'active' &&
@@ -480,6 +482,7 @@ export function formatBilling(row, user, affiliateState = null) {
     status: row.status,
     isPaid,
     hasProAccess: isOwner || isPaid || Boolean(override),
+    hasOutreachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
     unlimited: isOwner,
     monthlyCredits: effectiveCredits,
     creditsUsed: row.credits_used,
@@ -805,6 +808,22 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       console.error('[billing/whop/checkout]', err);
       return res.status(500).json({ error: err?.message || 'Could not start Whop checkout.' });
     }
+  });
+
+  app.get('/api/billing/history', requireDb, requireAuth, async (req, res) => {
+    try {
+      const row = await ensureBillingRow(pool, req.user);
+      const stripe = getStripe();
+      if (!stripe || !row.stripe_customer_id) return res.json({ payments: [] });
+      const [invoices, charges] = await Promise.all([
+        stripe.invoices.list({ customer: row.stripe_customer_id, limit: 100 }),
+        stripe.charges.list({ customer: row.stripe_customer_id, limit: 100 }),
+      ]);
+      res.json({ payments: [
+        ...invoices.data.map(i => ({ id: i.id, date: i.created, amount: i.amount_paid / 100, currency: i.currency, status: i.status, description: 'Subscription invoice', url: i.hosted_invoice_url || i.invoice_pdf })),
+        ...charges.data.filter(c => !c.invoice).map(c => ({ id: c.id, date: c.created, amount: c.amount / 100, currency: c.currency, status: c.refunded ? 'refunded' : c.status, description: c.description || 'Payment / credit top-up', url: c.receipt_url })),
+      ].sort((a,b) => b.date - a.date) });
+    } catch { res.status(502).json({ error: 'Payment history is temporarily unavailable.' }); }
   });
 
   app.get('/api/billing/me', requireDb, requireAuth, async (req, res) => {

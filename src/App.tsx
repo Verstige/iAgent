@@ -756,7 +756,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d?.billing) return;
-        setHasPaidProAccess(Boolean(d.billing.hasProAccess));
+        setHasPaidProAccess(Boolean(d.billing.hasOutreachAccess));
         setHasAgencyOverride(d.billing.tierOverride === 'agency');
       })
       .catch(() => {});
@@ -776,6 +776,8 @@ export default function App() {
       activeUser.role === 'leader'
   );
 
+  useEffect(() => { const open = () => setTab('billing'); window.addEventListener('open-billing', open); return () => window.removeEventListener('open-billing', open); }, [setTab]);
+
   const navItems = useMemo(() => {
     const items = BASE_NAV_ITEMS.filter((item) => {
       if (item.id === 'business') return canSeeBusiness;
@@ -783,6 +785,7 @@ export default function App() {
       return true;
     });
     const tasksIdx = items.findIndex((i) => i.id === 'tasks');
+    items.push({ id: 'billing', label: 'Billing', Icon: Bot });
     const aiItem = { id: 'ai_outreach' as AppTab, label: 'AI Outreach', Icon: Bot };
     if (tasksIdx >= 0) {
       items.splice(tasksIdx + 1, 0, aiItem);
@@ -1035,7 +1038,7 @@ export default function App() {
                   { heading: 'Core', ids: ['home', 'inbox', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                   { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
-                  { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
+                  { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },
                 ].map((group) => {
                   const groupItems = navItems.filter((item) => group.ids.includes(item.id));
                   if (groupItems.length === 0) return null;
@@ -1047,7 +1050,7 @@ export default function App() {
                       {groupItems.map(({ id, label, Icon }) => {
                         const active = tab === id;
                         const isLockedPro =
-                          !canSeeAiOutreach && (id === 'ai_outreach' || id === 'social');
+                          !canSeeAiOutreach && id === 'social';
                         return (
                           <button
                             key={id}
@@ -1449,6 +1452,8 @@ export default function App() {
             />
           ) : null}
 
+          {tab === 'billing' && <><h1 className="text-2xl font-bold mb-5">Billing</h1><AiOutreachView key="billing" billingOnly clients={clients} ownerName={activeUser.name} /></>}
+          {tab === 'ai_outreach' && !canSeeAiOutreach && <div className="p-8 space-y-4"><h1 className="text-2xl font-bold">AI Outreach starts with Growth</h1><p>Unlock AI calling, email outreach and automated follow-up with Growth at $99/month.</p><button onClick={() => setTab('billing')}>Explore Growth in Billing →</button></div>}
           {tab === 'ai_outreach' && canSeeAiOutreach ? (
             <AiOutreachView
               clients={clients}

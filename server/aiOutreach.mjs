@@ -420,7 +420,7 @@ function requireProAccess(pool) {
     const allowed = await userHasProAccess(pool, req.user);
     if (!allowed) {
       return res.status(403).json({
-        error: 'An active iAgent subscription is required to use AI Outreach & Calling.',
+        error: 'AI Outreach requires Growth ($99/month) or higher. Upgrade in Billing.',
       });
     }
     next();

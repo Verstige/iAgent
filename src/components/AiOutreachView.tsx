@@ -21,6 +21,7 @@ import type { CrmClient, PipelineStage } from '../types';
 import { GlassCard } from './GlassUI';
 
 interface AiOutreachViewProps {
+  billingOnly?: boolean;
   clients: CrmClient[];
   ownerName: string;
   onOpenAffiliates?: () => void;
@@ -293,7 +294,7 @@ interface AdminCustomerRow {
   remaining: number;
 }
 
-export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenAffiliates, onSyncCallToCrm, onAddCalendarCallback }) => {
+export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = false, clients, onOpenAffiliates, onSyncCallToCrm, onAddCalendarCallback }) => {
   const [subTab, setSubTab] = useState<SubTab>('queue');
   const [providers, setProviders] = useState<ProviderStatus>({
     openai: false,
@@ -357,9 +358,17 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
     return data as T;
   }
 
+  const [payments, setPayments] = useState<Array<{ id: string; date: number; amount: number; currency: string; status: string; description: string; url?: string }>>([]);
+  const [historyError, setHistoryError] = useState('');
   const refreshAll = async () => {
     setLoading(true);
     try {
+      if (billingOnly) {
+        const result = await api<{ billing: BillingState; plans: BillingPlan[]; packs: CreditPack[] }>('/api/billing/me');
+        try { const history = await api<{ payments: typeof payments }>('/api/billing/history'); setPayments(history.payments); } catch (error) { setHistoryError(error instanceof Error ? error.message : 'Could not load payment history'); }
+        setBilling(result.billing); setPlans(result.plans); setPacks(result.packs);
+        return;
+      }
       const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes, anaRes, brfRes, phoneReqRes] = await Promise.all([
         api<{ providers: ProviderStatus; settings: OutreachSettings }>('/api/ai-outreach/status'),
         api<{ items: QueueItem[] }>('/api/ai-outreach/queue'),
@@ -701,6 +710,9 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
 
   return (
     <div className="space-y-5">
+      {billingOnly && <GlassCard className="p-5 space-y-3"><h2 className="font-bold">Payments, invoices & receipts</h2><p>Stripe subscriptions and credit top-ups appear below. Manage your Whop subscription and view Whop receipts in your Whop account.</p><div className="flex gap-4"><button onClick={async () => { try { const r = await api<{url: string}>('/api/billing/stripe/portal', {method: 'POST'}); window.location.assign(r.url); } catch (e) { setHistoryError(e instanceof Error ? e.message : 'Could not open billing'); } }}>Manage / cancel Stripe subscription</button><a href="https://whop.com/orders/" target="_blank" rel="noreferrer">Manage Whop & receipts ↗</a></div>{historyError && <p role="alert">{historyError}</p>}{payments.length === 0 && !historyError && <p>No Stripe payments found.</p>}{payments.map(p => <div key={p.id} className="flex flex-wrap gap-3 border-t pt-3"><span>{new Date(p.date * 1000).toLocaleDateString()}</span><span>{p.description}</span><span>{p.amount.toFixed(2)} {p.currency.toUpperCase()} · {p.status}</span>{p.url && <a href={p.url} target="_blank" rel="noreferrer">Invoice / receipt ↗</a>}</div>)}</GlassCard>}
+
+      {!billingOnly && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="mb-1.5 flex items-center gap-2">
@@ -794,7 +806,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
                 title: 'Pick Plan & Credits',
                 desc: 'Activate your monthly tier or credit pack.',
                 done: Boolean(billing && (billing.unlimited || billing.totalRemaining > 0)),
-                action: () => setSubTab('billing'),
+                action: () => window.dispatchEvent(new CustomEvent('open-billing')),
               },
               {
                 num: 2,
@@ -929,7 +941,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
             {billing && !billing.unlimited && billing.limitReached && (
               <GlassBadge tone="red">Add credits</GlassBadge>
             )}
-            <GlassButton variant="secondary" onClick={() => setSubTab('billing')}>
+            <GlassButton variant="secondary" onClick={() => { window.dispatchEvent(new CustomEvent('open-billing')); }}>
               <Sparkles className="h-3.5 w-3.5" />
               Plans &amp; top-up
             </GlassButton>
@@ -956,7 +968,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
             { id: 'calls', label: `Calls (${calls.length})`, icon: Phone },
             { id: 'sms', label: `SMS (${messages.length})`, icon: MessageSquare },
             { id: 'briefing', label: 'Briefing', icon: Bot },
-            { id: 'billing', label: 'Plans & billing', icon: Sparkles },
+
             { id: 'settings', label: 'Settings', icon: Settings },
           ] as const
         ).map((tab) => {
@@ -1558,7 +1570,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
       )}
 
       {/* BILLING & PLANS TAB */}
-      {subTab === 'billing' && (() => {
+      </>}
+      {billingOnly && (() => {
         const isAffiliateBilling = billing?.affiliateOptedIn === true || billing?.subscriptionProvider === 'whop';
         return (
         <div className="space-y-4">
@@ -1854,7 +1867,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenA
       })()}
 
       {/* SETTINGS TAB */}
-      {subTab === 'settings' && (
+      {!billingOnly && subTab === 'settings' && (
         <GlassCard className="space-y-4 p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="flex items-center justify-between rounded-xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3 text-[13px]">
