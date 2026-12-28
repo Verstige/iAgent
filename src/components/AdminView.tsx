@@ -1,5 +1,9 @@
 import { APP_URL } from '../utils/appUrl';
-import { AdminTierOverride } from './AdminTierOverride';
+import {
+  AdminTierOverride,
+  TierOverrideInlineCell,
+  type AdminBillingCustomerSummary,
+} from './AdminTierOverride';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
@@ -73,22 +77,7 @@ export function AdminView({
     startingCompLevel: number;
     maxCompLevel: number;
   }>>([]);
-  const [customers, setCustomers] = useState<Array<{
-    userId: string;
-    name: string;
-    email: string;
-    role: string;
-    agencyName: string;
-    planId: string;
-    planName: string;
-    monthlyPrice: number;
-    status: string;
-    isPaid?: boolean;
-    monthlyCredits: number;
-    creditsUsed: number;
-    addonCredits: number;
-    remaining: number;
-  }>>([]);
+  const [customers, setCustomers] = useState<AdminBillingCustomerSummary[]>([]);
   const [adjustingId, setAdjustingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -97,6 +86,27 @@ export function AdminView({
   const [leadersOnly, setLeadersOnly] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<AdminUserRow | null>(null);
   const [selectedApp, setSelectedApp] = useState<AgentApplication | null>(null);
+
+  const refreshCustomers = useCallback(async () => {
+    if (!isCloud) return;
+    const billRes = await fetch('/api/billing/admin/customers', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (billRes?.customers) setCustomers(billRes.customers);
+  }, [isCloud]);
+
+  const customerByUserId = useMemo(() => {
+    const map = new Map<string, AdminBillingCustomerSummary>();
+    for (const c of customers) {
+      map.set(c.userId, c);
+    }
+    return map;
+  }, [customers]);
+
+  const activeOverrideCount = useMemo(
+    () => customers.filter((c) => Boolean(c.tierOverride)).length,
+    [customers]
+  );
 
   const load = useCallback(async () => {
     if (!isCloud) return;
@@ -625,7 +635,7 @@ export function AdminView({
 
       {subTab === 'subscriptions' ? (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <GlassCard className="p-4">
               <p className="text-[12px] font-semibold text-[var(--text-muted)]">Est. Monthly Revenue</p>
               <p className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
@@ -642,7 +652,13 @@ export function AdminView({
                 {customers.filter((c) => c.isPaid && c.status === 'active').length}
               </p>
             </GlassCard>
-            <GlassCard className="p-4 col-span-2 sm:col-span-1">
+            <GlassCard className="p-4">
+              <p className="text-[12px] font-semibold text-[var(--text-muted)]">Active Overrides</p>
+              <p className="text-2xl font-bold text-amber-500 mt-1 tabular-nums">
+                {activeOverrideCount}
+              </p>
+            </GlassCard>
+            <GlassCard className="p-4">
               <p className="text-[12px] font-semibold text-[var(--text-muted)]">Total Credits Remaining</p>
               <p className="text-2xl font-bold mt-1 tabular-nums">
                 {customers.reduce((sum, c) => sum + (Number(c.remaining) || 0), 0).toLocaleString()}
@@ -650,56 +666,60 @@ export function AdminView({
             </GlassCard>
           </div>
 
-          <GlassCard className="p-4 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[12.5px]">
+          <p className="sm:hidden text-[11.5px] text-[var(--text-muted)] px-1">
+            Swipe table horizontally to view Tier Override, credits, and quick grants.
+          </p>
+
+          <GlassCard className="p-3 sm:p-4 overflow-hidden">
+            <div className="overflow-x-auto overscroll-x-contain">
+              <table className="w-full min-w-[960px] text-left border-collapse text-[12.5px]">
                 <thead>
                   <tr className="border-b border-[var(--divider)] text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
                     <th className="py-2 px-3">Customer</th>
                     <th className="py-2 px-3">Agency</th>
-                    <th className="py-2 px-3">Plan</th>
-                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">Tier Override</th>
+                    <th className="py-2 px-3">Paid Plan</th>
                     <th className="py-2 px-3">Used / Remaining</th>
                     <th className="py-2 px-3">Quick Credit Grant</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--divider)]">
-                  {customers.map((c) => (
-                    <tr key={c.userId} className="hover:bg-white/[0.03]">
+                  {customers.map((c) => {
+                    const matchedUser = users.find((u) => u.id === c.userId) || null;
+                    return (
+                    <tr
+                      key={c.userId}
+                      onClick={() => {
+                        if (matchedUser) setSelectedAgent(matchedUser);
+                      }}
+                      className={`hover:bg-white/[0.03] ${matchedUser ? 'cursor-pointer' : ''}`}
+                    >
                       <td className="py-2.5 px-3">
-                        <p className="font-semibold">{c.name}</p>
-                        <p className="text-[12px] text-[var(--text-muted)]">{c.email}</p>
+                        <p className="font-semibold whitespace-nowrap">{c.name}</p>
+                        <p className="text-[12px] text-[var(--text-muted)] whitespace-nowrap">{c.email}</p>
                       </td>
-                      <td className="py-2.5 px-3">{c.agencyName || '—'}</td>
-                      <td className="py-2.5 px-3 font-semibold">
-                        {c.planName}
+                      <td className="py-2.5 px-3 whitespace-nowrap">{c.agencyName || '—'}</td>
+                      <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
+                        <TierOverrideInlineCell
+                          userId={c.userId}
+                          userName={c.name}
+                          customer={c}
+                          onSaved={refreshCustomers}
+                          onToast={onToast}
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold whitespace-nowrap">
+                        {c.paidPlanName || c.planName}
                         {c.isPaid && c.monthlyPrice > 0 ? (
                           <span className="text-[12px] text-[var(--text-muted)] ml-1">
                             (${c.monthlyPrice}/mo)
                           </span>
                         ) : null}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[12px] font-bold uppercase ${
-                            c.status === 'owner'
-                              ? 'bg-[var(--bg-fill)] text-[var(--text-secondary)]'
-                              : c.isPaid && c.status === 'active'
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-amber-500/15 text-amber-400'
-                          }`}
-                        >
-                          {c.status === 'owner'
-                            ? 'Owner'
-                            : c.isPaid && c.status === 'active'
-                            ? 'Paid'
-                            : 'Unpaid / Free'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 tabular-nums">
+                      <td className="py-2.5 px-3 tabular-nums whitespace-nowrap">
                         {c.creditsUsed} / <strong>{c.remaining}</strong>
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-1.5">
                           {[250, 1000].map((amt) => (
                             <button
@@ -735,7 +755,8 @@ export function AdminView({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {customers.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
@@ -791,18 +812,23 @@ export function AdminView({
             and list them in the <strong>Referred By</strong> dropdown on the public New Agent Application.
           </GlassCard>
 
+          <p className="sm:hidden text-[11.5px] text-[var(--text-muted)] px-1">
+            Swipe table horizontally to view Tier Override, Leader Access, Lifecycle, and Onboarding.
+          </p>
+
           <GlassCard className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto overscroll-x-contain">
+              <table className="w-full min-w-[960px] text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    <th className="py-3 px-4">Agent Account</th>
-                    <th className="py-3 px-3">Leader Access</th>
-                    <th className="py-3 px-3">Lifecycle</th>
-                    <th className="py-3 px-3">Onboarding</th>
-                    <th className="py-3 px-3">Comp %</th>
-                    <th className="py-3 px-3">Clients / AP</th>
-                    <th className="py-3 px-3 text-right">Manage</th>
+                  <tr className="border-b border-[var(--divider)] text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="py-3 pl-4 pr-2">Agent Account</th>
+                    <th className="py-3 px-2">Tier Override</th>
+                    <th className="py-3 px-2 whitespace-nowrap">Leader</th>
+                    <th className="py-3 px-2">Lifecycle</th>
+                    <th className="py-3 px-2">Onboarding</th>
+                    <th className="py-3 px-2 whitespace-nowrap">Comp %</th>
+                    <th className="py-3 px-2 whitespace-nowrap">Clients / AP</th>
+                    <th className="py-3 pl-2 pr-4 text-right whitespace-nowrap">Manage</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -819,7 +845,7 @@ export function AdminView({
                         onClick={() => setSelectedAgent(u)}
                         className="border-b border-[var(--divider)] last:border-0 hover:bg-white/25 dark:hover:bg-white/5 cursor-pointer"
                       >
-                        <td className="py-3 px-4">
+                        <td className="py-3 pl-4 pr-2">
                           <p className="text-[13.5px] font-bold flex flex-wrap items-center gap-1.5">
                             {u.name}
                             {u.isLeader ? (
@@ -842,7 +868,16 @@ export function AdminView({
                             {u.email} · NPN {u.npn || '—'} · {u.licenseState || 'No state'}
                           </p>
                         </td>
-                        <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3 px-2" onClick={(e) => e.stopPropagation()}>
+                          <TierOverrideInlineCell
+                            userId={u.id}
+                            userName={u.name}
+                            customer={customerByUserId.get(u.id) || null}
+                            onSaved={refreshCustomers}
+                            onToast={onToast}
+                          />
+                        </td>
+                        <td className="py-3 px-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() =>
@@ -851,16 +886,16 @@ export function AdminView({
                                 role: u.role === 'owner' ? 'owner' : !u.isLeader ? 'leader' : 'agent',
                               })
                             }
-                            className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer transition-all border ${
+                            className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold cursor-pointer transition-all border whitespace-nowrap ${
                               u.isLeader
                                 ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
                                 : 'glass-subtle border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                             }`}
                           >
-                            {u.isLeader ? '★ Leader' : '☆ Make Leader'}
+                            {u.isLeader ? '★ Leader' : '☆ Leader'}
                           </button>
                         </td>
-                        <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3 px-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <select
                             className="glass-input !w-auto !py-1 !px-2 !text-[12px] font-semibold !rounded-full"
                             value={u.lifecycleStage || 'onboarding'}
@@ -875,7 +910,7 @@ export function AdminView({
                             ))}
                           </select>
                         </td>
-                        <td className="py-3 px-3 min-w-[140px]">
+                        <td className="py-3 px-2 min-w-[110px]">
                           <div className="flex items-center justify-between text-[12px] font-semibold">
                             <span>{u.onboardingCompleted ? 'Complete' : `${done}/${TOTAL_REQUIRED_ONBOARDING_STEPS}`}</span>
                             <span>{pct}%</span>
@@ -890,14 +925,14 @@ export function AdminView({
                             />
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-[12.5px] font-bold">{u.compLevel}%</td>
-                        <td className="py-3 px-3 text-[12px]">
+                        <td className="py-3 px-2 text-[12.5px] font-bold whitespace-nowrap">{u.compLevel}%</td>
+                        <td className="py-3 px-2 text-[12px] whitespace-nowrap">
                           <span className="font-bold">{formatCurrency(u.stats?.totalAP || 0)}</span>
-                          <p className="text-[12px] text-[var(--text-muted)]">
+                          <p className="text-[11.5px] text-[var(--text-muted)]">
                             {u.stats?.clientCount || 0} clients · {u.stats?.issuedCount || 0} issued
                           </p>
                         </td>
-                        <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3 pl-2 pr-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {!u.onboardingCompleted ? (
                             <button
                               type="button"
@@ -1029,7 +1064,7 @@ export function AdminView({
       {selectedAgent ? (
         <div className="fixed inset-0 z-[90] flex justify-end">
           <div className="absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={() => setSelectedAgent(null)} />
-          <div className="relative z-10 w-full max-w-[540px] h-full glass-elevated border-l border-[var(--glass-border)] p-6 overflow-y-auto flex flex-col gap-4 animate-in">
+          <div className="relative z-10 w-full max-w-[540px] h-full glass-elevated border-l border-[var(--glass-border)] p-4 sm:p-6 overflow-y-auto flex flex-col gap-4 animate-in">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold">{selectedAgent.name}</h2>
@@ -1046,8 +1081,16 @@ export function AdminView({
               </button>
             </div>
 
+            <AdminTierOverride
+              key={selectedAgent.id}
+              userId={selectedAgent.id}
+              userName={selectedAgent.name}
+              customer={customerByUserId.get(selectedAgent.id) || null}
+              onSaved={refreshCustomers}
+              onToast={onToast}
+            />
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <AdminTierOverride key={selectedAgent.id} userId={selectedAgent.id} />
               <div>
                 <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Lifecycle Stage
