@@ -133,6 +133,7 @@ export const BILLING_PLANS = [
     whopPlanIdEnv: 'WHOP_PLAN_STARTER_ID',
     features: [
       'Full iAgent CRM, Walkthrough & Rx Engine',
+      'Gmail + Calendar integration',
       'AI Outreach available with Growth ($99/month)',
     ],
   },
@@ -172,17 +173,18 @@ export const BILLING_PLANS = [
   {
     id: 'agency',
     name: 'Agency',
-    priceMonthly: 299,
+    priceMonthly: 299.99,
     monthlyCredits: 4500,
     estimatedCallMinutes: 900,
     badge: 'Teams & Leaders',
     whopUrlEnv: 'WHOP_PLAN_AGENCY_URL',
     whopPlanIdEnv: 'WHOP_PLAN_AGENCY_ID',
     features: [
-      'Everything in Pro',
+      'Everything in Growth',
       '4,500 AI Outreach credits / 30 days',
       '~900 AI call mins across your agency flow',
-      'Priority onboarding & agency team licensing',
+      'Business & downline views require leadership permission',
+      'No bundled seats or shared credit pool',
     ],
   },
 ];

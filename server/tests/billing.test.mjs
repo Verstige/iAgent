@@ -6,7 +6,7 @@ test('billing catalog exposes 4 affordable tiers and 5 top-up packs', () => {
   assert.equal(BILLING_PLANS.length, 4);
   assert.deepEqual(
     BILLING_PLANS.map((p) => p.priceMonthly),
-    [49.99, 99, 179, 299]
+    [49.99, 99, 179, 299.99]
   );
   assert.equal(CREDIT_PACKS.length, 5);
   assert.deepEqual(

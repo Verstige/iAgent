@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api, type AuthUser } from '../services/api';
 import { ApplicationModal } from './ApplicationModal';
+import { ComparisonSection } from './ComparisonSection';
 import { GlassCard, ListGroup } from './GlassUI';
 
 const RAILWAY_APP_URL = 'https://iagentsystem.com';
@@ -334,55 +335,18 @@ export function LandingView({
           </GlassCard>
         </section>
 
-        {/* Comparison Table */}
-        <section id="compare" className="space-y-6">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="type-large-title">Built for life insurance</h2>
-            <p className="text-[15px] text-[var(--text-secondary)] mt-2">
-              One platform replacing stitched-together CRMs and dialers.
-            </p>
-          </div>
-          <GlassCard className="overflow-x-auto p-2 sm:p-4">
-            <table className="w-full text-left text-[13.5px] min-w-[540px]">
-              <thead>
-                <tr className="border-b border-[var(--divider)] text-[var(--text-muted)]">
-                  <th className="py-3 px-4 font-medium">Capability</th>
-                  <th className="py-3 px-4 font-semibold text-[var(--text-primary)]">iAgent</th>
-                  <th className="py-3 px-4 font-medium">Generic CRM</th>
-                  <th className="py-3 px-4 font-medium">Dialer only</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--divider)]">
-                {[
-                  ['5-carrier health & 226 Rx engine', 'Built-in', 'None', 'None'],
-                  ['Split-screen guided call script', 'Included', 'None', 'Add-on'],
-                  ['AI voice engine (Standard & HD)', 'Native', '3rd-party', 'Basic'],
-                  ['Live transcripts & recording sync', 'Auto to CRM', 'Extra cost', 'Limited'],
-                  ['Public booking & quote funnel', 'Built-in', 'Included', 'Limited'],
-                  ['Multi-agency issued AP leaderboard', 'Live', 'Manual', 'None'],
-                  ['Discord production win cards', '1-click', 'Zapier', 'None'],
-                ].map(([cap, ia, ghl, ringy]) => (
-                  <tr key={cap}>
-                    <td className="py-3.5 px-4 font-medium text-[var(--text-primary)]">{cap}</td>
-                    <td className="py-3.5 px-4 font-semibold text-[var(--status-ok)]">{ia}</td>
-                    <td className="py-3.5 px-4 text-[var(--text-muted)]">{ghl}</td>
-                    <td className="py-3.5 px-4 text-[var(--text-muted)]">{ringy}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </GlassCard>
-        </section>
+        {/* Comparison Chart & Savings Calculator */}
+        <ComparisonSection onSelectTier={() => setAuthModal('signup')} />
 
         {/* Pricing Section */}
         <section id="pricing" className="space-y-8">
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="type-large-title">Simple, transparent pricing</h2>
             <p className="mt-2 text-[15px] text-[var(--text-secondary)]">
-              Dedicated calling line included. Cancel anytime.
+              Gmail + Calendar included from $49.99. Cancel anytime.
             </p>
           </div>
-          <p className="text-center text-sm">Starter: core CRM, funnels and standard outreach. Growth: everything in Starter plus full Live Coach and 900 monthly credits (Starter: 300). Voice and outreach consume credits.</p>
+          <p className="text-center text-sm">Starter includes Gmail + Calendar. Growth adds full Live Coach. Agency increases the credit allowance; leadership permissions still control team views. AI Outreach parallel lines are unverified and are not a paid entitlement.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
@@ -390,7 +354,7 @@ export function LandingView({
                 price: '$49.99',
                 credits: '300 credits / mo',
                 sub: 'New agents',
-                features: ['Core CRM, script & Rx engine', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line', 'Live Coach preview; upgrade to Growth'],
+                features: ['Core CRM, script & Rx engine', 'Gmail + Calendar integration', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line', 'Live Coach preview; upgrade to Growth'],
                 featured: false,
               },
               {
@@ -406,15 +370,15 @@ export function LandingView({
                 price: '$179',
                 credits: '2,000 credits / mo',
                 sub: 'Top producers',
-                features: ['Everything in Growth', '~400 Standard AI call mins', 'Flagship HD voice ready', 'Priority analytics & drips'],
+                features: ['Everything in Growth', '2,000 credits per account', '~400 Standard AI call mins', 'No bundled seats or pooled credits'],
                 featured: false,
               },
               {
                 name: 'Agency',
-                price: '$299',
+                price: '$299.99',
                 credits: '4,500 credits / mo',
                 sub: 'Teams & leaders',
-                features: ['Everything in Pro', '~900 Standard AI call mins', 'Multi-agency leaderboard', 'Discord automation'],
+                features: ['Everything in Growth', '4,500 credits per account', 'Business portal: leadership permission required', 'Downline snapshots: leadership permission required', 'No bundled seats or pooled credits'],
                 featured: false,
               },
             ].map((tier) => (
@@ -462,6 +426,24 @@ export function LandingView({
               </GlassCard>
             ))}
           </div>
+          <div className="overflow-x-auto rounded-2xl border border-[var(--divider)]">
+            <table className="w-full text-sm text-left">
+              <caption className="p-4 text-left font-semibold">Compare monthly plans</caption>
+              <thead><tr>{['Feature', 'Starter · $49.99', 'Growth · $99', 'Pro · $179', 'Agency · $299.99'].map(label => <th key={label} scope="col" className="p-4 border-b border-[var(--divider)]">{label}</th>)}</tr></thead>
+              <tbody>{[
+                ['CRM, funnels, script & Rx engine', 'Included', 'Included', 'Included', 'Included'],
+                ['Gmail + Calendar', 'Included', 'Included', 'Included', 'Included'],
+                ['Full Live Coach, including voice', 'Preview', 'Included', 'Included', 'Included'],
+                ['Credits per account / 30 days', '300', '900', '2,000', '4,500'],
+                ['Business portal & downline snapshots', 'Leadership permission', 'Leadership permission', 'Leadership permission', 'Leadership permission'],
+                ['Leaderboards', 'Available', 'Available', 'Available', 'Available'],
+                ['Additional seats / shared credits', 'Not bundled', 'Not bundled', 'Not bundled', 'Not bundled'],
+                ['Affiliate administration', 'Admin permission', 'Admin permission', 'Admin permission', 'Admin permission'],
+                ['AI Outreach parallel lines', 'Unverified; not sold', 'Unverified; not sold', 'Unverified; not sold', 'Unverified; not sold'],
+              ].map(([feature, ...values]) => <tr key={feature}><th scope="row" className="p-4 font-medium border-b border-[var(--divider)]">{feature}</th>{values.map((value, index) => <td key={index} className="p-4 border-b border-[var(--divider)] text-[var(--text-secondary)]">{value}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+          <p className="text-center text-sm text-[var(--text-secondary)]">Agency subscription does not grant administrator or leadership permissions. Pro is available at $179/month. Parallel calling capacity must be verified and backtested before being offered.</p>
           <p className="text-center text-[13px] text-[var(--text-muted)]">
             Need extra volume mid-month? Non-expiring credit packs: 250 for $19 · 1,000 for $59 · 3,000 for $149.
           </p>
