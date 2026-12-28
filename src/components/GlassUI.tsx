@@ -333,7 +333,7 @@ export function ToastHost({
 }) {
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[130] flex flex-col gap-2 max-w-[360px] w-[calc(100vw-2rem)] pointer-events-none">
+    <div className="fixed top-[max(0.75rem,calc(0.5rem+env(safe-area-inset-top)))] left-1/2 -translate-x-1/2 z-[130] flex flex-col gap-2 max-w-[360px] w-[calc(100vw-2rem)] pointer-events-none">
       {toasts.map((t) => {
         const Icon =
           t.tone === 'success'

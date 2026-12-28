@@ -1519,7 +1519,20 @@ registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader 
 
 // Serve built Vite frontend
 const indexHtmlPath = path.join(distDir, 'index.html');
-app.use(express.static(distDir, { dotfiles: 'allow' }));
+app.use(
+  express.static(distDir, {
+    dotfiles: 'allow',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith(`${path.sep}sw.js`)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Service-Worker-Allowed', '/');
+      } else if (filePath.endsWith('.webmanifest')) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    },
+  })
+);
 mountPublicSlugs(app, { pool, requireDb, requireAuth });
 app.get('/{*splat}', (_req, res) => {
   if (fs.existsSync(indexHtmlPath)) {

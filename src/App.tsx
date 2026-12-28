@@ -855,7 +855,7 @@ export default function App() {
   // Initial loading splash
   if (authMode === 'checking') {
     return (
-      <div className="min-h-screen flex items-center justify-center relative bg-[var(--bg-base)]">
+      <div className="min-h-dvh flex items-center justify-center relative bg-[var(--bg-base)] safe-pt safe-pb">
         <div className="ambient-canvas" aria-hidden="true" />
         <div className="relative z-10 flex items-center gap-3.5 px-6 py-4">
           <div className="w-9 h-9 rounded-[11px] overflow-hidden bg-black shrink-0 shadow-[var(--shadow-sm)]">
@@ -954,7 +954,7 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 max-w-[1160px] mx-auto px-4 py-6 md:px-8 md:py-10 flex flex-col gap-6">
+        <main className="relative z-10 max-w-[1160px] mx-auto px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8 md:py-10 flex flex-col gap-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-9 h-9 rounded-[11px] object-cover" />
@@ -1005,7 +1005,7 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10 flex flex-col gap-5 max-w-[1160px] mx-auto">
+        <main className="relative z-10 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8 md:py-10 flex flex-col gap-5 max-w-[1160px] mx-auto">
           <div className="flex items-center justify-center">
             <div className="inline-flex gap-1 p-1 rounded-full bg-[var(--bg-fill)] border border-[var(--divider)]">
               <button
@@ -1054,7 +1054,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen relative">
+    <div className="min-h-dvh relative">
       {/* Ambient Liquid Glass Mesh Background */}
       <div className="ambient-canvas" aria-hidden="true">
         <div className="ambient-orb ambient-orb-1" />
@@ -1062,7 +1062,7 @@ export default function App() {
         <div className="ambient-orb ambient-orb-3" />
       </div>
 
-      <div className="relative z-10 flex min-h-screen">
+      <div className="relative z-10 flex min-h-dvh">
         {/* Desktop Quiet Glass Sidebar */}
         <aside className="hidden md:flex flex-col w-[248px] shrink-0 p-3.5 sticky top-0 h-screen">
           <div className="glass-surface rounded-[20px] p-3.5 flex flex-col h-full justify-between overflow-hidden">
@@ -1258,7 +1258,7 @@ export default function App() {
           className={`flex-1 min-w-0 max-w-[1280px] mx-auto w-full ${
             tab === 'chat' && chatThreadActive
               ? 'px-0 pt-0 pb-0 md:px-8 md:py-7 lg:px-10 lg:py-8'
-              : 'px-4 pt-4 pb-28 md:px-8 md:py-7 lg:px-10 lg:py-8'
+              : 'pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-0 pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-8 md:py-7 lg:px-10 lg:py-8'
           }`}
         >
           {/* Desktop top-right utility bar (notification bell lives top-right everywhere) */}
@@ -1283,7 +1283,7 @@ export default function App() {
           <header
             className={`${
               tab === 'chat' && chatThreadActive ? 'hidden' : 'flex'
-            } md:hidden items-center justify-between mb-5 safe-pt gap-2`}
+            } md:hidden items-center justify-between mb-5 pt-[max(0.875rem,env(safe-area-inset-top))] gap-2`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-[11px] overflow-hidden bg-black border border-black/10 dark:border-white/10 flex items-center justify-center shrink-0">

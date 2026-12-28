@@ -53,7 +53,7 @@ export function LandingView({
   }, [cloudAvailable]);
 
   return (
-    <div className="min-h-screen relative flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
+    <div className="min-h-dvh relative flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
       <div className="ambient-canvas" aria-hidden="true" />
 
       {/* Quiet Fixed Frosted Navbar */}
@@ -112,7 +112,7 @@ export function LandingView({
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-[1160px] w-full mx-auto px-4 md:px-8 pt-28 md:pt-36 pb-24 flex flex-col gap-24 md:gap-28">
+      <main className="relative z-10 flex-1 max-w-[1160px] w-full mx-auto px-4 md:px-8 pt-[calc(6.75rem+env(safe-area-inset-top))] md:pt-36 pb-[calc(5rem+env(safe-area-inset-bottom))] flex flex-col gap-24 md:gap-28">
         {/* Hero */}
         <section className="flex flex-col items-center text-center gap-6">
           <p className="text-[13px] font-medium text-[var(--text-muted)]">
