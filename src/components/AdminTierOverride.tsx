@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export function AdminTierOverride({ userId }: { userId: string }) {
   const [tier, setTier] = useState('');
@@ -7,7 +7,7 @@ export function AdminTierOverride({ userId }: { userId: string }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [audit, setAudit] = useState<Array<{ id: string; actor_id: string; created_at: string; after_value: unknown }>>([]);
-  const load = async () => {
+  const load = useCallback(async () => {
     const res = await fetch(`/api/billing/admin/tier-override/${encodeURIComponent(userId)}`, { credentials: 'include' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
@@ -16,8 +16,8 @@ export function AdminTierOverride({ userId }: { userId: string }) {
     setExpiresAt(data.billing.tierOverrideExpiresAt ? new Date(data.billing.tierOverrideExpiresAt).toISOString().slice(0, 16) : '');
     setAudit(data.audit);
     setMessage(`Paid plan: ${data.billing.paidPlanId}. ${data.billing.tierOverride ? 'Override active' : 'No active override'}. Billing unchanged.`);
-  };
-  useEffect(() => { load().catch(e => setMessage(String(e))); }, [userId]);
+  }, [userId]);
+  useEffect(() => { load().catch(e => setMessage(String(e))); }, [load]);
   return <section className="glass-card p-4 space-y-3">
     <h3 className="font-bold">Admin tier override</h3>
     <p role="status">{message}</p>
