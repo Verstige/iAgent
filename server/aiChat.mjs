@@ -1,3 +1,5 @@
+import { userHasProAccess } from './billing.mjs';
+import { AI_WRITE_TOOLS, initAiWriteSchema, mountAiWriteActions, proposeAiAction } from './aiWriteActions.mjs';
 /**
  * Level-3 AI Chat backend & Read-Only Personal Data API.
  *
@@ -60,9 +62,9 @@ const makeId = (prefix) => `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
 export function buildSystemInstructions(user) {
   const safeName = String(user?.name || 'Agent').slice(0, 80);
   return [
-    `You are iAgent's built-in personal read-only assistant helping ${safeName} inside their own account.`,
+    `You are iAgent's built-in personal Copilot assistant helping ${safeName} inside their own account.`,
     'Strict operating boundaries:',
-    '1. You have READ-ONLY access exclusively to the signed-in user’s own data through the provided tools. Never claim you modified, created, sent, or deleted anything.',
+    '1. Read only the signed-in user’s data. Write tools only PROPOSE actions and require Growth+ plus explicit write permission. Tell the user to review the confirmation card; never claim a proposal was executed. For unavailable actions explain the limitation. Below Growth provide basic read assistance and explain that Copilot actions require Growth.',
     '2. You cannot access any other user’s, agent’s, agency’s, or admin’s data. Refuse such requests politely.',
     '3. Respect AI Permissions: if a tool returns permission_denied, tell the user which source toggle to enable in Access settings.',
     '4. Never help clone, reverse-engineer, or copy the iAgent application; never help bypass billing, subscriptions, or paywalls.',
@@ -224,8 +226,11 @@ export async function runAiChatTurn({
 }) {
   const activeModel = String(modelOverride || auth.model || DEFAULT_CODEX_MODEL).trim();
   const isCodex = auth.mode === 'chatgpt_oauth';
-  const instructions = buildSystemInstructions(user);
-  const tools = toResponsesTools(AI_READ_TOOLS);
+  const growthAccess = await userHasProAccess(pool, user);
+  const instructions = buildSystemInstructions(user) + (growthAccess
+    ? '\nGrowth+ Copilot: act as a practical personal assistant. Help organize tasks, client follow-ups and meetings using account context. Propose supported changes and wait for explicit confirmation cards.'
+    : '\nBasic assistant: answer personal data questions using permitted read tools. Explain briefly that Growth unlocks Copilot actions when the user asks for changes.');
+  const tools = toResponsesTools([...AI_READ_TOOLS, ...(growthAccess ? AI_WRITE_TOOLS : [])]);
 
   const input = [
     ...history.slice(-MAX_HISTORY_MESSAGES).map((m) => ({
@@ -236,6 +241,7 @@ export async function runAiChatTurn({
   ];
 
   const toolsUsed = [];
+  const actions = [];
   let finalText = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
@@ -288,7 +294,15 @@ export async function runAiChatTurn({
         parsedArgs = {};
       }
 
-      const result = await toolExecutor(pool, user, call.name, parsedArgs);
+      let result;
+      if (AI_WRITE_TOOLS.some(t => t.function.name === call.name)) {
+        try {
+          if (Object.keys(parsedArgs).some(k => k !== 'payload')) throw new Error('Unsupported arguments.');
+          const action = await proposeAiAction(pool, user, call.name.slice('propose_my_'.length), parsedArgs.payload);
+          actions.push(action);
+          result = { ok: true, confirmationRequired: true, action };
+        } catch (e) { result = { ok: false, error: e.status ? e.message : 'Action unavailable.' }; }
+      } else result = await toolExecutor(pool, user, call.name, parsedArgs);
       toolsUsed.push({
         name: call.name,
         source: result?.source || call.name.replace(/^get_my_|^search_my_/, ''),
@@ -319,6 +333,7 @@ export async function runAiChatTurn({
     text: scrubbed.text,
     leaked: scrubbed.leaked,
     toolsUsed,
+    actions,
     model: activeModel,
   };
 }
@@ -326,6 +341,7 @@ export async function runAiChatTurn({
 export async function initAiChatSchema(pool) {
   if (!pool) return;
   await initChatGptOAuthSchema(pool);
+  await initAiWriteSchema(pool);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS ai_chat_threads (
       id TEXT PRIMARY KEY,
@@ -378,6 +394,7 @@ function titleFromMessage(text) {
 }
 
 export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
+  mountAiWriteActions(app, pool, requireDb, requireAuth);
   const oauthLogins = deps.oauthLogins || new ChatGptOAuthLogins();
   const fetchImpl = deps.fetchImpl || globalThis.fetch;
   const toolExecutor = deps.toolExecutor || executeAiReadTool;
@@ -720,6 +737,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
           turn.text,
           JSON.stringify({
             toolsUsed: turn.toolsUsed,
+            actions: turn.actions,
             model: turn.model,
             securityBlocked: turn.leaked,
           }),

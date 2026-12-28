@@ -276,6 +276,13 @@ export default function App() {
       .catch(() => setKanbanColumnsState(createDefaultColumnsState(ws.user)));
   }, []);
 
+  useEffect(() => {
+    if (authMode !== 'cloud') return;
+    const refresh = () => { void hydrateCloudWorkspace().catch(error => console.error('Copilot workspace refresh failed', error)); };
+    window.addEventListener('copilot:applied', refresh);
+    return () => window.removeEventListener('copilot:applied', refresh);
+  }, [authMode, hydrateCloudWorkspace]);
+
   // Boot check: probe backend health + existing session cookie
   useEffect(() => {
     let active = true;

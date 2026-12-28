@@ -125,6 +125,7 @@ test('READ_DATA_SOURCE_TOOLS exposes only strictly read-only personal data tools
     assert.ok(/^(get|search)_my_/.test(name), `Expected read-only my_ tool name, got ${name}`);
   }
   const sys = buildSystemInstructions({ name: 'Test Agent' });
-  assert.ok(sys.includes('READ-ONLY'));
+  assert.ok(sys.includes('require Growth+'));
+  assert.ok(sys.includes('confirmation card'));
   assert.ok(sys.includes('IAGENT-SEC-CANARY'));
 });

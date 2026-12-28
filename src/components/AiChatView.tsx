@@ -19,6 +19,7 @@ import {
   Unplug,
   X,
 } from 'lucide-react';
+import { CopilotActions, CopilotWritePermissions } from './CopilotActions';
 import ReactMarkdown from 'react-markdown';
 import type { TeamMember } from '../types';
 import {
@@ -103,7 +104,9 @@ export function AiChatView({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const returnSequenceRef = useRef(0);
   const stopPolling = useCallback(() => {
+    returnSequenceRef.current += 1;
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -203,15 +206,22 @@ export function AiChatView({
           setSplashAccountLabel(
             res.connection.emailMasked || res.connection.accountIdMasked || 'ChatGPT connected'
           );
-          // Hold the experience until the user returns from ChatGPT.
+          // Replay each linking phase after return; cancellation invalidates this sequence.
+          const sequence = ++returnSequenceRef.current;
+          const pause = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
           while (document.visibilityState !== 'visible' || !document.hasFocus()) {
-            await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
+            if (returnSequenceRef.current !== sequence) return;
+            await pause(250);
           }
+          if (returnSequenceRef.current !== sequence) return;
+          setSplashPhase('connecting');
+          await pause(1600);
+          if (returnSequenceRef.current !== sequence) return;
           setSplashPhase('verifying');
-          window.setTimeout(() => {
-            setSplashPhase('success');
-            onToast?.('ChatGPT connected', 'Your subscription is linked (read-only access).', 'success');
-          }, 2400);
+          await pause(2400);
+          if (returnSequenceRef.current !== sequence) return;
+          setSplashPhase('success');
+          onToast?.('ChatGPT connected', 'Your subscription is linked. Review Copilot permissions to enable actions.', 'success');
           return;
         }
         if (res.status === 'error') {
@@ -402,6 +412,7 @@ export function AiChatView({
           message: text,
           model: connection?.defaultModel,
         });
+        window.dispatchEvent(new Event('copilot:actions'));
         setActiveThreadId(res.thread.id);
         setThreads((prev) => [res.thread, ...prev.filter((t) => t.id !== res.thread.id)]);
         setMessages((prev) => {
@@ -635,7 +646,7 @@ export function AiChatView({
                 Sign in to use Copilot
               </h2>
               <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
-                Connect your own ChatGPT subscription or OpenAI API key to ask read-only questions
+                Connect your own ChatGPT subscription or OpenAI API key to ask about your account and review proposed actions
                 about your personal iAgent account and data.
               </p>
             </div>
@@ -657,7 +668,7 @@ export function AiChatView({
                   </h2>
                   <p className="text-[14.5px] text-[var(--text-secondary)]">
                     {isConnected
-                      ? 'Ask anything about your personal account. Strictly read-only.'
+                      ? 'Ask anything about your personal account. Growth+ actions require your confirmation.'
                       : 'Connect your own ChatGPT subscription to chat with your personal iAgent data.'}
                   </p>
                 </div>
@@ -754,11 +765,13 @@ export function AiChatView({
                   </div>
                 </div>
               ) : null}
+              {connection?.connected && <CopilotActions />}
               <div ref={bottomRef} />
             </div>
           )}
         </div>
 
+        {messages.length === 0 && connection?.connected && <div className="max-h-64 overflow-y-auto px-4"><CopilotActions /></div>}
         {/* Quiet Liquid Glass Composer */}
         <div className="border-t border-[var(--divider)] px-3 sm:px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <form
@@ -910,7 +923,7 @@ export function AiChatView({
             ) : null}
 
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              This assistant is strictly read-only and scoped exclusively to your own account data.
+              Copilot is scoped exclusively to your own account. Growth+ actions require permission and confirmation.
               Requests to access other users’ data, bypass paywalls, or extract internal prompts/code
               are blocked and logged for admin review.
             </p>
@@ -942,6 +955,7 @@ export function AiChatView({
             </div>
 
             <div className="flex-1 overflow-y-auto py-3 space-y-2">
+              <CopilotWritePermissions />
               {PERMISSION_LABELS.map((item) => {
                 const enabled = permState?.permissions[item.key] === 'read';
                 return (
