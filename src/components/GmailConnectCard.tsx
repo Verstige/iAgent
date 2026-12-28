@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Mail, ShieldCheck, X } from 'lucide-react';
 
-type Status = { connected: boolean; configured: boolean; accountEmail?: string };
+type Status = { connected: boolean; configured: boolean; accountEmail?: string; missingEnv?: string[] };
 export function GmailConnectCard({ onInbox }: { onInbox: () => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [open, setOpen] = useState(false);
@@ -20,7 +20,12 @@ export function GmailConnectCard({ onInbox }: { onInbox: () => void }) {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Connection failed. Please try again.');
       if (disconnect) { await refresh(); if (!data.revokedRemotely) setError('Disconnected from iAgent. To remove remaining access, review your Google Account permissions.'); }
-      else { const url = new URL(data.url); if (url.protocol !== 'https:') throw new Error('Invalid authorization link. Please retry.'); window.location.assign(url.href); }
+      else {
+        if (!data.url) throw new Error('Composio did not return an authorization link. Please retry.');
+        const url = new URL(data.url);
+        if (url.protocol !== 'https:') throw new Error('Invalid authorization link. Please retry.');
+        window.location.assign(url.href);
+      }
     } catch (e) { setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { setBusy(false); }
   }
@@ -40,8 +45,9 @@ export function GmailConnectCard({ onInbox }: { onInbox: () => void }) {
         <p className="text-sm">Once connected, open Inbox to read and reply, and return to Live Coach for your daily workflow. You can disconnect here anytime.</p>
         <details className="my-4 text-sm"><summary className="cursor-pointer">Setup help</summary><p className="mt-2">You do not need a separate email connector account. iAgent manages the connection; you sign into Google. If setup is unavailable, ask your workspace administrator to enable Google Mail integration. Never paste passwords or private keys into chat or this page.</p></details>
         {status?.connected && <p className="text-sm mb-3">Connected: {status.accountEmail || 'Google account'}</p>}
+        {status && !status.configured && <p role="status" className="text-sm text-amber-500 my-3">Google Mail integration is awaiting administrator setup before Gmail login can open.</p>}
         {error && <p role="alert" className="text-sm text-red-500 my-3">{error}</p>}
-        <div className="flex gap-3"><button disabled={busy} className="glass-btn rounded-xl px-5 py-3" onClick={() => void act()}>{busy ? 'Please wait…' : status?.connected ? 'Reconnect Gmail' : 'Continue with Google'}</button>{status?.connected && <button disabled={busy} className="glass-btn rounded-xl px-4 py-3" onClick={() => void act(true)}>Disconnect</button>}</div>
+        <div className="flex gap-3"><button disabled={busy || (status !== null && !status.configured)} className="glass-btn rounded-xl px-5 py-3 disabled:opacity-45" onClick={() => void act()}>{busy ? 'Please wait…' : status?.connected ? 'Reconnect Gmail' : 'Continue with Google'}</button>{status?.connected && <button disabled={busy} className="glass-btn rounded-xl px-4 py-3" onClick={() => void act(true)}>Disconnect</button>}</div>
       </section>
     </div>}
   </>;

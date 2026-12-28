@@ -641,7 +641,9 @@ export function InboxView({
       });
       const d = await r.json();
       if (!r.ok || !d.url) throw new Error(d.error || 'Could not start Gmail OAuth.');
-      window.location.assign(d.url);
+      const url = new URL(d.url);
+      if (url.protocol !== 'https:') throw new Error('Invalid authorization link returned.');
+      window.location.assign(url.href);
     } catch (err) {
       onToast?.('Gmail connect unavailable', err instanceof Error ? err.message : undefined, 'warning');
       setConnecting(false);

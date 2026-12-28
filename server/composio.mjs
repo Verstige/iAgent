@@ -50,8 +50,15 @@ export function getComposioConfig(toolkitSlug) {
 }
 
 export function sanitizeComposioError(raw) {
-  const msg = raw instanceof Error ? raw.message : String(raw || 'Integration request failed');
-  return msg
+  const base = raw instanceof Error ? raw.message : String(raw || 'Integration request failed');
+  const causeMsg =
+    raw instanceof Error && raw.cause instanceof Error
+      ? raw.cause.message
+      : raw instanceof Error && typeof raw.cause === 'string'
+        ? raw.cause
+        : '';
+  const combined = causeMsg && !base.includes(causeMsg) ? `${base}: ${causeMsg}` : base;
+  return combined
     .replace(/\b(bearer)\s+[^\s,;]+/gi, '$1 [redacted]')
     .replace(/(x-api-key|api[_-]?key|authorization|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
     .replace(/\b(sk|ak|ck|pk)_[A-Za-z0-9_-]{8,}/g, '[redacted]')
@@ -153,16 +160,19 @@ export function createComposioClient({ sdk } = {}) {
   async function createAuthLink({ userId, toolkitSlug, callbackUrl }) {
     const authConfigId = await resolveAuthConfigId(toolkitSlug);
     const scopedUserId = getScopedUserId(userId);
-    const data = await client().connectedAccounts.link(scopedUserId, authConfigId, { callbackUrl });
-    const redirectUrl = String(data.redirectUrl || '').trim();
-    const connectedAccountId = String(data.id || '').trim();
+    const data = await client().connectedAccounts.link(scopedUserId, authConfigId, {
+      callbackUrl,
+      allowMultiple: true,
+    });
+    const redirectUrl = String(data?.redirectUrl || '').trim();
+    const connectedAccountId = String(data?.id || '').trim();
     if (!redirectUrl || !redirectUrl.startsWith('https://')) {
       throw new Error('Composio did not return a valid OAuth URL.');
     }
     return {
       redirectUrl,
       connectedAccountId: SAFE_ID_RE.test(connectedAccountId) ? connectedAccountId : '',
-      expiresAt: data?.expires_at || null,
+      expiresAt: data?.expiresAt || data?.expires_at || null,
     };
   }
 
@@ -176,14 +186,16 @@ export function createComposioClient({ sdk } = {}) {
       status: String(item?.status || 'UNKNOWN').toUpperCase(),
       accountEmail: String(
         item?.params?.email ||
+          item?.data?.email ||
           item?.state?.val?.email ||
+          item?.state?.val?.userEmail ||
           item?.member?.email ||
           item?.alias ||
           ''
       )
         .trim()
         .slice(0, 160),
-      updatedAt: item?.updated_at || item?.created_at || null,
+      updatedAt: item?.updatedAt || item?.updated_at || item?.createdAt || item?.created_at || null,
     }));
   }
 
@@ -288,7 +300,8 @@ export async function completeComposioOAuthCallback(
 ) {
   const cfg = getComposioConfig(toolkitSlug);
   if (!cfg.configured) return res.redirect(`${redirectBase}=unavailable`);
-  const state = String(req.query?.state || '');
+  const rawState = req.query?.state;
+  const state = String(Array.isArray(rawState) ? rawState[0] : rawState || '');
   const q = await pool.query(
     `DELETE FROM composio_oauth_states
      WHERE state = $1 AND user_id = $2 AND session_hash = $3 AND toolkit_slug = $4 AND expires_at > NOW()
