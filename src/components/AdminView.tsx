@@ -25,6 +25,7 @@ import { api, type AdminUserRow } from '../services/api';
 import type { AgentApplication, ApplicationStatus, LifecycleStage, TeamRole } from '../types';
 import { formatCurrency } from '../utils/storage';
 import { AdminAffiliatesPanel } from './AdminAffiliatesPanel';
+import { AdminSecurityFlagsPanel } from './AdminSecurityFlagsPanel';
 import { GlassCard, SegmentedControl } from './GlassUI';
 
 const LIFECYCLE_STAGES: Array<{ id: LifecycleStage; label: string; color: string }> = [
@@ -54,7 +55,8 @@ export function AdminView({
   isCloud: boolean;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
-  const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates' | 'security'>('overview');
+  const [openSecurityFlags, setOpenSecurityFlags] = useState(0);
   const [applications, setApplications] = useState<AgentApplication[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [agenciesList, setAgenciesList] = useState<Array<{
@@ -101,15 +103,17 @@ export function AdminView({
     setLoading(true);
     setError('');
     try {
-      const [data, agRes, billRes] = await Promise.all([
+      const [data, agRes, billRes, secRes] = await Promise.all([
         api.getAdminOverview(),
         fetch('/api/agency-settings/admin/list', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/api/billing/admin/customers', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/admin/ai-security-flags?status=open&limit=1', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
       setApplications(data.applications);
       setUsers(data.users);
       if (agRes?.agencies) setAgenciesList(agRes.agencies);
       if (billRes?.customers) setCustomers(billRes.customers);
+      if (typeof secRes?.summary?.open === 'number') setOpenSecurityFlags(secRes.summary.open);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load admin overview.');
     } finally {
@@ -124,13 +128,15 @@ export function AdminView({
       api.getAdminOverview(),
       fetch('/api/agency-settings/admin/list', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch('/api/billing/admin/customers', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/admin/ai-security-flags?status=open&limit=1', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
-      .then(([data, agRes, billRes]) => {
+      .then(([data, agRes, billRes, secRes]) => {
         if (!active) return;
         setApplications(data.applications);
         setUsers(data.users);
         if (agRes?.agencies) setAgenciesList(agRes.agencies);
         if (billRes?.customers) setCustomers(billRes.customers);
+        if (typeof secRes?.summary?.open === 'number') setOpenSecurityFlags(secRes.summary.open);
       })
       .catch((err) => {
         if (!active) return;
@@ -300,7 +306,7 @@ export function AdminView({
         </GlassCard>
       </div>
 
-      <SegmentedControl<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates'>
+      <SegmentedControl<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates' | 'security'>
         value={subTab}
         onChange={setSubTab}
         options={[
@@ -310,6 +316,7 @@ export function AdminView({
           { value: 'agencies', label: 'Agencies', badge: agenciesList.length },
           { value: 'subscriptions', label: 'Subscriptions', badge: customers.length },
           { value: 'affiliates', label: 'Affiliates' },
+          { value: 'security', label: 'Security Flags', badge: openSecurityFlags },
         ]}
       />
 
@@ -745,6 +752,13 @@ export function AdminView({
 
       {subTab === 'affiliates' ? (
         <AdminAffiliatesPanel onToast={onToast} />
+      ) : null}
+
+      {subTab === 'security' ? (
+        <AdminSecurityFlagsPanel
+          onToast={onToast}
+          onSummaryChange={(s) => setOpenSecurityFlags(s.open)}
+        />
       ) : null}
 
       {subTab === 'agents' ? (

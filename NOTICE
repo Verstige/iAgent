@@ -22,3 +22,9 @@ Adapted files in src/components/inbox/ and src/components/InboxView.tsx:
 - Re-styled to iAgent's Quiet Liquid Glass design system.
 - Extended to unify Gmail (via Composio MCP) with iAgent SMS and AI Call threads.
 - Added channel filters, custom labels, Focus triage deck, and inline Gmail MCP setup guide.
+
+Adapted chat interface & ChatGPT OAuth patterns (from DaystackOS / DEV-BOT, Apache 2.0):
+- src/components/AiChatView.tsx adapts the simplified welcome hero, floating header pill,
+  message cards, and rounded composer layout in iAgent's Quiet Liquid Glass design system.
+- server/chatgptOAuth.mjs adapts the OpenAI device-code OAuth polling, refresh, and
+  account-change guard patterns for user-connected ChatGPT sessions.

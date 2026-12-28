@@ -26,6 +26,7 @@ import {
   PieChart,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trophy,
   Users,
@@ -34,6 +35,7 @@ import { AdminView } from './components/AdminView';
 import { AffiliateOptInPopup } from './components/AffiliateOptInPopup';
 import { AffiliatesView } from './components/AffiliatesView';
 import { AiOutreachView } from './components/AiOutreachView';
+import { AiChatView } from './components/AiChatView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
 import { CalendarView } from './components/CalendarView';
@@ -110,6 +112,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'inbox', label: 'Inbox', Icon: Inbox },
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
+  { id: 'ai_chat', label: 'AI Chat', Icon: Sparkles },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
@@ -149,6 +152,7 @@ export default function App() {
     const t = (params.get('tab') || '').toLowerCase();
     if (path === '/inbox' || t === 'inbox' || params.has('gmail')) return 'inbox';
     if (path === '/chat' || t === 'chat') return 'chat';
+    if (path === '/ai-chat' || t === 'ai_chat' || t === 'ai-chat') return 'ai_chat';
     if (path === '/calendar' || t === 'calendar' || params.has('calendar')) return 'calendar';
     if (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips' || path === '/campaigns' || t === 'funnels' || t === 'drip' || t === 'campaigns') {
       if (path !== '/campaigns' && (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips')) {
@@ -1229,7 +1233,7 @@ export default function App() {
               {/* Nav Items organized into quiet sections */}
               <nav className="flex flex-col gap-3.5 pb-2" aria-label="Main navigation">
                 {[
-                  { heading: 'Core', ids: ['home', 'inbox', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                  { heading: 'Core', ids: ['home', 'inbox', 'chat', 'ai_chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                   { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },
@@ -1824,6 +1828,14 @@ export default function App() {
               canAccessChat={canSeeChat}
               chatUnreadCount={chatUnreadCount}
               onOpenChat={() => setTab('chat')}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'ai_chat' ? (
+            <AiChatView
+              activeUser={activeUser}
+              isCloud={isCloud}
               onToast={pushToast}
             />
           ) : null}

@@ -25,6 +25,7 @@ export type AppTab =
   | 'crm'
   | 'inbox'
   | 'chat'
+  | 'ai_chat'
   | 'carriers'
   | 'business'
   | 'downline'

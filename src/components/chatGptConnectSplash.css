@@ -1,0 +1,660 @@
+/* ==========================================================================
+   ChatGptConnectSplash — Liquid Glass Connect Flow
+   Isolated stylesheet so global src/index.css stays untouched.
+   Theme follows iAgent's html.dark toggle (matching DealCelebrationCard).
+   ========================================================================== */
+
+@keyframes cgptOrbDriftA {
+  0%, 100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(8%, 6%, 0) scale(1.1);
+  }
+  66% {
+    transform: translate3d(2%, -8%, 0) scale(0.95);
+  }
+}
+
+@keyframes cgptOrbDriftB {
+  0%, 100% {
+    transform: translate3d(5%, 6%, 0) scale(1.04);
+  }
+  40% {
+    transform: translate3d(-9%, -5%, 0) scale(0.94);
+  }
+  75% {
+    transform: translate3d(3%, -9%, 0) scale(1.08);
+  }
+}
+
+@keyframes cgptOrbDriftC {
+  0%, 100% {
+    transform: translate3d(-3%, 8%, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(7%, -7%, 0) scale(1.12);
+  }
+}
+
+@keyframes cgptBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cgptCardIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cgptLogoSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cgptLogoBreathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.055);
+  }
+}
+
+@keyframes cgptPulseRing {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.62;
+  }
+  70% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+@keyframes cgptSuccessPop {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.5;
+  }
+  55% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cgptSuccessRipple {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes cgptCheckDraw {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cgptErrorShake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-7px, 0, 0);
+  }
+  36% {
+    transform: translate3d(6px, 0, 0);
+  }
+  56% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  76% {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+@keyframes cgptArcRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cgptLiquidSheen {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+  }
+}
+
+@keyframes cgptProgressShimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0);
+  }
+}
+
+/* ---------- Overlay root ---------- */
+.cgpt-splash-root {
+  --cgpt-scrim: rgba(244, 245, 248, 0.76);
+  --cgpt-card-bg: rgba(255, 255, 255, 0.68);
+  --cgpt-card-border: rgba(255, 255, 255, 0.78);
+  --cgpt-card-outer-ring: rgba(15, 23, 42, 0.08);
+  --cgpt-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 24px 64px -12px rgba(15, 23, 42, 0.18),
+    0 6px 20px rgba(15, 23, 42, 0.08);
+  --cgpt-medallion-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(241, 245, 249, 0.72) 100%
+  );
+  --cgpt-logo-ink: #111827;
+  --cgpt-accent: #10a37f;
+  --cgpt-accent-2: #06b6d4;
+  --cgpt-accent-3: #6366f1;
+  --cgpt-ring-color: rgba(16, 163, 127, 0.42);
+  --cgpt-orb-opacity: 0.46;
+  --cgpt-subsurface-bg: rgba(255, 255, 255, 0.56);
+  --cgpt-subsurface-border: rgba(15, 23, 42, 0.08);
+  --cgpt-grid-dot: rgba(15, 23, 42, 0.055);
+  --cgpt-track-bg: rgba(15, 23, 42, 0.09);
+
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  animation: cgptBackdropIn 260ms ease-out both;
+}
+
+html.dark .cgpt-splash-root {
+  --cgpt-scrim: rgba(7, 9, 12, 0.78);
+  --cgpt-card-bg: rgba(24, 24, 28, 0.68);
+  --cgpt-card-border: rgba(255, 255, 255, 0.14);
+  --cgpt-card-outer-ring: rgba(255, 255, 255, 0.07);
+  --cgpt-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 28px 80px -12px rgba(0, 0, 0, 0.72),
+    0 8px 24px rgba(0, 0, 0, 0.42);
+  --cgpt-medallion-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  --cgpt-logo-ink: #f5f5f7;
+  --cgpt-ring-color: rgba(52, 211, 153, 0.46);
+  --cgpt-orb-opacity: 0.42;
+  --cgpt-subsurface-bg: rgba(255, 255, 255, 0.06);
+  --cgpt-subsurface-border: rgba(255, 255, 255, 0.1);
+  --cgpt-grid-dot: rgba(255, 255, 255, 0.05);
+  --cgpt-track-bg: rgba(255, 255, 255, 0.12);
+}
+
+/* Tone color tuning */
+.cgpt-splash-root[data-tone='success'] {
+  --cgpt-accent: #10b981;
+  --cgpt-accent-2: #34d399;
+  --cgpt-accent-3: #059669;
+  --cgpt-ring-color: rgba(16, 185, 129, 0.56);
+}
+
+.cgpt-splash-root[data-tone='error'] {
+  --cgpt-accent: #e11d48;
+  --cgpt-accent-2: #f97316;
+  --cgpt-accent-3: #be123c;
+  --cgpt-ring-color: rgba(225, 29, 72, 0.42);
+}
+
+.cgpt-splash-root[data-tone='warning'] {
+  --cgpt-accent: #d97706;
+  --cgpt-accent-2: #f59e0b;
+  --cgpt-accent-3: #ea580c;
+  --cgpt-ring-color: rgba(217, 119, 6, 0.42);
+}
+
+.cgpt-splash-root[data-tone='neutral'] {
+  --cgpt-accent: #64748b;
+  --cgpt-accent-2: #94a3b8;
+  --cgpt-accent-3: #475569;
+  --cgpt-ring-color: rgba(100, 116, 139, 0.34);
+}
+
+/* ---------- Blurred animated background ---------- */
+.cgpt-splash-backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--cgpt-scrim);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  transition: background 380ms ease;
+}
+
+.cgpt-splash-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--cgpt-grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(circle at 50% 45%, black 15%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, black 15%, transparent 78%);
+  opacity: 0.7;
+}
+
+.cgpt-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(74px);
+  opacity: var(--cgpt-orb-opacity);
+  will-change: transform, opacity;
+  transition: background 520ms ease, opacity 520ms ease;
+}
+
+.cgpt-orb-a {
+  width: min(56vw, 560px);
+  height: min(56vw, 560px);
+  top: -12%;
+  left: 10%;
+  background: radial-gradient(circle, var(--cgpt-accent) 0%, transparent 70%);
+  animation: cgptOrbDriftA 15s ease-in-out infinite;
+}
+
+.cgpt-orb-b {
+  width: min(52vw, 520px);
+  height: min(52vw, 520px);
+  bottom: -14%;
+  right: 8%;
+  background: radial-gradient(circle, var(--cgpt-accent-2) 0%, transparent 72%);
+  animation: cgptOrbDriftB 18s ease-in-out infinite;
+}
+
+.cgpt-orb-c {
+  width: min(44vw, 440px);
+  height: min(44vw, 440px);
+  top: 28%;
+  left: 44%;
+  background: radial-gradient(circle, var(--cgpt-accent-3) 0%, transparent 72%);
+  animation: cgptOrbDriftC 21s ease-in-out infinite;
+  opacity: calc(var(--cgpt-orb-opacity) * 0.72);
+}
+
+/* ---------- Liquid Glass centerpiece card ---------- */
+.cgpt-splash-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 28px 24px 22px;
+  background: var(--cgpt-card-bg);
+  border: 1px solid var(--cgpt-card-border);
+  box-shadow: var(--cgpt-card-shadow), 0 0 0 1px var(--cgpt-card-outer-ring);
+  backdrop-filter: blur(36px) saturate(185%);
+  -webkit-backdrop-filter: blur(36px) saturate(185%);
+  animation: cgptCardIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cgpt-splash-card[data-tone='error'] {
+  animation: cgptCardIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both, cgptErrorShake 420ms ease-in-out 180ms;
+}
+
+.cgpt-card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.cgpt-card-sheen::after {
+  content: "";
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  width: 46%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(255, 255, 255, 0.24) 52%,
+    transparent 100%
+  );
+  transform: translate3d(-120%, 0, 0);
+  animation: cgptLiquidSheen 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+html.dark .cgpt-card-sheen::after {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(255, 255, 255, 0.08) 52%,
+    transparent 100%
+  );
+}
+
+/* Top specular liquid glass highlight line */
+.cgpt-card-rim {
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.85) 35%,
+    rgba(255, 255, 255, 0.85) 65%,
+    transparent
+  );
+  opacity: 0.72;
+}
+
+html.dark .cgpt-card-rim {
+  opacity: 0.28;
+}
+
+/* ---------- Logo stage & pulse rings ---------- */
+.cgpt-logo-stage {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 4px auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cgpt-pulse-ring {
+  position: absolute;
+  inset: 10px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--cgpt-ring-color);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.cgpt-pulse-ring-active {
+  animation: cgptPulseRing 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.cgpt-pulse-ring-delay {
+  animation-delay: 1.2s;
+}
+
+.cgpt-success-ripple {
+  position: absolute;
+  inset: 12px;
+  border-radius: 9999px;
+  border: 2px solid var(--cgpt-accent);
+  pointer-events: none;
+  animation: cgptSuccessRipple 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cgpt-arc-ring {
+  position: absolute;
+  inset: 4px;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+}
+
+.cgpt-arc-ring-spin {
+  animation: cgptArcRotate 2.8s linear infinite;
+}
+
+.cgpt-medallion {
+  position: relative;
+  z-index: 2;
+  width: 78px;
+  height: 78px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cgpt-medallion-bg);
+  border: 1px solid var(--cgpt-card-border);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.72),
+    0 12px 28px -6px rgba(15, 23, 42, 0.22),
+    0 0 0 1px var(--cgpt-card-outer-ring);
+  color: var(--cgpt-logo-ink);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease, color 280ms ease;
+}
+
+html.dark .cgpt-medallion {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    0 14px 32px -6px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.cgpt-medallion-breathe {
+  animation: cgptLogoBreathe 2.8s ease-in-out infinite;
+}
+
+.cgpt-medallion-success {
+  animation: cgptSuccessPop 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.6),
+    0 0 0 1px rgba(16, 185, 129, 0.35),
+    0 12px 34px -4px rgba(16, 185, 129, 0.32);
+}
+
+.cgpt-medallion-error {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.4),
+    0 0 0 1px rgba(225, 29, 72, 0.32),
+    0 12px 30px -4px rgba(225, 29, 72, 0.22);
+}
+
+.cgpt-medallion-warning {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.4),
+    0 0 0 1px rgba(217, 119, 6, 0.32),
+    0 12px 30px -4px rgba(217, 119, 6, 0.22);
+}
+
+.cgpt-logo-spin-slow {
+  animation: cgptLogoSpin 14s linear infinite;
+}
+
+.cgpt-logo-spin-fast {
+  animation: cgptLogoSpin 4.6s linear infinite;
+}
+
+.cgpt-status-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  border: 2px solid var(--bg-elevated);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+}
+
+.cgpt-check-path {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 0;
+  animation: cgptCheckDraw 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+/* ---------- Progress bar ---------- */
+.cgpt-progress-track {
+  position: relative;
+  height: 6px;
+  width: 100%;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--cgpt-track-bg);
+}
+
+.cgpt-progress-fill {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cgpt-accent), var(--cgpt-accent-2));
+  transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1), background 320ms ease;
+  overflow: hidden;
+}
+
+.cgpt-progress-fill-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  animation: cgptProgressShimmer 1.6s ease-in-out infinite;
+}
+
+.cgpt-subsurface {
+  background: var(--cgpt-subsurface-bg);
+  border: 1px solid var(--cgpt-subsurface-border);
+}
+
+/* ---------- Mobile GPU & safe-area polish ---------- */
+@media (max-width: 767px) {
+  .cgpt-splash-backdrop {
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+  }
+
+  .cgpt-splash-card {
+    max-width: 100%;
+    border-radius: 26px;
+    padding: 24px 18px 20px;
+    backdrop-filter: blur(22px) saturate(155%);
+    -webkit-backdrop-filter: blur(22px) saturate(155%);
+  }
+
+  .cgpt-orb {
+    filter: blur(50px);
+  }
+
+  .cgpt-orb-a {
+    width: 78vw;
+    height: 78vw;
+    top: -8%;
+    left: -12%;
+  }
+
+  .cgpt-orb-b {
+    width: 74vw;
+    height: 74vw;
+    bottom: -10%;
+    right: -12%;
+  }
+
+  .cgpt-orb-c {
+    width: 62vw;
+    height: 62vw;
+    top: 32%;
+    left: 20%;
+  }
+
+  .cgpt-code-input {
+    font-size: 16px !important;
+  }
+}
+
+/* ---------- Strict reduced motion support ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .cgpt-splash-root,
+  .cgpt-splash-card,
+  .cgpt-splash-card[data-tone='error'],
+  .cgpt-orb,
+  .cgpt-card-sheen::after,
+  .cgpt-pulse-ring,
+  .cgpt-pulse-ring-active,
+  .cgpt-success-ripple,
+  .cgpt-arc-ring-spin,
+  .cgpt-medallion-breathe,
+  .cgpt-medallion-success,
+  .cgpt-logo-spin-slow,
+  .cgpt-logo-spin-fast,
+  .cgpt-check-path,
+  .cgpt-progress-fill-active::after {
+    animation: none !important;
+  }
+
+  .cgpt-card-sheen::after,
+  .cgpt-pulse-ring,
+  .cgpt-success-ripple,
+  .cgpt-progress-fill-active::after {
+    opacity: 0 !important;
+  }
+
+  .cgpt-check-path {
+    stroke-dashoffset: 0 !important;
+  }
+
+  .cgpt-splash-backdrop,
+  .cgpt-orb,
+  .cgpt-medallion,
+  .cgpt-progress-fill {
+    transition-duration: 1ms !important;
+  }
+}

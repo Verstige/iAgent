@@ -3,6 +3,8 @@ import { initPublicSlugs, mountPublicSlugs } from './publicSlugs.mjs';
 import { liveCoachGate } from './coachAccess.mjs';
 import { initCoachSchema, mountCoach } from './coach.mjs';
 import { initAiPermissions, mountAiPermissions } from './aiPermissions.mjs';
+import { initAiSecuritySchema, mountAiSecurityAdmin } from './aiSecurity.mjs';
+import { initAiChatSchema, mountAiChat } from './aiChat.mjs';
 import { initDripDelivery, startDripDelivery } from './dripDelivery.mjs';
 import { initDripProviders, mountDripProviderRoutes, sendDripProvider, reconcileDripProviders } from './dripProviders.mjs';
 import { mountDripDeliveryRoutes } from './dripRoutes.mjs';
@@ -167,6 +169,8 @@ async function requireLeader(req, res, next) {
 
 mountCalendar(app, pool, requireDb, requireAuth);
 mountAiPermissions(app, pool, requireDb, requireAuth);
+mountAiSecurityAdmin(app, pool, requireDb, requireAuth, requireAdmin);
+mountAiChat(app, pool, requireDb, requireAuth);
 mountMail(app, pool, requireDb, requireAuth);
 mountDownline(app, pool, requireDb, requireAuth);
 mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
@@ -1567,6 +1571,8 @@ async function start() {
     await initKanbanColumnsSchema(pool);
     await initPublicSlugs(pool);
     await initAiPermissions(pool);
+    await initAiSecuritySchema(pool);
+    await initAiChatSchema(pool);
     await initComposioSchema(pool);
     await initAiOutreachSchema(pool);
     await initBillingSchema(pool);
