@@ -160,8 +160,9 @@ export async function initSchema(pool) {
       WHERE id = (SELECT id FROM users WHERE role = 'owner' ORDER BY created_at ASC LIMIT 1)
     `);
   }
-  // Ensure existing owners/leaders always have is_leader = TRUE
-  await pool.query(`UPDATE users SET is_leader = TRUE WHERE role IN ('owner', 'leader') AND is_leader = FALSE`);
+  // Ensure explicitly designated leaders/admins always have is_leader = TRUE
+  // (do NOT auto-promote every solo signup with role='owner' — that breaks agency chat eligibility).
+  await pool.query(`UPDATE users SET is_leader = TRUE WHERE (role = 'leader' OR is_admin = TRUE) AND is_leader = FALSE`);
 
   // One-time migration: align default starting comp_level from legacy 100/85 → 80% for accounts
   // that have no downline agents and no issued/tracked clients yet. Future Admin promotions are preserved.

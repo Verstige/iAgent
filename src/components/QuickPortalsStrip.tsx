@@ -82,7 +82,7 @@ export function QuickPortalsStrip({
             target="_blank"
             rel="noopener noreferrer"
             role="listitem"
-            className="group relative overflow-hidden rounded-[22px] p-3.5 sm:p-4 min-h-[108px] flex flex-col justify-between gap-3 bg-[var(--glass)] backdrop-blur-xl border border-[var(--divider)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.12)] hover:bg-[var(--bg-fill-hover)] active:scale-[0.97] transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="group relative overflow-hidden rounded-[22px] p-3.5 sm:p-4 min-h-[108px] flex flex-col justify-between gap-3 bg-[var(--glass-bg)] backdrop-blur-xl border border-[var(--glass-border-outer)] [box-shadow:var(--glass-specular),var(--shadow-sm)] hover:bg-[var(--bg-fill-hover)] active:scale-[0.97] transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             {/* Subtle Liquid Glass specular corner tint */}
             <span

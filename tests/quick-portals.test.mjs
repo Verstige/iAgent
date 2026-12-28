@@ -15,8 +15,8 @@ test('QuickPortalsStrip renders all six agent portals as a Liquid Glass mobile w
   const strip = readText('src/components/QuickPortalsStrip.tsx');
   assert.match(strip, /grid-cols-2/, 'Mobile layout must use a 2-column widget grid');
   assert.match(strip, /backdrop-blur-xl/, 'Widget buttons must use Liquid Glass blur');
-  assert.match(strip, /bg-\[var\(--glass\)\]/, 'Widget buttons must adapt to all 3 themes via --glass');
-  assert.match(strip, /border-\[var\(--divider\)\]/, 'Widget buttons must adapt to all 3 themes via --divider');
+  assert.match(strip, /bg-\[var\(--glass-bg\)\]/, 'Widget buttons must adapt to all 3 themes via --glass-bg');
+  assert.match(strip, /border-\[var\(--glass-border-outer\)\]/, 'Widget buttons must adapt to all 3 themes via --glass-border-outer');
   assert.match(strip, /diligence_submit/, 'diligence_submit must have a dedicated icon');
   assert.match(strip, /min-h-\[108px\]/, 'Widget buttons must provide generous mobile tap targets');
 });

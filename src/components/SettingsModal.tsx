@@ -300,7 +300,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <section className="rounded-2xl border border-[var(--divider)] bg-[var(--glass)] p-4">
+        <section className="rounded-2xl border border-[var(--glass-border-outer)] bg-[var(--glass-bg)] p-4">
           <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Agency branding</p>
           <p className="text-[12.5px] text-[var(--text-secondary)] mt-1">
             Agency name, logo, and downline branding lock are managed on the <strong>Business</strong> page.
