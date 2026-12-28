@@ -1,3 +1,4 @@
+import { LiveCoach } from './LiveCoach';
 import { useState } from 'react';
 import {
   ArrowRight,
@@ -143,6 +144,7 @@ export function HomeView({
       />
 
       {/* 2. Flagship Focal Summary (Production + Identity + Rank) */}
+      <LiveCoach />
       <AgentPassportCard
         user={activeUser}
         writingAP={writingAP}

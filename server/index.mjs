@@ -1,3 +1,5 @@
+import { initCoachSchema, mountCoach } from './coach.mjs';
+import { initAiPermissions, mountAiPermissions } from './aiPermissions.mjs';
 import { initDripDelivery, startDripDelivery } from './dripDelivery.mjs';
 import { initDripProviders, mountDripProviderRoutes, sendDripProvider, reconcileDripProviders } from './dripProviders.mjs';
 import { mountDripDeliveryRoutes } from './dripRoutes.mjs';
@@ -138,6 +140,7 @@ function requireLeader(req, res, next) {
 }
 
 mountCalendar(app, pool, requireDb, requireAuth);
+mountAiPermissions(app, pool, requireDb, requireAuth);
 mountMail(app, pool, requireDb, requireAuth);
 mountDownline(app, pool, requireDb, requireAuth);
 mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
@@ -1475,6 +1478,7 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
   }
 });
 
+mountCoach(app, pool, requireDb, requireAuth);
 registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader });
 
 // Serve built Vite frontend
@@ -1490,6 +1494,7 @@ app.get('/{*splat}', (_req, res) => {
 async function start() {
   try {
     await initSchema(pool);
+    await initAiPermissions(pool);
     await initComposioSchema(pool);
     await initAiOutreachSchema(pool);
     await initBillingSchema(pool);
@@ -1500,6 +1505,7 @@ async function start() {
     await initCampaignsSchema(pool);
     await initCampaignPresetsSchema(pool);
     await initNotificationSchema(pool);
+    await initCoachSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);
     if (pool) {
