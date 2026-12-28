@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
 import { CREDIT_COSTS, consumeCredits, userHasProAccess } from './billing.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
@@ -682,7 +683,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
 
   async function runOutboundCallForLead({ ownerId, settings, clientId, clientName, clientPhone }) {
     const callId = makeId('call');
-    const baseUrl = process.env.PUBLIC_APP_URL || 'https://iagent-production-71267844.up.railway.app';
+    const baseUrl = getAppUrl();
     const result =
       settings.voiceEngine === 'hd' && process.env.OPENAI_API_KEY && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
         ? await placeOpenAIRealtimeOutboundCall({
@@ -1512,7 +1513,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
         return res.status(400).json({ error: 'Phone number and line credentials are required.' });
       }
       const auth = `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`;
-      const baseUrl = process.env.PUBLIC_APP_URL || 'https://iagent-production-71267844.up.railway.app';
+      const baseUrl = getAppUrl();
       const params = new URLSearchParams({
         PhoneNumber: phoneNumber,
         FriendlyName: `iAgent Line - ${targetUserId}`,
@@ -1651,7 +1652,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
   // TwiML webhook connecting Twilio Media Streams directly to our gpt-realtime-2.1 bridge
   app.post('/api/ai-outreach/twiml/realtime/:callId', (req, res) => {
     const callId = String(req.params.callId || '').trim();
-    const host = req.headers.host || 'iagent-production-71267844.up.railway.app';
+    const host = new URL(getAppUrl()).host;
     const wsUrl = `wss://${host}/api/ai-outreach/ws/realtime/${encodeURIComponent(callId)}`;
     return res
       .type('text/xml')

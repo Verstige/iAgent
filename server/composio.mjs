@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 import { randomBytes } from 'node:crypto';
 
 export const DEFAULT_COMPOSIO_BASE_URL = 'https://backend.composio.dev';
@@ -58,7 +59,7 @@ export function sanitizeComposioError(raw) {
 }
 
 export function resolveSafeAppOrigin(req) {
-  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const configured = getAppUrl();
   if (configured) {
     try {
       const u = new URL(configured);

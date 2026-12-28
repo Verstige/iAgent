@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 import { randomBytes } from 'node:crypto';
 import {
   COMPOSIO_TOOLKITS,
@@ -864,7 +865,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     try {
       const row = await getStoredComposioConnection(pool, req.user.id, 'gmail').catch(() => null);
       const summary = publicConnectionSummary(row, 'gmail');
-      const origin = (process.env.APP_URL || '').trim().replace(/\/+$/, '') || `${req.protocol}://${req.get?.('host') || 'localhost:5173'}`;
+      const origin = getAppUrl();
       return res.json({
         ...summary,
         provider: 'composio_mcp',

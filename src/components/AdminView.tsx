@@ -1,3 +1,4 @@
+import { APP_URL } from '../utils/appUrl';
 import { AdminTierOverride } from './AdminTierOverride';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -214,7 +215,7 @@ export function AdminView({
   };
 
   const copyInviteUrl = async () => {
-    const url = `${window.location.origin}/?invite=${inviteCode}`;
+    const url = `${APP_URL}/?invite=${inviteCode}`;
     try {
       await navigator.clipboard.writeText(url);
       onToast('Invite Link Copied', url, 'success');

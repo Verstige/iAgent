@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
 import { getCampaignEmailReadiness, sendCampaignEmail } from './mail.mjs';
 const setup = message => Object.assign(new Error(message),{outcome:'setup_required'});
@@ -29,7 +30,7 @@ export async function sendDripProvider(pool,{ownerId,step,client,idempotencyKey,
  if(channel==='sms')data=await twilio(a,'Messages.json',{From:a.from_number,To:client.phone,Body:step.message || step.body || ''});
  else {
   if(!process.env.OPENAI_API_KEY)throw setup('AI voice is not configured');
-  const base=process.env.PUBLIC_APP_URL;
+  const base=getAppUrl();
   if(!base?.startsWith('https://'))throw setup('Configure PUBLIC_APP_URL for AI voice');
   const callId=crypto.randomUUID();
   await pool.query(`INSERT INTO ai_outreach_calls(id,owner_id,client_id,client_name,client_phone,provider,status) VALUES($1,$2,$3,$4,$5,'iagent_voice_hd','queued')`,[callId,ownerId,client.id || null,client.name || 'Self test',client.phone]);

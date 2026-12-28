@@ -1,3 +1,4 @@
+import { APP_URL } from './utils/appUrl';
 import { SocialMediaView } from './components/SocialMediaView';
 import { WorkspaceView } from './components/WorkspaceView';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -648,7 +649,7 @@ export default function App() {
   };
 
   const handleCopyInvite = async () => {
-    const url = `${window.location.origin}/?invite=${activeUser.inviteCode}`;
+    const url = `${APP_URL}/?invite=${activeUser.inviteCode}`;
     const text = `Join my iAgent team with invite code ${activeUser.inviteCode}: ${url}`;
     try {
       await navigator.clipboard.writeText(text);

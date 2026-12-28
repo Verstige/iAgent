@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
 import { emitNotificationSafely } from './notifications.mjs';
 
@@ -485,13 +486,7 @@ export async function initAffiliateSchema(pool) {
   `);
 }
 
-function getAppBaseUrl(req) {
-  const envUrl = String(process.env.PUBLIC_APP_URL || process.env.APP_URL || '').trim();
-  if (envUrl) return envUrl.replace(/\/+$/, '');
-  const proto = req?.headers?.['x-forwarded-proto'] || req?.protocol || 'https';
-  const host = req?.headers?.host || 'iagentsystem.com';
-  return `${proto}://${host}`;
-}
+function getAppBaseUrl() { return getAppUrl(); }
 
 export function makeReferralCode(name, fallbackId = '') {
   const initials = String(name || 'AF')

@@ -1,3 +1,4 @@
+import { APP_URL } from '../utils/appUrl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -82,7 +83,7 @@ function statusLabel(status: string): string {
 
 function makeDemoAffiliatePayload(user: TeamMember): AffiliateMePayload {
   const code = (user.inviteCode || 'REF-DEMO-2026').toUpperCase();
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iagentsystem.com';
+  const origin = APP_URL;
   return {
     profile: {
       userId: user.id,

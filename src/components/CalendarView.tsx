@@ -1,3 +1,4 @@
+import { APP_URL } from '../utils/appUrl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calendar as CalendarIcon,
@@ -239,7 +240,7 @@ export function CalendarView({
     }
   };
 
-  const bookingUrl = agentId ? `${window.location.origin}/book/${encodeURIComponent(agentId)}` : '';
+  const bookingUrl = agentId ? `${APP_URL}/book/${encodeURIComponent(agentId)}` : '';
 
   type CalendarItem = {
     id: string;

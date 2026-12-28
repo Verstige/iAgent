@@ -1,3 +1,4 @@
+import { APP_URL } from '../../utils/appUrl';
 /**
  * Adapted from DaystackOS / DEV-BOT (Apache License 2.0) — see /NOTICE.
  * Modified for iAgent Quiet Liquid Glass unified inbox (Gmail + SMS + Calls).
@@ -183,7 +184,7 @@ export function fileToBase64(file: File): Promise<string> {
 }
 
 export function buildDemoMailStatus(): MailStatus {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iagent.app';
+  const origin = APP_URL;
   return {
     configured: false,
     hasExplicitAuthConfig: false,

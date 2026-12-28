@@ -1,10 +1,11 @@
+import { getAppUrl } from './appUrl.mjs';
 import { randomBytes, createHash } from 'node:crypto';
 export function mountIntake(app,pool,requireDb,requireAuth,limit) {
   const digest=t=>createHash('sha256').update(t).digest('hex');
   app.post('/api/intake/links',requireDb,requireAuth,async(req,res)=>{
     const token=randomBytes(32).toString('hex');
     await pool.query("INSERT INTO intake_links(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[digest(token),req.user.id]);
-    res.json({url:`${process.env.APP_URL || 'https://iagent-production-71267844.up.railway.app'}/?intake=${token}`});
+    res.json({url:`${getAppUrl()}/?intake=${token}`});
   });
   app.get('/api/intake/:token',requireDb,limit,async(req,res)=>{
     res.set('Cache-Control','no-store');

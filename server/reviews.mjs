@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 import { randomBytes, createHash } from 'node:crypto';
 export function mountReviews(app,pool,requireDb,requireAuth,limit) {
   const hash=t=>createHash('sha256').update(t).digest('hex');
@@ -8,7 +9,7 @@ export function mountReviews(app,pool,requireDb,requireAuth,limit) {
     const snapshot={coverageGoal:c.goal,coverageAmount:c.coverageAmount,monthlyBudget:c.monthlyBudget,carrier:c.contract?.recommendedCarrier||c.recommendedCarrierId||'',product:c.recommendedProduct||'',agentName:req.user.name};
     const token=randomBytes(32).toString('hex');
     await pool.query("INSERT INTO client_review_links(token_hash,user_id,client_id,snapshot,expires_at) VALUES($1,$2,$3,$4::jsonb,NOW()+INTERVAL '7 days')",[hash(token),req.user.id,req.params.id,JSON.stringify(snapshot)]);
-    res.json({url:`${process.env.APP_URL||'https://iagent-production-71267844.up.railway.app'}/?review=${token}`});
+    res.json({url:`${getAppUrl()}/?review=${token}`});
   });
   app.get('/api/reviews/:token',requireDb,limit,async(req,res)=>{
     res.set('Cache-Control','no-store');
