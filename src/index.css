@@ -654,6 +654,122 @@ input[type="range"].ios-slider::-webkit-slider-thumb {
   animation: dealConfettiPop 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Deal Celebration Card theme tokens — tied strictly to iAgent's html.dark toggle (not OS prefers-color-scheme) */
+.deal-card {
+  container-type: inline-size;
+  --deal-badge-fg: #047857;
+  --deal-badge-bg: rgba(16, 185, 129, 0.12);
+  --deal-ap-fg: #047857;
+  --deal-border: rgba(16, 185, 129, 0.28);
+  --deal-glow: radial-gradient(ellipse 80% 60% at 88% 0%, rgba(16, 185, 129, 0.16), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(20, 184, 166, 0.08), transparent 70%);
+  --deal-react-fg: #047857;
+  --deal-react-bg: rgba(16, 185, 129, 0.12);
+  --deal-react-border: rgba(5, 150, 105, 0.38);
+  --deal-pinned-fg: #b45309;
+  --deal-pinned-bg: rgba(245, 158, 11, 0.14);
+}
+html.dark .deal-card {
+  --deal-badge-fg: #6ee7b7;
+  --deal-badge-bg: rgba(52, 211, 153, 0.16);
+  --deal-ap-fg: #6ee7b7;
+  --deal-border: rgba(52, 211, 153, 0.28);
+  --deal-glow: radial-gradient(ellipse 80% 60% at 88% 0%, rgba(16, 185, 129, 0.24), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(20, 184, 166, 0.12), transparent 70%);
+  --deal-react-fg: #6ee7b7;
+  --deal-react-bg: rgba(16, 185, 129, 0.18);
+  --deal-react-border: rgba(52, 211, 153, 0.45);
+  --deal-pinned-fg: #fcd34d;
+  --deal-pinned-bg: rgba(251, 191, 36, 0.16);
+}
+.deal-card[data-tier='sapphire'] {
+  --deal-badge-fg: #0369a1;
+  --deal-badge-bg: rgba(14, 165, 233, 0.12);
+  --deal-ap-fg: #0369a1;
+  --deal-border: rgba(14, 165, 233, 0.28);
+  --deal-glow: radial-gradient(ellipse 80% 60% at 88% 0%, rgba(14, 165, 233, 0.16), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(59, 130, 246, 0.08), transparent 70%);
+}
+html.dark .deal-card[data-tier='sapphire'] {
+  --deal-badge-fg: #7dd3fc;
+  --deal-badge-bg: rgba(56, 189, 248, 0.16);
+  --deal-ap-fg: #7dd3fc;
+  --deal-border: rgba(56, 189, 248, 0.28);
+  --deal-glow: radial-gradient(ellipse 80% 60% at 88% 0%, rgba(14, 165, 233, 0.25), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(59, 130, 246, 0.14), transparent 70%);
+}
+.deal-card[data-tier='violet'] {
+  --deal-badge-fg: #6d28d9;
+  --deal-badge-bg: rgba(139, 92, 246, 0.12);
+  --deal-ap-fg: #6d28d9;
+  --deal-border: rgba(139, 92, 246, 0.28);
+  --deal-glow: radial-gradient(ellipse 80% 60% at 88% 0%, rgba(139, 92, 246, 0.16), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(217, 70, 239, 0.08), transparent 70%);
+}
+html.dark .deal-card[data-tier='violet'] {
+  --deal-badge-fg: #c4b5fd;
+  --deal-badge-bg: rgba(167, 139, 250, 0.16);
+  --deal-ap-fg: #c4b5fd;
+  --deal-border: rgba(167, 139, 250, 0.30);
+  --deal-glow: radial-gradient(ellipse 80% 60% at 88% 0%, rgba(139, 92, 246, 0.26), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(217, 70, 239, 0.14), transparent 70%);
+}
+.deal-card[data-tier='gold'] {
+  --deal-badge-fg: #92400e;
+  --deal-badge-bg: rgba(245, 158, 11, 0.16);
+  --deal-ap-fg: #b45309;
+  --deal-border: rgba(217, 119, 6, 0.36);
+  --deal-glow: radial-gradient(ellipse 80% 65% at 88% 0%, rgba(245, 158, 11, 0.20), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, rgba(251, 146, 60, 0.10), transparent 70%);
+}
+html.dark .deal-card[data-tier='gold'] {
+  --deal-badge-fg: #fde68a;
+  --deal-badge-bg: rgba(251, 191, 36, 0.18);
+  --deal-ap-fg: #fcd34d;
+  --deal-border: rgba(251, 191, 36, 0.36);
+  --deal-glow: radial-gradient(ellipse 80% 65% at 88% 0%, rgba(245, 158, 11, 0.28), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, rgba(251, 146, 60, 0.15), transparent 70%);
+}
+.deal-card[data-style='aurora'] {
+  --deal-glow: radial-gradient(ellipse 75% 60% at 85% 0%, rgba(16, 185, 129, 0.16), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 15% 100%, rgba(139, 92, 246, 0.12), transparent 68%);
+}
+html.dark .deal-card[data-style='aurora'] {
+  --deal-glow: radial-gradient(ellipse 75% 60% at 85% 0%, rgba(16, 185, 129, 0.24), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 15% 100%, rgba(139, 92, 246, 0.20), transparent 68%);
+}
+
+/* Container-aware hero layout: stacks cleanly inside narrow chat panes, side-by-side when wide */
+.deal-card-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.deal-card-ap-box {
+  border-radius: 16px;
+  border: 1px solid var(--divider);
+  background: color-mix(in srgb, var(--bg-base) 68%, transparent);
+  padding: 10px 14px;
+  text-align: left;
+}
+@container (min-width: 460px) {
+  .deal-card-hero {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .deal-card-ap-box {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: right;
+  }
+  .deal-card-ap-value {
+    justify-content: flex-end;
+  }
+}
+
 /* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,

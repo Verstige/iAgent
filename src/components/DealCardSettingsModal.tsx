@@ -183,8 +183,14 @@ export function DealCardSettingsModal({
         </div>
 
         {/* Strict Zero-PII Guarantee */}
-        <div className="rounded-[14px] border border-emerald-500/25 bg-emerald-500/[0.07] px-3.5 py-2.5 flex items-start gap-2.5">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+        <div
+          className="rounded-[14px] border px-3.5 py-2.5 flex items-start gap-2.5"
+          style={{
+            borderColor: 'var(--status-ok-border)',
+            backgroundColor: 'var(--status-ok-bg)',
+          }}
+        >
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--status-ok)' }} />
           <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
             <strong className="text-[var(--text-primary)]">Always agency-only &amp; PII-safe.</strong>{' '}
             Client last name, phone, email, address, DOB, SSN, bank details, health conditions,
