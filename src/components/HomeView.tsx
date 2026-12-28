@@ -144,7 +144,6 @@ export function HomeView({
       />
 
       {/* 2. Flagship Focal Summary (Production + Identity + Rank) */}
-      <LiveCoach />
       <AgentPassportCard
         user={activeUser}
         writingAP={writingAP}
@@ -157,6 +156,8 @@ export function HomeView({
         onOpenCarriers={() => onNavigate('carriers')}
         onToast={onToast}
       />
+
+      <LiveCoach />
 
       {/* 3. Calm Consolidated Metrics Strip (replaces two stacked rows of 8 colored cards) */}
       <ListGroup className="grid grid-cols-2 lg:grid-cols-4 divide-x-0 lg:divide-x divide-[var(--divider)]">
