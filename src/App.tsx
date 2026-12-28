@@ -71,10 +71,20 @@ import type {
   CarrierContractEntry,
   CrmClient,
   CrmTask,
+  KanbanColumnScope,
+  KanbanColumnsState,
+  PipelineColumn,
   TeamMember,
   ToastMessage,
   WalkthroughState,
 } from './types';
+import {
+  createDefaultColumnsState,
+  getStageMeta,
+  loadLocalKanbanColumnsState,
+  resetLocalKanbanColumns,
+  saveLocalKanbanColumns,
+} from './utils/kanbanColumns';
 import { computeBusinessMetrics } from './utils/assistantEngine';
 import { dispatchDueTaskNotifications } from './utils/notifications';
 import { computeUserProduction } from './utils/productionMetrics';
@@ -148,6 +158,9 @@ export default function App() {
     setTabState(resolved);
   }, []);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [kanbanColumnsState, setKanbanColumnsState] = useState<KanbanColumnsState>(() =>
+    createDefaultColumnsState()
+  );
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [gateView, setGateView] = useState<'onboarding' | 'affiliates'>('onboarding');
   const [showSettings, setShowSettings] = useState(false);
@@ -215,6 +228,10 @@ export default function App() {
       defaultMode: ws.user.defaultMode || prev.defaultMode,
     }));
     setAuthMode('cloud');
+    api
+      .getKanbanColumns()
+      .then((cols) => setKanbanColumnsState(cols))
+      .catch(() => setKanbanColumnsState(createDefaultColumnsState(ws.user)));
   }, []);
 
   // Boot check: probe backend health + existing session cookie
@@ -249,6 +266,13 @@ export default function App() {
     () => team.find((m) => m.id === settings.activeUserId) || team[0] || DEMO_TEAM[0],
     [team, settings.activeUserId]
   );
+
+  // Hydrate local/demo Kanban column customizations when not in cloud mode
+  useEffect(() => {
+    if (authMode === 'demo') {
+      setKanbanColumnsState(loadLocalKanbanColumnsState(activeUser, settings.agencyName));
+    }
+  }, [authMode, activeUser, settings.agencyName]);
 
   const businessMetrics = useMemo(
     () => computeBusinessMetrics(activeUser.id, clients, team),
@@ -307,6 +331,98 @@ export default function App() {
       });
     }
     pushToast('Client Removed', undefined, 'info');
+  };
+
+  const handleSaveKanbanColumns = async (payload: {
+    scope: KanbanColumnScope;
+    columns: PipelineColumn[];
+    reassignMap: Record<string, string>;
+  }) => {
+    const validIds = new Set(payload.columns.map((c) => c.id));
+    const applyLocalReassign = (targetOwnerOnly: boolean) => {
+      if (payload.scope !== 'user') return 0;
+      let count = 0;
+      const nowIso = new Date().toISOString();
+      setClients((prev) =>
+        prev.map((c) => {
+          if (targetOwnerOnly && c.ownerId && c.ownerId !== activeUser.id) return c;
+          if (validIds.has(c.stage)) return c;
+          const nextStage =
+            payload.reassignMap[c.stage] && validIds.has(payload.reassignMap[c.stage])
+              ? payload.reassignMap[c.stage]
+              : payload.columns[0].id;
+          count += 1;
+          const targetLabel = getStageMeta(nextStage, payload.columns).label;
+          return {
+            ...c,
+            stage: nextStage,
+            updatedAt: nowIso,
+            activity: [
+              {
+                id: uid('act'),
+                type: 'stage',
+                text: `Stage moved to ${targetLabel} (column removed).`,
+                timestamp: nowIso,
+              },
+              ...c.activity,
+            ],
+          };
+        })
+      );
+      return count;
+    };
+
+    if (isCloud) {
+      const res = await api.saveKanbanColumns({
+        scope: payload.scope,
+        columns: payload.columns,
+        reassignMap: payload.reassignMap,
+        reassignDeletedTo: payload.columns[0]?.id,
+      });
+      setKanbanColumnsState(res);
+      if (res.reassignedCount > 0) {
+        applyLocalReassign(true);
+      }
+      pushToast(
+        payload.scope === 'agency' ? 'Agency Pipeline Saved' : 'Columns Saved',
+        res.reassignedCount > 0
+          ? `${res.reassignedCount} client${res.reassignedCount === 1 ? '' : 's'} reassigned.`
+          : payload.scope === 'agency'
+          ? 'Shared default updated for your agency.'
+          : 'Your Kanban board is updated.',
+        'success'
+      );
+    } else {
+      const nextState = saveLocalKanbanColumns(
+        payload.scope,
+        activeUser,
+        settings.agencyName,
+        payload.columns
+      );
+      setKanbanColumnsState(nextState);
+      const count = applyLocalReassign(false);
+      pushToast(
+        payload.scope === 'agency' ? 'Agency Pipeline Saved' : 'Columns Saved',
+        count > 0 ? `${count} client${count === 1 ? '' : 's'} reassigned.` : 'Your Kanban board is updated.',
+        'success'
+      );
+    }
+  };
+
+  const handleResetKanbanColumns = async (scope: KanbanColumnScope) => {
+    if (isCloud) {
+      const res = await api.resetKanbanColumns(scope);
+      setKanbanColumnsState(res);
+    } else {
+      setKanbanColumnsState(resetLocalKanbanColumns(scope, activeUser, settings.agencyName));
+    }
+    pushToast(
+      scope === 'agency' ? 'Agency Board Reset' : 'Board Reset',
+      scope === 'agency'
+        ? 'Restored the 7 default stages for your agency.'
+        : 'Restored default columns.',
+      'info'
+    );
   };
 
   const upsertTask = (task: CrmTask) => {
@@ -1382,6 +1498,7 @@ export default function App() {
               clients={clients}
               tasks={tasks}
               agentName={activeUser.name}
+              columnsState={kanbanColumnsState}
               selectedClientId={selectedClientId}
               onSelectClient={setSelectedClientId}
               onAddClient={(c) => upsertClient({ ...c, ownerId: c.ownerId || activeUser.id })}
@@ -1389,6 +1506,8 @@ export default function App() {
               onDeleteClient={removeClient}
               onAddTask={upsertTask}
               onToggleTask={handleToggleTask}
+              onSaveColumns={handleSaveKanbanColumns}
+              onResetColumns={handleResetKanbanColumns}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
               onToast={pushToast}
             />
@@ -1664,7 +1783,12 @@ export default function App() {
           {tab === 'lookup' ? <LookupView /> : null}
 
           {tab === 'campaigns' || tab === 'funnels' ? (
-            <CampaignsView activeUser={activeUser} clients={clients} onToast={pushToast} />
+            <CampaignsView
+              activeUser={activeUser}
+              clients={clients}
+              pipelineStages={kanbanColumnsState.columns}
+              onToast={pushToast}
+            />
           ) : null}
 
           {tab === 'inbox' ? (

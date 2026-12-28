@@ -4,8 +4,11 @@ import type {
   CarrierContact,
   CrmClient,
   CrmTask,
+  KanbanColumnScope,
+  KanbanColumnsState,
   LifecycleStage,
   LicensedStatus,
+  PipelineColumn,
   StudyProgress,
   TeamMember,
   TeamRole,
@@ -434,6 +437,25 @@ export const api = {
   },
   async deleteClient(clientId: string): Promise<{ ok: boolean }> {
     return request(`/api/clients/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+  },
+  async getKanbanColumns(): Promise<KanbanColumnsState> {
+    return request('/api/crm/columns');
+  },
+  async saveKanbanColumns(payload: {
+    scope: KanbanColumnScope;
+    columns: PipelineColumn[];
+    reassignDeletedTo?: string;
+    reassignMap?: Record<string, string>;
+  }): Promise<KanbanColumnsState & { ok: boolean; scope: KanbanColumnScope; reassignedCount: number; reassigned: Record<string, { to: string; count: number }> }> {
+    return request('/api/crm/columns', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  async resetKanbanColumns(scope: KanbanColumnScope): Promise<KanbanColumnsState & { ok: boolean; scope: KanbanColumnScope }> {
+    return request(`/api/crm/columns?scope=${encodeURIComponent(scope)}`, {
+      method: 'DELETE',
+    });
   },
   async upsertTask(task: CrmTask): Promise<{ task: CrmTask }> {
     return request(`/api/tasks/${encodeURIComponent(task.id)}`, {

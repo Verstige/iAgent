@@ -58,6 +58,12 @@ import {
   verifyPassword,
 } from './auth.mjs';
 import { createPool, getDownlineIds, initSchema, rowToApplication, rowToUser } from './db.mjs';
+import {
+  formatStageLabel,
+  initKanbanColumnsSchema,
+  mountKanbanColumns,
+  resolveStageLabelMap,
+} from './kanbanColumns.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -168,6 +174,7 @@ mountBilling(app, pool, requireDb, requireAuth);
 mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit, createStripeMigrationActions());
 mountGhlFeatures(app, pool, requireDb, requireAuth);
 mountCampaigns(app, pool, requireDb, requireAuth);
+mountKanbanColumns(app, pool, requireDb, requireAuth);
 mountDripProviderRoutes(app, pool, requireDb, requireAuth);
 mountDripDeliveryRoutes(app, pool, requireDb, requireAuth);
 mountCampaignPresets(app, pool, requireDb, requireAuth);
@@ -795,12 +802,14 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
     const ap = Math.round(monthly * 12);
 
     if (isNew) {
+      const stageLabels = await resolveStageLabelMap(pool, ownerId);
+      const nextStageLabel = formatStageLabel(nextStage, stageLabels) || 'New Lead';
       emitNotificationSafely(pool, {
         userId: ownerId,
         category: 'crm',
         eventType: 'crm.client_created',
         title: `New client added: ${clientName}`,
-        body: `${cleanData.state ? `${cleanData.state} · ` : ''}Stage: ${nextStage.replace(/_/g, ' ') || 'new lead'}`,
+        body: `${cleanData.state ? `${cleanData.state} · ` : ''}Stage: ${nextStageLabel}`,
         deepLinkTab: 'crm',
         deepLinkEntityType: 'client',
         deepLinkEntityId: clientId,
@@ -811,6 +820,7 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         ownerId,
         client: cleanData,
         toStage: nextStage,
+        stageLabels,
         source: cleanData.source || 'crm',
       });
       if (isPolicyClosedTransition({ isNew: true, prevData: null, nextData: cleanData })) {
@@ -863,21 +873,25 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         toStage: nextStage,
       });
       if (nextStage && nextStage !== prevStage) {
+        const stageLabels = await resolveStageLabelMap(pool, ownerId);
         triggerAutomationsSafely(pool, {
           type: 'kanban_transition',
           ownerId,
           client: cleanData,
           fromStage: prevStage,
           toStage: nextStage,
+          stageLabels,
         });
       }
     } else if (nextStage && nextStage !== prevStage) {
+      const stageLabels = await resolveStageLabelMap(pool, ownerId);
+      const nextStageLabel = formatStageLabel(nextStage, stageLabels);
       emitNotificationSafely(pool, {
         userId: ownerId,
         category: 'crm',
         eventType: 'crm.stage_changed',
         title: `Stage updated: ${clientName}`,
-        body: `Moved to ${nextStage.replace(/_/g, ' ')}.`,
+        body: `Moved to ${nextStageLabel}.`,
         deepLinkTab: 'crm',
         deepLinkEntityType: 'client',
         deepLinkEntityId: clientId,
@@ -889,6 +903,7 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         client: cleanData,
         fromStage: prevStage,
         toStage: nextStage,
+        stageLabels,
       });
     }
 
@@ -1544,6 +1559,7 @@ app.get('/{*splat}', (_req, res) => {
 async function start() {
   try {
     await initSchema(pool);
+    await initKanbanColumnsSchema(pool);
     await initPublicSlugs(pool);
     await initAiPermissions(pool);
     await initComposioSchema(pool);

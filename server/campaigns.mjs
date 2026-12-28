@@ -2,6 +2,7 @@ import { campaignWriteGate } from './campaignAccess.mjs';
 import crypto from 'node:crypto';
 import { getAgencyKey } from './agencySettings.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
+import { formatStageLabel, resolveStageLabelMap } from './kanbanColumns.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -403,6 +404,9 @@ export async function initCampaignsSchema(pool) {
 export function interpolateTemplate(text, { client = {}, agent = {}, event = {} } = {}) {
   const fullName = String(client.name || event.clientName || 'there').trim();
   const firstName = fullName.split(/\s+/)[0] || 'there';
+  const stageLabels = event.stageLabels || PIPELINE_STAGE_LABELS;
+  const resolveLabel = (id) =>
+    id ? (stageLabels[id] || PIPELINE_STAGE_LABELS[id] || formatStageLabel(id, stageLabels)) : '';
   const vars = {
     name: fullName,
     firstName,
@@ -410,9 +414,9 @@ export function interpolateTemplate(text, { client = {}, agent = {}, event = {} 
     phone: String(client.phone || event.clientPhone || ''),
     email: String(client.email || event.clientEmail || ''),
     state: String(client.state || event.state || ''),
-    stage: PIPELINE_STAGE_LABELS[client.stage || event.toStage] || String(client.stage || event.toStage || ''),
-    fromStage: PIPELINE_STAGE_LABELS[event.fromStage] || String(event.fromStage || ''),
-    toStage: PIPELINE_STAGE_LABELS[event.toStage] || String(event.toStage || ''),
+    stage: resolveLabel(client.stage || event.toStage),
+    fromStage: resolveLabel(event.fromStage),
+    toStage: resolveLabel(event.toStage),
     goal: String(client.goal || '').replace(/_/g, ' '),
     agentName: String(agent.name || 'Your Advisor'),
     agencyName: String(agent.agencyName || 'Vithena Financial'),
@@ -928,16 +932,19 @@ async function executeActionList(pool, {
       } else if (action.type === 'move_stage') {
         const targetStage = String(cfg.toStage || '').trim();
         const prevStage = String(currentClient.stage || '');
+        const stageLabels = event.stageLabels || PIPELINE_STAGE_LABELS;
+        const targetLabel = stageLabels[targetStage] || PIPELINE_STAGE_LABELS[targetStage] || formatStageLabel(targetStage, stageLabels);
+        const prevLabel = stageLabels[prevStage] || PIPELINE_STAGE_LABELS[prevStage] || formatStageLabel(prevStage, stageLabels);
         if (!targetStage) {
           stepRecord.status = 'skipped';
           stepRecord.summary = 'No target stage configured.';
         } else if (prevStage === targetStage) {
           stepRecord.status = 'skipped';
-          stepRecord.summary = `Already in ${PIPELINE_STAGE_LABELS[targetStage] || targetStage}.`;
+          stepRecord.summary = `Already in ${targetLabel}.`;
         } else if (isTest) {
           currentClient.stage = targetStage;
           stepRecord.status = 'simulated';
-          stepRecord.summary = `Would move stage: ${PIPELINE_STAGE_LABELS[prevStage] || prevStage || '—'} → ${PIPELINE_STAGE_LABELS[targetStage] || targetStage}`;
+          stepRecord.summary = `Would move stage: ${prevLabel || '—'} → ${targetLabel}`;
         } else if (currentClient.id) {
           const updatedData = {
             ...currentClient,
@@ -947,7 +954,7 @@ async function executeActionList(pool, {
               {
                 id: makeId('act'),
                 type: 'stage',
-                text: `Automation "${automation.name}" moved stage to ${PIPELINE_STAGE_LABELS[targetStage] || targetStage}.`,
+                text: `Automation "${automation.name}" moved stage to ${targetLabel}.`,
                 timestamp: new Date().toISOString(),
               },
               ...(Array.isArray(currentClient.activity) ? currentClient.activity.slice(0, 49) : []),
@@ -958,7 +965,7 @@ async function executeActionList(pool, {
             [currentClient.id, JSON.stringify(updatedData)]
           );
           currentClient = updatedData;
-          stepRecord.summary = `Moved stage to ${PIPELINE_STAGE_LABELS[targetStage] || targetStage}`;
+          stepRecord.summary = `Moved stage to ${targetLabel}`;
 
           // Fire downstream transition with loop protection!
           const nextDepth = depth + 1;
@@ -971,6 +978,7 @@ async function executeActionList(pool, {
               client: currentClient,
               fromStage: prevStage,
               toStage: targetStage,
+              stageLabels,
               depth: nextDepth,
               seenRuleIds: [...seenRuleIds, automation.id],
               services,
@@ -1149,6 +1157,8 @@ export async function evaluateAutomationsForEvent(pool, event = {}) {
     };
   }
   const agencyKey = event.agencyKey || getUserAgencyKey(owner);
+  const stageLabels = event.stageLabels || (await resolveStageLabelMap(pool, owner));
+  const eventWithLabels = event.stageLabels ? event : { ...event, stageLabels };
 
   // Strict agency scoping: only own automations + agency-shared automations in SAME agency_key
   const aq = await pool.query(
@@ -1302,7 +1312,7 @@ export async function evaluateAutomationsForEvent(pool, event = {}) {
       actions: Array.isArray(auto.actions_config) ? auto.actions_config : [],
       client,
       owner,
-      event,
+      event: eventWithLabels,
       variant,
       runId,
       isTest,

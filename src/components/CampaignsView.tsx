@@ -41,7 +41,8 @@ import {
 } from 'lucide-react';
 import { PIPELINE_STAGES } from '../data/carriers';
 import { campaignsApi } from '../services/campaignsApi';
-import type { CrmClient, TeamMember } from '../types';
+import type { CrmClient, PipelineColumn, TeamMember } from '../types';
+import { getDefaultPipelineColumns } from '../utils/kanbanColumns';
 import type {
   AutomationRunLog,
   CampaignAutomation,
@@ -112,8 +113,10 @@ const DEFAULT_STEPS: CampaignStep[] = [
   { day: 7, channel: 'sms', action: 'Friendly Breakup Text' },
 ];
 
-function formatStage(stage?: string): string {
+function formatStage(stage?: string, customStages?: PipelineColumn[]): string {
   if (!stage || stage === 'any') return 'Any Stage';
+  const custom = customStages?.find((t) => t.id === stage);
+  if (custom) return custom.label;
   const match = PIPELINE_STAGES.find((t) => t.id === stage) || TRIGGER_STAGES.find((t) => t.value === stage);
   if (match) return match.label;
   return stage.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
@@ -163,14 +166,20 @@ function sentimentPillClass(sentiment?: string): string {
 export function CampaignsView({
   activeUser,
   clients = [],
+  pipelineStages,
   initialSubTab = 'overview',
   onToast,
 }: {
   activeUser: TeamMember;
   clients?: CrmClient[];
+  pipelineStages?: PipelineColumn[];
   initialSubTab?: CampaignsSubTab;
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
+  const activeStages = useMemo(
+    () => (pipelineStages && pipelineStages.length > 0 ? pipelineStages : getDefaultPipelineColumns()),
+    [pipelineStages]
+  );
   const [sub, setSub] = useState<CampaignsSubTab>(initialSubTab);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -567,6 +576,7 @@ export function CampaignsView({
           initial={editingAutomation}
           drips={drips}
           clients={clients}
+          pipelineStages={activeStages}
           canShareAgency={canShareAgency}
           onSave={saveAutomation}
           onCancel={() => setEditingAutomation(undefined)}
@@ -1158,7 +1168,7 @@ export function CampaignsView({
                           )}
                         </div>
                         <p className="text-[13px] text-[var(--text-muted)]">
-                          Trigger: <span className="text-[var(--text-secondary)] font-medium">{formatStage(c.trigger_stage)}</span>
+                          Trigger: <span className="text-[var(--text-secondary)] font-medium">{formatStage(c.trigger_stage, activeStages)}</span>
                           {' · '}{steps.length} steps · {c.metrics?.enrolled || 0} enrolled
                           {c.schedule?.enabled ? ` · ${c.schedule.startHour}:00–${c.schedule.endHour}:00` : ''}
                         </p>
@@ -1725,7 +1735,12 @@ export function CampaignsView({
             <div>
               <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Entry stage trigger</label>
               <select value={draftDripTrigger} onChange={(e) => setDraftDripTrigger(e.target.value)} className="glass-input">
-                {TRIGGER_STAGES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
+                {!activeStages.some((st) => st.id === draftDripTrigger) && draftDripTrigger ? (
+                  <option value={draftDripTrigger}>{formatStage(draftDripTrigger, activeStages)} (saved)</option>
+                ) : null}
+                {activeStages.map((st) => (
+                  <option key={st.id} value={st.id}>{st.label}</option>
+                ))}
               </select>
             </div>
             <div>

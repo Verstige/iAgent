@@ -47,7 +47,7 @@ export type AppearanceMode = 'light' | 'dark';
 
 export type WalkthroughMode = 'agent' | 'diy';
 
-export type PipelineStage =
+export type DefaultPipelineStage =
   | 'new_lead'
   | 'ai_call_center'
   | 'quoted'
@@ -55,6 +55,32 @@ export type PipelineStage =
   | 'pending_uw'
   | 'issued'
   | 'follow_up';
+
+export type PipelineStage = DefaultPipelineStage | (string & {});
+
+export interface PipelineColumn {
+  id: PipelineStage;
+  label: string;
+  color: string;
+  bg: string;
+  isDefault?: boolean;
+}
+
+export type KanbanColumnScope = 'user' | 'agency';
+export type KanbanColumnSource = 'user' | 'agency' | 'default';
+
+export interface KanbanColumnsState {
+  columns: PipelineColumn[];
+  source: KanbanColumnSource;
+  userColumns: PipelineColumn[] | null;
+  agencyColumns: PipelineColumn[] | null;
+  agencyKey?: string;
+  agencyName: string;
+  agencyUpdatedBy?: string;
+  agencyUpdatedAt?: string | null;
+  canManageAgency: boolean;
+  defaults: PipelineColumn[];
+}
 
 export interface CarrierProfile {
   id: CarrierId;

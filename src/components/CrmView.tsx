@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
@@ -9,39 +9,52 @@ import {
   Compass,
   Download,
   FileText,
+  GripVertical,
   Mail,
   MessageSquare,
   Phone,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
-import { CARRIERS, CARRIER_ORDER, GOAL_OPTIONS, PIPELINE_STAGES, US_STATES } from '../data/carriers';
+import { CARRIERS, CARRIER_ORDER, GOAL_OPTIONS, US_STATES } from '../data/carriers';
 import { CONDITION_MAP } from '../data/conditions';
 import type {
   CarrierId,
   ContractPacket,
   CrmClient,
   CrmTask,
+  KanbanColumnScope,
+  KanbanColumnsState,
+  PipelineColumn,
   PipelineStage,
   PolicyRecord,
 } from '../types';
 import { exportClientsCsv, formatCurrency, todayISO, uid } from '../utils/storage';
+import { createDefaultColumnsState, getStageMeta } from '../utils/kanbanColumns';
 import { ClientMessagesPanel } from './ClientMessagesPanel';
 import { CarrierChip, GlassCard, SegmentedControl } from './GlassUI';
+import { KanbanColumnsModal } from './KanbanColumnsModal';
 
 type DrawerTab = 'overview' | 'contract' | 'policy' | 'messages' | 'timeline';
 
-function stageMeta(stage: PipelineStage) {
-  return PIPELINE_STAGES.find((s) => s.id === stage) || PIPELINE_STAGES[0];
+interface ActiveDragVisual {
+  client: CrmClient;
+  x: number;
+  y: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
 }
 
 export function CrmView({
   clients,
   tasks,
   agentName,
+  columnsState,
   selectedClientId,
   onSelectClient,
   onAddClient,
@@ -49,12 +62,15 @@ export function CrmView({
   onDeleteClient,
   onAddTask,
   onToggleTask,
+  onSaveColumns,
+  onResetColumns,
   onOpenWalkthroughForClient,
   onToast,
 }: {
   clients: CrmClient[];
   tasks: CrmTask[];
   agentName?: string;
+  columnsState?: KanbanColumnsState;
   selectedClientId: string | null;
   onSelectClient: (id: string | null) => void;
   onAddClient: (client: CrmClient) => void;
@@ -62,24 +78,68 @@ export function CrmView({
   onDeleteClient: (id: string) => void;
   onAddTask: (task: CrmTask) => void;
   onToggleTask: (taskId: string) => void;
+  onSaveColumns?: (payload: {
+    scope: KanbanColumnScope;
+    columns: PipelineColumn[];
+    reassignMap: Record<string, string>;
+  }) => Promise<void>;
+  onResetColumns?: (scope: KanbanColumnScope) => Promise<void>;
   onOpenWalkthroughForClient: (client: CrmClient) => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
+  const effectiveColumnsState = useMemo(
+    () => columnsState || createDefaultColumnsState(),
+    [columnsState]
+  );
+  const columns = effectiveColumnsState.columns;
+  const stageMeta = useCallback(
+    (stage: PipelineStage) => getStageMeta(stage, columns),
+    [columns]
+  );
+
   const [viewMode, setViewMode] = useState<'pipeline' | 'list'>('pipeline');
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [carrierFilter, setCarrierFilter] = useState<string>('all');
   const [showNewModal, setShowNewModal] = useState(false);
+  const [showColumnsModal, setShowColumnsModal] = useState(false);
+  const [dragVisual, setDragVisual] = useState<ActiveDragVisual | null>(null);
+  const [dropStageId, setDropStageId] = useState<string | null>(null);
+
+  const boardScrollRef = useRef<HTMLDivElement | null>(null);
+  const colRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const suppressClickRef = useRef(false);
+  const dropStageRef = useRef<string | null>(null);
+  const dragRef = useRef<{
+    client: CrmClient;
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    active: boolean;
+    longPressTimer: ReturnType<typeof setTimeout> | null;
+    rafId: number | null;
+  } | null>(null);
 
   const selectedClient = useMemo(
     () => clients.find((c) => c.id === selectedClientId) || null,
     [clients, selectedClientId]
   );
 
+  const activeStageIds = useMemo(() => new Set<string>(columns.map((c) => c.id)), [columns]);
+
+  const effectiveStageFilter =
+    stageFilter !== 'all' && activeStageIds.has(stageFilter) ? stageFilter : 'all';
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return clients.filter((c) => {
-      if (stageFilter !== 'all' && c.stage !== stageFilter) return false;
+      if (effectiveStageFilter !== 'all' && c.stage !== effectiveStageFilter) return false;
       if (carrierFilter !== 'all' && c.recommendedCarrierId !== carrierFilter) return false;
       if (!q) return true;
       return (
@@ -91,21 +151,288 @@ export function CrmView({
         (c.recommendedProduct || '').toLowerCase().includes(q)
       );
     });
-  }, [clients, search, stageFilter, carrierFilter]);
+  }, [clients, search, effectiveStageFilter, carrierFilter]);
+
+  // Keep any clients whose stage isn't in the active custom board visible so nothing gets hidden
+  const orphanClients = useMemo(
+    () => filtered.filter((c) => !activeStageIds.has(c.stage)),
+    [filtered, activeStageIds]
+  );
 
   const totalPipelineAP = clients.reduce((sum, c) => sum + (c.policy?.monthlyPremium || 0) * 12, 0);
+
+  const moveClientToStage = useCallback(
+    (client: CrmClient, nextStage: PipelineStage) => {
+      if (!nextStage || client.stage === nextStage) return;
+      const fromMeta = getStageMeta(client.stage, columns);
+      const toMeta = getStageMeta(nextStage, columns);
+      let nextPolicy = client.policy;
+      if (client.policy) {
+        let nextPolicyStatus = client.policy.status;
+        if (nextStage === 'issued') nextPolicyStatus = 'issued';
+        else if (nextStage === 'app_submitted') nextPolicyStatus = 'submitted';
+        else if (nextStage === 'pending_uw') nextPolicyStatus = 'pending_uw';
+        else if (nextStage === 'quoted') nextPolicyStatus = 'quoting';
+        nextPolicy = { ...client.policy, status: nextPolicyStatus };
+      }
+
+      onUpdateClient({
+        ...client,
+        stage: nextStage,
+        policy: nextPolicy,
+        activity: [
+          {
+            id: uid('act'),
+            type: 'stage',
+            text: `Moved stage from ${fromMeta.label} to ${toMeta.label}.`,
+            timestamp: new Date().toISOString(),
+          },
+          ...client.activity,
+        ],
+        updatedAt: new Date().toISOString(),
+      });
+      onToast(`Moved to ${toMeta.label}`, `${client.name}`, 'success');
+    },
+    [columns, onUpdateClient, onToast]
+  );
+
+  const computeDropStage = useCallback((clientX: number): string | null => {
+    const board = boardScrollRef.current;
+    if (!board) return null;
+    for (const [stageId, el] of colRefs.current.entries()) {
+      const rect = el.getBoundingClientRect();
+      if (clientX >= rect.left - 8 && clientX <= rect.right + 8) {
+        return stageId;
+      }
+    }
+    return null;
+  }, []);
+
+  const cleanupDrag = useCallback(() => {
+    const d = dragRef.current;
+    if (d?.longPressTimer) clearTimeout(d.longPressTimer);
+    if (d?.rafId) cancelAnimationFrame(d.rafId);
+    dragRef.current = null;
+    dropStageRef.current = null;
+    setDragVisual(null);
+    setDropStageId(null);
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+  }, []);
+
+  useEffect(() => cleanupDrag, [cleanupDrag]);
+
+  const startCardPointerDrag = useCallback(
+    (client: CrmClient, e: React.PointerEvent<HTMLElement>, immediate = false) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (dragRef.current) return;
+
+      const cardEl = (e.currentTarget.closest('[data-kanban-card="true"]') as HTMLElement | null) || e.currentTarget;
+      const rect = cardEl.getBoundingClientRect();
+
+      const state = {
+        client,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType,
+        startX: e.clientX,
+        startY: e.clientY,
+        curX: e.clientX,
+        curY: e.clientY,
+        offsetX: e.clientX - rect.left,
+        offsetY: e.clientY - rect.top,
+        width: rect.width,
+        active: false,
+        longPressTimer: null as ReturnType<typeof setTimeout> | null,
+        rafId: null as number | null,
+      };
+      dragRef.current = state;
+
+      const runAutoScroll = () => {
+        const cur = dragRef.current;
+        if (!cur || !cur.active) return;
+        const scroller = boardScrollRef.current;
+        if (scroller) {
+          const sRect = scroller.getBoundingClientRect();
+          const edge = 68;
+          let delta = 0;
+          if (cur.curX < sRect.left + edge) {
+            delta = -Math.ceil(((sRect.left + edge - cur.curX) / edge) * 18);
+          } else if (cur.curX > sRect.right - edge) {
+            delta = Math.ceil(((cur.curX - (sRect.right - edge)) / edge) * 18);
+          }
+          if (delta !== 0) {
+            scroller.scrollLeft += delta;
+            const nextStage = computeDropStage(cur.curX);
+            if (nextStage !== dropStageRef.current) {
+              dropStageRef.current = nextStage;
+              setDropStageId(nextStage);
+            }
+          }
+        }
+        cur.rafId = requestAnimationFrame(runAutoScroll);
+      };
+
+      const activateDrag = () => {
+        const cur = dragRef.current;
+        if (!cur || cur.active) return;
+        cur.active = true;
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'grabbing';
+        if (cur.pointerType === 'touch') {
+          try {
+            navigator.vibrate?.(12);
+          } catch {
+            // ignore
+          }
+        }
+        setDragVisual({
+          client: cur.client,
+          x: cur.curX,
+          y: cur.curY,
+          offsetX: cur.offsetX,
+          offsetY: cur.offsetY,
+          width: cur.width,
+        });
+        const stage = computeDropStage(cur.curX);
+        dropStageRef.current = stage;
+        setDropStageId(stage);
+        cur.rafId = requestAnimationFrame(runAutoScroll);
+      };
+
+      const onWindowPointerMove = (ev: PointerEvent) => {
+        const cur = dragRef.current;
+        if (!cur || ev.pointerId !== cur.pointerId) return;
+        cur.curX = ev.clientX;
+        cur.curY = ev.clientY;
+        const dx = ev.clientX - cur.startX;
+        const dy = ev.clientY - cur.startY;
+        const dist = Math.hypot(dx, dy);
+
+        if (!cur.active) {
+          if (cur.pointerType === 'touch' && !immediate) {
+            // Finger moved before long-press: cancel drag so native scroll works smoothly
+            if (dist > 10) {
+              if (cur.longPressTimer) clearTimeout(cur.longPressTimer);
+              detach();
+              cleanupDrag();
+            }
+            return;
+          }
+          if (dist > 6) {
+            activateDrag();
+          }
+          return;
+        }
+
+        setDragVisual({
+          client: cur.client,
+          x: ev.clientX,
+          y: ev.clientY,
+          offsetX: cur.offsetX,
+          offsetY: cur.offsetY,
+          width: cur.width,
+        });
+        const stage = computeDropStage(ev.clientX);
+        if (stage !== dropStageRef.current) {
+          dropStageRef.current = stage;
+          setDropStageId(stage);
+        }
+      };
+
+      const onTouchMove = (ev: TouchEvent) => {
+        if (dragRef.current?.active) {
+          ev.preventDefault();
+        }
+      };
+
+      const onWindowPointerUp = (ev: PointerEvent) => {
+        const cur = dragRef.current;
+        if (!cur || ev.pointerId !== cur.pointerId) return;
+        const wasActive = cur.active;
+        const targetStage = dropStageRef.current;
+        const draggedClient = cur.client;
+        detach();
+        cleanupDrag();
+        if (wasActive) {
+          suppressClickRef.current = true;
+          setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 80);
+          if (targetStage && targetStage !== draggedClient.stage) {
+            moveClientToStage(draggedClient, targetStage);
+          }
+        }
+      };
+
+      const onWindowPointerCancel = (ev: PointerEvent) => {
+        const cur = dragRef.current;
+        if (!cur || ev.pointerId !== cur.pointerId) return;
+        detach();
+        cleanupDrag();
+      };
+
+      const detach = () => {
+        window.removeEventListener('pointermove', onWindowPointerMove);
+        window.removeEventListener('pointerup', onWindowPointerUp);
+        window.removeEventListener('pointercancel', onWindowPointerCancel);
+        window.removeEventListener('touchmove', onTouchMove);
+      };
+
+      window.addEventListener('pointermove', onWindowPointerMove);
+      window.addEventListener('pointerup', onWindowPointerUp);
+      window.addEventListener('pointercancel', onWindowPointerCancel);
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
+
+      if (immediate) {
+        e.stopPropagation();
+        if (e.pointerType === 'touch') {
+          activateDrag();
+        }
+      } else if (e.pointerType === 'touch') {
+        state.longPressTimer = setTimeout(() => {
+          activateDrag();
+        }, 240);
+      }
+    },
+    [cleanupDrag, computeDropStage, moveClientToStage]
+  );
+
+  const scrollToColumn = useCallback((stageId: string) => {
+    const el = colRefs.current.get(stageId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+  }, []);
+
+  const boardLabelBadge =
+    effectiveColumnsState.source === 'user'
+      ? 'Personal board'
+      : effectiveColumnsState.source === 'agency'
+      ? 'Agency shared'
+      : null;
 
   return (
     <div className="flex flex-col gap-5 animate-in">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-[13px] font-medium text-[var(--text-muted)] mb-1">
-            {clients.length} clients · {formatCurrency(totalPipelineAP)} tracked AP
+          <p className="text-[13px] font-medium text-[var(--text-muted)] mb-1 flex flex-wrap items-center gap-2">
+            <span>{clients.length} clients · {formatCurrency(totalPipelineAP)} tracked AP</span>
+            {boardLabelBadge ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)]">
+                {boardLabelBadge}
+              </span>
+            ) : null}
           </p>
           <h1 className="type-large-title">Clients</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowColumnsModal(true)}
+            className="glass-btn rounded-full px-4 h-11 sm:h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" /> Columns
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -139,12 +466,12 @@ export function CrmView({
             />
           </div>
           <select
-            className="glass-input sm:w-[165px]"
-            value={stageFilter}
+            className="glass-input sm:w-[175px]"
+            value={effectiveStageFilter}
             onChange={(e) => setStageFilter(e.target.value)}
           >
             <option value="all">All Stages</option>
-            {PIPELINE_STAGES.map((s) => (
+            {columns.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
@@ -176,77 +503,209 @@ export function CrmView({
 
       {/* Pipeline Kanban View */}
       {viewMode === 'pipeline' ? (
-        <div className="flex gap-3.5 overflow-x-auto pb-3 snap-x snap-mandatory -mx-1 px-1">
-          {PIPELINE_STAGES.map((stage) => {
-            const stageClients = filtered.filter((c) => c.stage === stage.id);
-            return (
-              <div key={stage.id} className="min-w-[82vw] sm:min-w-[265px] max-w-[300px] sm:w-[285px] shrink-0 snap-start flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2.5">
+          {/* Mobile & quick column jump strip */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
+            {columns.map((stage) => {
+              const count = filtered.filter((c) => c.stage === stage.id).length;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => scrollToColumn(stage.id)}
+                  className="glass-subtle hover:bg-[var(--glass-bg-strong)] rounded-full px-3 h-8 text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                >
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: stage.color }} />
+                  <span className="whitespace-nowrap">{stage.label}</span>
+                  <span className="text-[11px] font-bold text-[var(--text-muted)]">{count}</span>
+                </button>
+              );
+            })}
+            <span className="hidden md:inline-flex text-[11px] text-[var(--text-muted)] ml-auto pl-2 whitespace-nowrap">
+              Drag cards to move stages
+            </span>
+          </div>
+
+          <div
+            ref={boardScrollRef}
+            className={`flex gap-3.5 overflow-x-auto pb-3 -mx-1 px-1 ${
+              dragVisual ? '' : 'snap-x snap-mandatory'
+            }`}
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            {columns.map((stage) => {
+              const stageClients = filtered.filter((c) => c.stage === stage.id);
+              const isDropTarget =
+                Boolean(dragVisual) &&
+                dropStageId === stage.id &&
+                dragVisual?.client.stage !== stage.id;
+              return (
+                <div
+                  key={stage.id}
+                  data-stage-id={stage.id}
+                  ref={(el) => {
+                    if (el) colRefs.current.set(stage.id, el);
+                    else colRefs.current.delete(stage.id);
+                  }}
+                  className={`min-w-[82vw] sm:min-w-[265px] max-w-[300px] sm:w-[285px] shrink-0 snap-start flex flex-col gap-2.5 rounded-[22px] transition-all p-1 -m-1 ${
+                    isDropTarget ? 'bg-[var(--bg-fill)]' : ''
+                  }`}
+                  style={
+                    isDropTarget
+                      ? { boxShadow: `inset 0 0 0 2px ${stage.color}` }
+                      : undefined
+                  }
+                >
+                  <div className="glass-subtle rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: stage.color }} />
+                      <span className="text-[12.5px] font-bold truncate">{stage.label}</span>
+                    </div>
+                    <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 shrink-0">
+                      {stageClients.length}
+                    </span>
+                  </div>
+
+                  {isDropTarget ? (
+                    <div
+                      className="rounded-2xl border-2 border-dashed px-3 py-2 text-center text-[11.5px] font-semibold"
+                      style={{ borderColor: stage.color, color: stage.color, background: stage.bg }}
+                    >
+                      Drop to move to {stage.label}
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-col gap-2.5 min-h-[120px]">
+                    {stageClients.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-[var(--divider)] p-5 text-center text-[12px] text-[var(--text-muted)]">
+                        {dragVisual ? 'Drop card here' : `No clients in ${stage.label}`}
+                      </div>
+                    ) : (
+                      stageClients.map((client) => {
+                        const openTasks = tasks.filter(
+                          (t) => t.clientId === client.id && !t.completed
+                        ).length;
+                        const isBeingDragged = dragVisual?.client.id === client.id;
+                        return (
+                          <div
+                            key={client.id}
+                            data-kanban-card="true"
+                            onPointerDown={(e) => startCardPointerDrag(client, e, false)}
+                            onClick={() => {
+                              if (suppressClickRef.current) return;
+                              onSelectClient(client.id);
+                            }}
+                            className={`transition-opacity select-none ${
+                              isBeingDragged ? 'opacity-30' : 'opacity-100'
+                            }`}
+                          >
+                            <GlassCard className="p-3.5 flex flex-col gap-2 hover:scale-[1.01] transition-transform cursor-pointer">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-1.5 min-w-0">
+                                  <button
+                                    type="button"
+                                    aria-label={`Drag ${client.name}`}
+                                    onPointerDown={(e) => startCardPointerDrag(client, e, true)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="-ml-1.5 -mt-0.5 p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-fill)] cursor-grab active:cursor-grabbing touch-none shrink-0"
+                                  >
+                                    <GripVertical className="w-3.5 h-3.5" />
+                                  </button>
+                                  <div className="min-w-0">
+                                    <p className="text-[13.5px] font-bold truncate">{client.name}</p>
+                                    <p className="text-[12px] text-[var(--text-muted)]">
+                                      {client.age} yrs · {client.city ? `${client.city}, ` : ''}
+                                      {client.state}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="text-[12px] font-bold text-[var(--text-secondary)] shrink-0">
+                                  {formatCurrency(client.coverageAmount)}
+                                </span>
+                              </div>
+                              {client.recommendedCarrierId ? (
+                                <CarrierChip
+                                  carrierId={client.recommendedCarrierId}
+                                  product={client.recommendedProduct}
+                                />
+                              ) : null}
+                              <div className="flex items-center justify-between pt-1 border-t border-[var(--divider)] text-[12px] text-[var(--text-muted)]">
+                                <span>
+                                  {client.policy?.monthlyPremium
+                                    ? `$${client.policy.monthlyPremium}/mo`
+                                    : client.phone || 'No phone'}
+                                </span>
+                                {openTasks > 0 ? (
+                                  <span className="font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                                    <CalendarClock className="w-3 h-3" /> {openTasks} task{openTasks > 1 ? 's' : ''}
+                                  </span>
+                                ) : (
+                                  <span>{client.source}</span>
+                                )}
+                              </div>
+                            </GlassCard>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Graceful fallback column if any clients have stages outside the active custom board */}
+            {orphanClients.length > 0 ? (
+              <div className="min-w-[82vw] sm:min-w-[265px] max-w-[300px] sm:w-[285px] shrink-0 snap-start flex flex-col gap-2.5 p-1 -m-1">
                 <div className="glass-subtle rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: stage.color }} />
-                    <span className="text-[12.5px] font-bold">{stage.label}</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+                    <span className="text-[12.5px] font-bold">Other Stages</span>
                   </div>
                   <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10">
-                    {stageClients.length}
+                    {orphanClients.length}
                   </span>
                 </div>
-
                 <div className="flex flex-col gap-2.5">
-                  {stageClients.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[var(--divider)] p-5 text-center text-[12px] text-[var(--text-muted)]">
-                      No clients in {stage.label}
-                    </div>
-                  ) : (
-                    stageClients.map((client) => {
-                      const openTasks = tasks.filter(
-                        (t) => t.clientId === client.id && !t.completed
-                      ).length;
-                      return (
-                        <GlassCard
-                          key={client.id}
-                          onClick={() => onSelectClient(client.id)}
-                          className="p-3.5 flex flex-col gap-2 hover:scale-[1.01] transition-transform"
-                        >
+                  {orphanClients.map((client) => {
+                    const st = stageMeta(client.stage);
+                    return (
+                      <div
+                        key={client.id}
+                        data-kanban-card="true"
+                        onPointerDown={(e) => startCardPointerDrag(client, e, false)}
+                        onClick={() => {
+                          if (suppressClickRef.current) return;
+                          onSelectClient(client.id);
+                        }}
+                        className={`transition-opacity select-none ${
+                          dragVisual?.client.id === client.id ? 'opacity-30' : 'opacity-100'
+                        }`}
+                      >
+                        <GlassCard className="p-3.5 flex flex-col gap-2 cursor-pointer">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-[13.5px] font-bold truncate">{client.name}</p>
-                              <p className="text-[12px] text-[var(--text-muted)]">
-                                {client.age} yrs · {client.city ? `${client.city}, ` : ''}
-                                {client.state}
-                              </p>
-                            </div>
-                            <span className="text-[12px] font-bold text-[var(--text-secondary)] shrink-0">
-                              {formatCurrency(client.coverageAmount)}
+                            <p className="text-[13.5px] font-bold truncate">{client.name}</p>
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold shrink-0"
+                              style={{ background: st.bg, color: st.color }}
+                            >
+                              {st.label}
                             </span>
                           </div>
-                          {client.recommendedCarrierId ? (
-                            <CarrierChip
-                              carrierId={client.recommendedCarrierId}
-                              product={client.recommendedProduct}
-                            />
-                          ) : null}
-                          <div className="flex items-center justify-between pt-1 border-t border-[var(--divider)] text-[12px] text-[var(--text-muted)]">
-                            <span>
-                              {client.policy?.monthlyPremium
-                                ? `$${client.policy.monthlyPremium}/mo`
-                                : client.phone || 'No phone'}
-                            </span>
-                            {openTasks > 0 ? (
-                              <span className="font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
-                                <CalendarClock className="w-3 h-3" /> {openTasks} task{openTasks > 1 ? 's' : ''}
-                              </span>
-                            ) : (
-                              <span>{client.source}</span>
-                            )}
-                          </div>
+                          <p className="text-[11.5px] text-[var(--text-muted)]">
+                            Drag into a column to reassign.
+                          </p>
                         </GlassCard>
-                      );
-                    })
-                  )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            );
-          })}
+            ) : null}
+          </div>
+
+          <p className="text-[11.5px] text-[var(--text-muted)] text-center sm:hidden">
+            Swipe to scroll · Hold a card or drag its grip handle to move columns
+          </p>
         </div>
       ) : (
         /* Table List View */
@@ -325,6 +784,7 @@ export function CrmView({
       {selectedClient ? (
         <ClientDetailDrawer
           client={selectedClient}
+          columns={columns}
           tasks={tasks.filter((t) => t.clientId === selectedClient.id)}
           agentName={agentName || 'Your Agent'}
           onClose={() => onSelectClient(null)}
@@ -343,6 +803,7 @@ export function CrmView({
       {/* New Client Modal */}
       {showNewModal ? (
         <NewClientModal
+          defaultStage={columns.find((c) => c.id === 'new_lead')?.id || columns[0]?.id || 'new_lead'}
           onClose={() => setShowNewModal(false)}
           onCreate={(client) => {
             onAddClient(client);
@@ -352,12 +813,52 @@ export function CrmView({
           }}
         />
       ) : null}
+
+      {/* Customize Kanban Columns Modal */}
+      {showColumnsModal && onSaveColumns && onResetColumns ? (
+        <KanbanColumnsModal
+          columnsState={effectiveColumnsState}
+          clients={clients}
+          onSave={onSaveColumns}
+          onReset={onResetColumns}
+          onClose={() => setShowColumnsModal(false)}
+        />
+      ) : null}
+
+      {/* Floating drag preview card */}
+      {dragVisual
+        ? createPortal(
+            <div
+              className="fixed z-[150] pointer-events-none glass-elevated rounded-[20px] p-3.5 shadow-2xl border border-[var(--accent)]/45"
+              style={{
+                left: dragVisual.x - dragVisual.offsetX,
+                top: dragVisual.y - dragVisual.offsetY,
+                width: dragVisual.width,
+                transform: 'rotate(2deg) scale(1.03)',
+              }}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-bold truncate">{dragVisual.client.name}</p>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    {dragVisual.client.age} yrs · {dragVisual.client.state}
+                  </p>
+                </div>
+                <span className="text-[12px] font-bold text-[var(--text-secondary)] shrink-0">
+                  {formatCurrency(dragVisual.client.coverageAmount)}
+                </span>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
 
 function ClientDetailDrawer({
   client,
+  columns,
   tasks,
   agentName,
   onClose,
@@ -369,6 +870,7 @@ function ClientDetailDrawer({
   onToast,
 }: {
   client: CrmClient;
+  columns: PipelineColumn[];
   tasks: CrmTask[];
   agentName: string;
   onClose: () => void;
@@ -379,6 +881,7 @@ function ClientDetailDrawer({
   onOpenWalkthrough: () => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
+  const stageMeta = (stage: PipelineStage) => getStageMeta(stage, columns);
   const [tab, setTab] = useState<DrawerTab>('overview');
   const [noteInput, setNoteInput] = useState('');
   const [noteType, setNoteType] = useState<'note' | 'call' | 'sms' | 'email'>('call');
@@ -605,7 +1108,10 @@ function ClientDetailDrawer({
                   });
                 }}
               >
-                {PIPELINE_STAGES.map((s) => (
+                {!columns.some((s) => s.id === client.stage) ? (
+                  <option value={client.stage}>{stageMeta(client.stage).label}</option>
+                ) : null}
+                {columns.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
                   </option>
@@ -1374,9 +1880,11 @@ function ClientDetailDrawer({
 }
 
 function NewClientModal({
+  defaultStage,
   onClose,
   onCreate,
 }: {
+  defaultStage: PipelineStage;
   onClose: () => void;
   onCreate: (c: CrmClient) => void;
 }) {
@@ -1406,7 +1914,7 @@ function NewClientModal({
       gender: 'female',
       tobacco: 'non_smoker',
       goal,
-      stage: 'new_lead',
+      stage: defaultStage,
       source,
       tags: [],
       coverageAmount: Number(coverageAmount) || 15000,

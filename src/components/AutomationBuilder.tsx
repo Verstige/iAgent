@@ -27,9 +27,10 @@ import {
   ListTodo,
   Layers,
 } from 'lucide-react';
-import { PIPELINE_STAGES, US_STATES } from '../data/carriers';
+import { US_STATES } from '../data/carriers';
 import { campaignsApi } from '../services/campaignsApi';
-import type { CrmClient } from '../types';
+import type { CrmClient, PipelineColumn } from '../types';
+import { getDefaultPipelineColumns } from '../utils/kanbanColumns';
 import type {
   AutomationAction,
   AutomationActionType,
@@ -107,11 +108,6 @@ const CONDITION_OPS = [
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MERGE_VARS = ['{{firstName}}', '{{name}}', '{{stage}}', '{{state}}', '{{agentName}}'];
 
-function stageLabel(id?: string): string {
-  if (!id || id === 'any') return 'Any Stage';
-  return PIPELINE_STAGES.find((s) => s.id === id)?.label || id.replace(/_/g, ' ');
-}
-
 function getActionMeta(type: AutomationActionType) {
   return ACTION_META.find((m) => m.type === type) || ACTION_META[0];
 }
@@ -126,6 +122,7 @@ export function AutomationBuilder({
   initial,
   drips,
   clients,
+  pipelineStages,
   canShareAgency,
   onSave,
   onCancel,
@@ -134,11 +131,23 @@ export function AutomationBuilder({
   initial?: Partial<CampaignAutomation> | null;
   drips: DripCampaign[];
   clients: CrmClient[];
+  pipelineStages?: PipelineColumn[];
   canShareAgency: boolean;
   onSave: (payload: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
+  const activeStages = useMemo(
+    () => (pipelineStages && pipelineStages.length > 0 ? pipelineStages : getDefaultPipelineColumns()),
+    [pipelineStages]
+  );
+  const stageLabel = (id?: string): string => {
+    if (!id || id === 'any') return 'Any Stage';
+    return (
+      activeStages.find((s) => s.id === id)?.label ||
+      id.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+    );
+  };
   const [name, setName] = useState(initial?.name || 'Kanban → Quoted Follow-Up');
   const [description, setDescription] = useState(initial?.description || '');
   const [visibility, setVisibility] = useState<CampaignVisibility>(
@@ -792,7 +801,10 @@ export function AutomationBuilder({
                         className="glass-input"
                       >
                         <option value="any">Any Stage</option>
-                        {PIPELINE_STAGES.map((s) => (
+                        {trigger.fromStage && trigger.fromStage !== 'any' && !activeStages.some((s) => s.id === trigger.fromStage) ? (
+                          <option value={trigger.fromStage}>{stageLabel(trigger.fromStage)} (saved)</option>
+                        ) : null}
+                        {activeStages.map((s) => (
                           <option key={s.id} value={s.id}>{s.label}</option>
                         ))}
                       </select>
@@ -807,7 +819,10 @@ export function AutomationBuilder({
                         className="glass-input"
                       >
                         <option value="any">Any Stage</option>
-                        {PIPELINE_STAGES.map((s) => (
+                        {trigger.toStage && trigger.toStage !== 'any' && !activeStages.some((s) => s.id === trigger.toStage) ? (
+                          <option value={trigger.toStage}>{stageLabel(trigger.toStage)} (saved)</option>
+                        ) : null}
+                        {activeStages.map((s) => (
                           <option key={s.id} value={s.id}>{s.label}</option>
                         ))}
                       </select>
@@ -854,7 +869,10 @@ export function AutomationBuilder({
                         className="glass-input"
                       >
                         <option value="any">Any Stage</option>
-                        {PIPELINE_STAGES.map((s) => (
+                        {trigger.stage && trigger.stage !== 'any' && !activeStages.some((s) => s.id === trigger.stage) ? (
+                          <option value={trigger.stage}>{stageLabel(trigger.stage)} (saved)</option>
+                        ) : null}
+                        {activeStages.map((s) => (
                           <option key={s.id} value={s.id}>{s.label}</option>
                         ))}
                       </select>
@@ -1047,7 +1065,10 @@ export function AutomationBuilder({
                       onChange={(e) => updateActionConfig(selectedAction.id, 'toStage', e.target.value)}
                       className="glass-input"
                     >
-                      {PIPELINE_STAGES.map((s) => (
+                      {selectedAction.config.toStage && !activeStages.some((s) => s.id === selectedAction.config.toStage) ? (
+                        <option value={String(selectedAction.config.toStage)}>{stageLabel(String(selectedAction.config.toStage))} (saved)</option>
+                      ) : null}
+                      {activeStages.map((s) => (
                         <option key={s.id} value={s.id}>{s.label}</option>
                       ))}
                     </select>
@@ -1361,13 +1382,13 @@ export function AutomationBuilder({
                     <div>
                       <label className="block text-[12px] text-[var(--text-muted)] mb-1">From stage</label>
                       <select value={simFromStage} onChange={(e) => setSimFromStage(e.target.value)} className="glass-input">
-                        {PIPELINE_STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                        {activeStages.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                       </select>
                     </div>
                     <div>
                       <label className="block text-[12px] text-[var(--text-muted)] mb-1">To stage</label>
                       <select value={simToStage} onChange={(e) => setSimToStage(e.target.value)} className="glass-input">
-                        {PIPELINE_STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                        {activeStages.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                       </select>
                     </div>
                   </div>
