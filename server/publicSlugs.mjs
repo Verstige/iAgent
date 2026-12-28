@@ -1,5 +1,5 @@
 import { getAppUrl } from './appUrl.mjs';
-export const reservedSlugs = new Set('api admin app assets book quote login logout signup register settings dashboard campaigns calendar health robots sitemap support privacy terms www mail oauth auth callback affiliate intake review sw favicon'.split(' '));
+export const reservedSlugs = new Set('api admin app assets ai-chat book quote login logout signup register settings dashboard campaigns calendar health robots sitemap support privacy terms www mail oauth auth callback affiliate intake review sw favicon'.split(' '));
 export function slugError(slug) {
   if (typeof slug !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(slug)) return 'Use 3–48 lowercase letters, numbers or hyphens, without leading or trailing hyphens.';
   return reservedSlugs.has(slug) ? 'This link is reserved.' : null;
