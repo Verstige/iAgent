@@ -1,3 +1,4 @@
+import { getAppUrl } from './appUrl.mjs';
 export const reservedSlugs = new Set('api admin app assets book quote login logout signup register settings dashboard campaigns calendar health robots sitemap support privacy terms www mail oauth auth callback affiliate intake review sw favicon'.split(' '));
 export function slugError(slug) {
   if (typeof slug !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(slug)) return 'Use 3–48 lowercase letters, numbers or hyphens, without leading or trailing hyphens.';
@@ -32,7 +33,7 @@ export function mountPublicSlugs(app, { pool, requireDb, requireAuth }) {
       const saved = await client.query('INSERT INTO public_slugs(slug,owner_id,kind) VALUES($1,$2,$3) ON CONFLICT(slug) DO UPDATE SET current=TRUE WHERE public_slugs.owner_id=EXCLUDED.owner_id AND public_slugs.kind=EXCLUDED.kind RETURNING slug', [slug,req.user.id,kind]);
       if (!saved.rows.length) { await client.query('ROLLBACK'); return res.status(409).json({error:'This link is already used.'}); }
       await client.query('COMMIT');
-      res.json({slug,kind,url:`https://iagentsystem.com/${slug}`});
+      res.json({slug,kind,url:`${getAppUrl()}/${slug}`});
     } catch(e) { await client.query('ROLLBACK'); if(e.code==='23505') return res.status(409).json({error:'This link is already used.'}); throw e; } finally { client.release(); }
   }));
   app.get('/:slug', wrap(async(req,res) => {
