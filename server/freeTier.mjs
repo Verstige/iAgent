@@ -1,4 +1,4 @@
-export const FREE_CRM_CONTACT_LIMIT = 50;
+export const FREE_CRM_CONTACT_LIMIT = 150;
 
 export async function freeCrmCapacityReached(db, ownerId) {
   if (!db || !ownerId) return false;

@@ -273,12 +273,14 @@ export function MobileNavDrawer({
             {/* Organized Category Sections */}
             <div className="flex flex-col gap-5 max-h-[56dvh] overflow-y-auto overscroll-contain pr-0.5">
               {[
-                { heading: 'Core', ids: ['home', 'inbox', 'chat', 'ai_chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
-                { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
-                { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
+                { heading: 'Core', ids: ['home', 'inbox', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks', 'affiliates'] },
+                { heading: 'Automation', ids: ['ai_chat', 'ai_outreach', 'campaigns', 'social'] },
+                { heading: 'Agency', ids: ['business', 'downline', 'leaderboard', 'rankings', 'payments'] },
                 { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },
               ].map((group) => {
-                const items = navItems.filter((item) => group.ids.includes(item.id));
+                const items = group.ids
+                  .map((id) => navItems.find((item) => item.id === id))
+                  .filter((item): item is MobileNavItem => Boolean(item));
                 if (items.length === 0) return null;
                 return (
                   <div key={group.heading} className="space-y-2">

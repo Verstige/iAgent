@@ -138,6 +138,19 @@ export async function initMailSchema(pool) {
       PRIMARY KEY (owner_id, thread_key)
     );
 
+    CREATE TABLE IF NOT EXISTS gmail_notification_sync (
+      owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      connected_account_id TEXT NOT NULL,
+      initialized_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_sync_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS gmail_notified_messages (
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider_message_id TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (owner_id, provider_message_id)
+    );
+
     CREATE TABLE IF NOT EXISTS mail_rules (
       id TEXT PRIMARY KEY,
       owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -190,6 +203,58 @@ export async function initMailSchema(pool) {
       PRIMARY KEY (owner_id, connected_account_id)
     );
   `);
+}
+
+// Poll Gmail away from Inbox requests. First observation/reconnect establishes a
+// silent baseline; provider message IDs make later retries/redeploys idempotent.
+export async function syncGmailNotifications(pool, composioClient) {
+  if (!pool || !composioClient || !getComposioConfig('gmail').configured) return { scanned: 0, notified: 0 };
+  const users = await pool.query(`SELECT user_id, connected_account_id FROM composio_connections
+    WHERE toolkit_slug='gmail' AND UPPER(status)='ACTIVE'`);
+  let scanned = 0, notified = 0;
+  for (const conn of users.rows || []) {
+    const ownerId = conn.user_id;
+    try {
+      const result = await composioClient.executeTool({ userId: ownerId, connectedAccountId: conn.connected_account_id,
+        toolkitSlug: 'gmail', toolSlug: 'GMAIL_FETCH_EMAILS', args: { max_results: 40, query: 'in:anywhere -in:spam', include_spam_trash: false } });
+      const messages = extractGmailMessages(result).map(normalizeGmailMessage).filter(m => m.unread && m.direction !== 'out' && m.id);
+      scanned += messages.length;
+      const baseline = await pool.query(`INSERT INTO gmail_notification_sync(owner_id,connected_account_id)
+        VALUES($1,$2) ON CONFLICT(owner_id) DO NOTHING RETURNING owner_id`, [ownerId, conn.connected_account_id]);
+      if (baseline.rowCount) {
+        for (const m of messages) await pool.query(`INSERT INTO gmail_notified_messages(owner_id,provider_message_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [ownerId,m.id]);
+        continue;
+      }
+      const prior = await pool.query(`SELECT connected_account_id FROM gmail_notification_sync WHERE owner_id=$1`, [ownerId]);
+      if (prior.rows[0]?.connected_account_id !== conn.connected_account_id) {
+        await pool.query(`UPDATE gmail_notification_sync SET connected_account_id=$2,last_sync_at=NOW() WHERE owner_id=$1`, [ownerId,conn.connected_account_id]);
+        for (const m of messages) await pool.query(`INSERT INTO gmail_notified_messages(owner_id,provider_message_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [ownerId,m.id]);
+        continue;
+      }
+      const fresh=[];
+      for (const m of messages) {
+        const inserted=await pool.query(`INSERT INTO gmail_notified_messages(owner_id,provider_message_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING provider_message_id`,[ownerId,m.id]);
+        if (inserted.rowCount) fresh.push(m);
+      }
+      await pool.query(`UPDATE gmail_notification_sync SET last_sync_at=NOW() WHERE owner_id=$1`,[ownerId]);
+      if (fresh.length) {
+        await emitNotificationSafely(pool,{ userId:ownerId, category:'email', eventType:'email.received',
+          title: fresh.length===1 ? `Email from ${fresh[0].fromName || fresh[0].fromAddr || 'Unknown sender'}` : `${fresh.length} new emails`,
+          body: fresh.length===1 ? `${fresh[0].subject}${fresh[0].snippet ? ` — ${fresh[0].snippet.slice(0,120)}` : ''}` : `You have ${fresh.length} new messages in Gmail.`,
+          deepLinkTab:'inbox',deepLinkEntityType:'thread',deepLinkEntityId:`gmail:${fresh[0].threadId || fresh[0].id}`,
+          severity:'info',dedupeKey:`email:gmail:batch:${fresh.map(m=>m.id).sort().join(',')}`,
+          meta:{subTab:'email',count:fresh.length,messageIds:fresh.slice(0,10).map(m=>m.id)} });
+        notified++;
+      }
+    } catch(err) { console.warn('[mail/gmail/notification-sync]', sanitizeComposioError(err)); }
+  }
+  return { scanned, notified };
+}
+
+export function startGmailNotificationSync(pool, composioClient = createComposioClient()) {
+  const run=()=>syncGmailNotifications(pool,composioClient).catch(err=>console.warn('[mail/gmail/notification-sync]',sanitizeComposioError(err)));
+  void run();
+  const timer=setInterval(run,60000); timer.unref?.(); return timer;
 }
 
 function getSafeMailboxEmail(row) {
@@ -1033,25 +1098,8 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
             },
           });
           const rawMessages = extractGmailMessages(gmailRes).map(normalizeGmailMessage);
-          let emailNotifCount = 0;
           for (const m of rawMessages) {
             const tKey = `gmail:${m.threadId || m.id}`;
-            if (m.unread && m.direction !== 'out' && emailNotifCount < 5) {
-              emailNotifCount += 1;
-              emitNotificationSafely(pool, {
-                userId: req.user.id,
-                category: 'email',
-                eventType: 'email.received',
-                title: `Email from ${m.fromName || m.fromAddr || 'Unknown sender'}`,
-                body: `${m.subject || '(No subject)'}${m.snippet ? ` — ${String(m.snippet).slice(0, 120)}` : ''}`,
-                deepLinkTab: 'inbox',
-                deepLinkEntityType: 'thread',
-                deepLinkEntityId: tKey,
-                severity: 'info',
-                dedupeKey: `email:gmail:${m.id}`,
-                meta: { subTab: 'email', threadId: tKey, senderAddr: m.fromAddr || '' },
-              });
-            }
             if (!rawThreads.has(tKey)) {
               rawThreads.set(tKey, {
                 id: tKey,

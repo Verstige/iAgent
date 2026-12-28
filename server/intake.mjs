@@ -29,7 +29,7 @@ export function mountIntake(app,pool,requireDb,requireAuth,limit) {
       if(!(await userHasStarterAccess(pool,{id:ownerId}))){
         if(await freeCrmCapacityReached(db,ownerId)){
           await db.query('ROLLBACK');
-          return res.status(402).json({...freeCrmLimitResponse(),error:'This free CRM already has 50 contacts. The agent can upgrade to Starter to accept more.'});
+          return res.status(402).json(freeCrmLimitResponse());
         }
       }
       const id=randomBytes(16).toString('hex');const now=new Date().toISOString();

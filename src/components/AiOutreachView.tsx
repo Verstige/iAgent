@@ -1587,7 +1587,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                     {billing.unlimited
                       ? 'Owner Unlimited — usage is tracked for analytics only.'
                       : billing.isFree
-                        ? `Up to ${billing.limits?.crmContacts ?? 50} CRM & Kanban contacts · Upgrade to unlock Gmail, Calendar booking, Copilot, AI Outreach, and campaigns.`
+                        ? `Up to ${billing.limits?.crmContacts ?? 150} CRM & Kanban contacts · Upgrade anytime for Gmail, Calendar booking, Copilot, AI Outreach, and campaigns.`
                         : `${billing.totalRemaining.toLocaleString()} credits remaining · Resets ${new Date(billing.cycleEndsAt).toLocaleDateString()}`}
                   </div>
                 </div>
@@ -1665,7 +1665,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                     </div>
                     <div className="mt-1 text-[12.5px] font-medium text-[var(--text-secondary)] tabular-nums">
                       {isFreePlan
-                        ? 'Up to 50 CRM & Kanban contacts'
+                        ? 'Up to 150 CRM & Kanban contacts'
                         : `${p.monthlyCredits.toLocaleString()} credits · ~${p.estimatedCallMinutes} call mins`}
                     </div>
                     <ul className="mt-4 space-y-2 text-[13px] text-[var(--text-secondary)]">

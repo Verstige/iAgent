@@ -330,7 +330,7 @@ export default function App() {
     fetch('/api/billing/me', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        const limit = data?.billing?.isFree ? Number(data?.billing?.limits?.crmContacts || 50) : null;
+        const limit = data?.billing?.isFree ? Number(data?.billing?.limits?.crmContacts || 150) : null;
         setFreeCrmLimit(limit);
       })
       .catch(() => setFreeCrmLimit(null));
@@ -1342,12 +1342,14 @@ export default function App() {
               {/* Nav Items organized into quiet sections */}
               <nav className="flex flex-col gap-3.5 pb-2" aria-label="Main navigation">
                 {[
-                  { heading: 'Core', ids: ['home', 'inbox', 'chat', 'ai_chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
-                  { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
-                  { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
+                  { heading: 'Core', ids: ['home', 'inbox', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks', 'affiliates'] },
+                  { heading: 'Automation', ids: ['ai_chat', 'ai_outreach', 'campaigns', 'social'] },
+                  { heading: 'Agency', ids: ['business', 'downline', 'leaderboard', 'rankings', 'payments'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },
                 ].map((group) => {
-                  const groupItems = navItems.filter((item) => group.ids.includes(item.id));
+                  const groupItems = group.ids
+                    .map((id) => navItems.find((item) => item.id === id))
+                    .filter((item): item is (typeof navItems)[number] => Boolean(item));
                   if (groupItems.length === 0) return null;
                   return (
                     <div key={group.heading} className="flex flex-col gap-0.5">

@@ -479,7 +479,7 @@ export function CrmView({
             </span>
             {freeCapReached
               ? ' — contact limit reached. Upgrade to Starter ($49.99/mo) to add unlimited CRM and Kanban contacts.'
-              : ' — CRM and Kanban include up to 50 contacts on Free.'}
+              : ' — CRM and Kanban include up to 150 contacts on Free.'}
           </div>
           {onUpgrade ? (
             <button

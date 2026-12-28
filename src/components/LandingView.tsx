@@ -367,7 +367,7 @@ export function LandingView({
               Start with a free workspace, then add paid tools when you need them. Cancel paid plans anytime.
             </p>
           </div>
-          <p className="text-center text-sm">Free includes a team workspace, basic downline monitoring, capped CRM, tasks and agency chat. Starter adds Gmail, Google Calendar booking and basic Copilot. Growth adds full Copilot, Live Coach, AI Outreach and Campaigns.</p>
+          <p className="text-center text-sm">Free includes a team workspace, CRM and Kanban for up to 150 contacts, tasks, agency chat, profile and affiliate link. Starter adds Gmail, Google Calendar booking and basic Copilot. Growth adds full Copilot, Live Coach, AI Outreach and Campaigns.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             {[
               {
@@ -375,7 +375,7 @@ export function LandingView({
                 price: '$0',
                 credits: 'No payment required',
                 sub: 'Start here',
-                features: ['Recruit and invite agents', 'Basic downline monitoring & agency chat', 'CRM and Kanban for up to 50 contacts', 'Tasks, profile & personal affiliate link', 'No Gmail/Calendar booking, Copilot, Outreach, campaigns or automations'],
+                features: ['CRM and Kanban for up to 150 contacts', 'Agency chat and tasks', 'Profile and personal affiliate link'],
                 featured: false,
               },
               {
@@ -460,9 +460,8 @@ export function LandingView({
               <caption className="p-4 text-left font-semibold">Compare monthly plans</caption>
               <thead><tr>{['Feature', 'Free · $0', 'Starter · $49.99', 'Growth · $99', 'Pro · $179', 'Agency · $299.99'].map(label => <th key={label} scope="col" className="p-4 border-b border-[var(--divider)]">{label}</th>)}</tr></thead>
               <tbody>{[
-                ['CRM contacts', 'Up to 50', 'Included', 'Included', 'Included', 'Included'],
-                ['Kanban contacts', 'Up to 50', 'Included', 'Included', 'Included', 'Included'],
-                ['Recruiting, invites & basic downline monitoring', 'Included', 'Included', 'Included', 'Included', 'Included'],
+                ['CRM contacts', 'Up to 150', 'Included', 'Included', 'Included', 'Included'],
+                ['Kanban contacts', 'Up to 150', 'Included', 'Included', 'Included', 'Included'],
                 ['Tasks, agency chat, profile & affiliate link', 'Included', 'Included', 'Included', 'Included', 'Included'],
                 ['CRM, script & Rx engine', 'Included', 'Included', 'Included', 'Included', 'Included'],
                 ['Gmail + Google Calendar booking', 'Upgrade to Starter', 'Included', 'Included', 'Included', 'Included'],
@@ -483,7 +482,7 @@ export function LandingView({
               ].map(([feature, ...values]) => <tr key={feature}><th scope="row" className="p-4 font-medium border-b border-[var(--divider)]">{feature}</th>{values.map((value, index) => <td key={index} className="p-4 border-b border-[var(--divider)] text-[var(--text-secondary)]">{value}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="text-center text-sm text-[var(--text-secondary)]">Plans are per account. Free CRM and Kanban support up to 50 contacts; upgrade to add more. Leadership and administrator views require separate permissions. Call-minute estimates assume Standard AI calls; mixed usage changes the total. Connected Gmail and Calendar accounts require authorization. Copilot writes require confirmation. Parallel calling is unavailable and is not included in any package. Affiliate participation is optional: earn 20% on all Whop subscription packages; credit top-ups are excluded.</p>
+          <p className="text-center text-sm text-[var(--text-secondary)]">Plans are per account. Leadership and administrator views require separate permissions. Call-minute estimates assume Standard AI calls; mixed usage changes the total. Connected Gmail and Calendar accounts require authorization. Copilot writes require confirmation. Parallel calling is unavailable and is not included in any package. Affiliate participation is optional: earn 20% on all Whop subscription packages; credit top-ups are excluded.</p>
           <p className="text-center text-[13px] text-[var(--text-muted)]">
             Need extra volume mid-month? Non-expiring credit packs: 250 for $19 · 1,000 for $59 · 3,000 for $149.
           </p>
@@ -504,7 +503,7 @@ export function LandingView({
               },
               {
                 q: 'What features are included for free?',
-                a: 'Free includes account signup with no payment required, recruiting and inviting agents, basic downline monitoring, CRM and Kanban for up to 50 contacts, tasks, agency chat, your profile, and your personal affiliate link. Gmail, Google Calendar booking, Copilot, AI Outreach, campaigns, automations, sending volume, branding controls, and hierarchy controls require a paid plan.',
+                a: 'Free includes account signup with no payment required, CRM and Kanban for up to 150 contacts, tasks, agency chat, your profile, and your personal affiliate link. Starter adds Gmail, Google Calendar booking, and basic Copilot.',
               },
               {
                 q: 'What happens if I use all my monthly credits?',

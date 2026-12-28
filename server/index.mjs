@@ -12,7 +12,13 @@ import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
 import { initCalendarSyncSchema, mountCalendar } from './calendar.mjs';
 import { initComposioSchema } from './composio.mjs';
-import { initMailSchema, mountMail } from './mail.mjs';
+import { initMailSchema, mountMail, startGmailNotificationSync } from './mail.mjs';
+import {
+  initOnboardingEmailSchema,
+  mountOnboardingEmails,
+  sendOnboardingStep,
+  startOnboardingEmailScheduler,
+} from './onboardingEmails.mjs';
 import { mountDownline } from './downline.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import {
@@ -22,7 +28,7 @@ import {
   mountAffiliates,
 } from './affiliates.mjs';
 import { activeTierOverride, createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling, requireStarterAccess, userHasStarterAccess } from './billing.mjs';
-import { FREE_CRM_CONTACT_LIMIT, freeCrmCapacityReached, freeCrmLimitResponse } from './freeTier.mjs';
+import { freeCrmCapacityReached, freeCrmLimitResponse } from './freeTier.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
 import { initCampaignPresetsSchema, mountCampaignPresets } from './campaignPresets.mjs';
 import {
@@ -587,6 +593,8 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
 
     // Ensure every new user immediately has an affiliate profile & attribute referral if ?ref= code provided
     await ensureAffiliateProfile(pool, { id: userId, name, inviteCode });
+    // Fail-soft Day 0 welcome email (no-op if RESEND_API_KEY / RESEND_FROM_EMAIL not configured)
+    void sendOnboardingStep(pool, { id: userId, email, name }, 'day0_welcome').catch(() => {});
     const referralCodeInput = String(req.body?.referralCode || inviteCodeInput || '').trim().toUpperCase();
     if (referralCodeInput) {
       await attributeSignupReferral(pool, {
@@ -1283,6 +1291,8 @@ app.use('/api/coach', requireDb, requireAuth, liveCoachGate(pool));
 mountCoach(app, pool, requireDb, requireAuth);
 registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader });
 
+mountOnboardingEmails(app, pool, requireDb, requireAuth);
+
 // Serve built Vite frontend
 const indexHtmlPath = path.join(distDir, 'index.html');
 app.use(
@@ -1322,16 +1332,19 @@ async function start() {
     await initGhlSchema(pool);
     await initCalendarSyncSchema(pool);
     await initMailSchema(pool);
+    startGmailNotificationSync(pool);
     await initCampaignsSchema(pool);
     await initCampaignPresetsSchema(pool);
     await initNotificationSchema(pool);
     await initPushSchema(pool);
     await initEmailAlertSchema(pool);
+    await initOnboardingEmailSchema(pool);
     await initChatSchema(pool);
     await initCoachSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);
     startNotificationDigestScheduler(pool);
+    startOnboardingEmailScheduler(pool);
     if (pool) {
       await initDripDelivery(pool);
       await initDripProviders(pool);

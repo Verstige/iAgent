@@ -13,6 +13,7 @@ import {
 } from './affiliates.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
 import { FREE_CRM_CONTACT_LIMIT } from './freeTier.mjs';
+import { sendTransactionalEmailSafely } from './onboardingEmails.mjs';
 
 export { resolveBillingProvider };
 
@@ -208,12 +209,8 @@ export const FREE_PLAN = Object.freeze({
   estimatedCallMinutes: 0,
   badge: 'Start here',
   features: [
-    'Recruit and invite agents with basic downline monitoring',
     'Agency chat, tasks, profile and personal affiliate link',
     `CRM and Kanban for up to ${FREE_CRM_CONTACT_LIMIT} contacts`,
-    'No Gmail or Google Calendar booking, Copilot, AI Outreach, campaigns, or automations',
-    'Phone, SMS and email sending volume requires a paid plan and paid credits',
-    'Branding and hierarchy controls require a paid plan',
   ],
   limits: { crmContacts: FREE_CRM_CONTACT_LIMIT, kanbanContacts: FREE_CRM_CONTACT_LIMIT },
 });
@@ -1849,6 +1846,13 @@ export async function processStripeWebhookEvent(pool, event = {}) {
           severity: 'success',
           dedupeKey: eventId ? `ev:bill_str_act:${eventId}` : null,
         });
+        const customerEmail = String(obj.customer_details?.email || obj.customer_email || '').trim();
+        if (customerEmail) {
+          void sendTransactionalEmailSafely('billing', customerEmail, {
+            title: `Plan active: ${plan.name}`,
+            message: `Your ${plan.name} subscription is now active with ${plan.monthlyCredits.toLocaleString('en-US')} monthly AI credits.`,
+          }).catch(() => {});
+        }
         return { received: true, plan: plan.id };
       }
     }

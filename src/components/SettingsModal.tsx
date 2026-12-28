@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bell, Camera, Check, ClipboardCopy, Download, Layers, LogOut, Monitor, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
 import { ACCENT_THEMES } from '../data/accentThemes';
 import type { AgentSettings, ThemeId } from '../types';
@@ -65,6 +65,48 @@ export function SettingsModal({
   const fileRef = useRef<HTMLInputElement>(null);
   const [draftCode, setDraftCode] = useState(inviteCode || '');
   const [savingCode, setSavingCode] = useState(false);
+  const [emailPrefs, setEmailPrefs] = useState({
+    onboardingEnabled: true,
+    productTipsEnabled: true,
+    providerConfigured: true,
+    loaded: false,
+  });
+
+  useEffect(() => {
+    if (!isCloud) return;
+    let active = true;
+    fetch('/api/email-preferences', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.preferences) return;
+        setEmailPrefs({
+          onboardingEnabled: Boolean(d.preferences.onboardingEnabled),
+          productTipsEnabled: Boolean(d.preferences.productTipsEnabled),
+          providerConfigured: Boolean(d.providerConfigured),
+          loaded: true,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isCloud]);
+
+  const updateEmailPref = async (patch: { onboardingEnabled?: boolean; productTipsEnabled?: boolean }) => {
+    const next = { ...emailPrefs, ...patch };
+    setEmailPrefs(next);
+    if (!isCloud) return;
+    await fetch('/api/email-preferences', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        onboardingEnabled: next.onboardingEnabled,
+        productTipsEnabled: next.productTipsEnabled,
+        unsubscribedAll: false,
+      }),
+    }).catch(() => {});
+  };
   const [codeMsg, setCodeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const initials = (settings.agentName || 'AG')
@@ -486,6 +528,41 @@ export function SettingsModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--divider)]">
+          {isCloud ? (
+            <div className="w-full mb-3 pb-3 border-b border-[var(--divider)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  Email preferences
+                </p>
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)]">
+                  Billing &amp; security: Always on
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-[12.5px]">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={emailPrefs.onboardingEnabled}
+                    onChange={(e) => void updateEmailPref({ onboardingEnabled: e.target.checked })}
+                  />
+                  <span>Onboarding sequence</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={emailPrefs.productTipsEnabled}
+                    onChange={(e) => void updateEmailPref({ productTipsEnabled: e.target.checked })}
+                  />
+                  <span>Product tips</span>
+                </label>
+              </div>
+              {emailPrefs.loaded && !emailPrefs.providerConfigured ? (
+                <p className="text-[11.5px] text-[var(--text-muted)]">
+                  Email delivery activates once your sender domain and API key are configured on the server.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {!isCloud ? (
             <>
               <button

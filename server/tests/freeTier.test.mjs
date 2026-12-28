@@ -137,7 +137,7 @@ test('formatBilling reports free tier cleanly while preserving override paid-cre
   assert.equal(bFree.hasBasicCopilotAccess, false);
   assert.equal(bFree.hasOutreachAccess, false);
   assert.equal(bFree.hasPaidSubscription, false);
-  assert.equal(bFree.limits.crmContacts, 50);
+  assert.equal(bFree.limits.crmContacts, 150);
 
   const overrideGrowth = { ...freeRow, tier_override: 'growth', tier_override_expires_at: '2099-01-01T00:00:00.000Z' };
   const bOverride = formatBilling(overrideGrowth, user);
@@ -158,13 +158,13 @@ test('formatBilling reports free tier cleanly while preserving override paid-cre
   assert.equal(await userHasPaidSubscription(pool, { id: 'ov_u' }), false);
 });
 
-test('free CRM contact limit enforces cap at 50 with upgrade response', async () => {
-  assert.equal(await freeCrmCapacityReached(makeBillingPool({ __clientCount: 49 }), 'free_u'), false);
-  assert.equal(await freeCrmCapacityReached(makeBillingPool({ __clientCount: 50 }), 'free_u'), true);
+test('free CRM contact limit enforces cap at 150 with upgrade response', async () => {
+  assert.equal(await freeCrmCapacityReached(makeBillingPool({ __clientCount: 149 }), 'free_u'), false);
+  assert.equal(await freeCrmCapacityReached(makeBillingPool({ __clientCount: 150 }), 'free_u'), true);
   const resp = freeCrmLimitResponse();
   assert.equal(resp.code, 'free_crm_limit_reached');
   assert.equal(resp.requiredPlan, 'starter');
-  assert.equal(resp.limit, 50);
+  assert.equal(resp.limit, 150);
 });
 
 test('free users are blocked server-side from all locked paid features', async () => {
