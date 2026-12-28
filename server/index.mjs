@@ -3,13 +3,7 @@ import { mountIntake } from './intake.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { mountDownline } from './downline.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
-import {
-  attributeSignupReferral,
-  ensureAffiliateProfile,
-  initAffiliateSchema,
-  mountAffiliates,
-} from './affiliates.mjs';
-import { handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
+import { handleStripeWebhook, initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
 import {
   isPlatformOwnerUser,
@@ -51,16 +45,11 @@ app.use(
     crossOriginEmbedderPolicy: false,
   })
 );
-// Stripe & Whop webhooks require raw body for HMAC signature verification (must be BEFORE express.json)
+// Stripe webhook requires raw body for HMAC signature verification (must be BEFORE express.json)
 app.post(
   '/api/billing/stripe/webhook',
   express.raw({ type: 'application/json' }),
   (req, res) => handleStripeWebhook(req, res, pool)
-);
-app.post(
-  '/api/billing/whop/webhook',
-  express.raw({ type: 'application/json' }),
-  (req, res) => handleWhopWebhook(req, res, pool)
 );
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: false }));
@@ -125,7 +114,6 @@ mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
 mountAiOutreach(app, pool, requireDb, requireAuth);
 mountBilling(app, pool, requireDb, requireAuth);
-mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit);
 mountGhlFeatures(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
@@ -500,18 +488,6 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
       `UPDATE applications SET linked_user_id = $1, status = 'converted', updated_at = NOW() WHERE LOWER(email) = $2 AND linked_user_id IS NULL`,
       [userId, email]
     );
-
-    // Ensure every new user immediately has an affiliate profile & attribute referral if ?ref= code provided
-    await ensureAffiliateProfile(pool, { id: userId, name, inviteCode });
-    const referralCodeInput = String(req.body?.referralCode || inviteCodeInput || '').trim().toUpperCase();
-    if (referralCodeInput) {
-      await attributeSignupReferral(pool, {
-        referredUser: { id: userId, email, phone },
-        referralCode: referralCodeInput,
-        signupIp: req.ip || '',
-        source: req.body?.referralCode ? 'link' : 'code',
-      }).catch((e) => console.warn('[signup/referral]', e.message));
-    }
 
     const token = await createSession(pool, userId);
     setSessionCookie(res, token);
@@ -1184,7 +1160,6 @@ async function start() {
     await initSchema(pool);
     await initAiOutreachSchema(pool);
     await initBillingSchema(pool);
-    await initAffiliateSchema(pool);
     await initGhlSchema(pool);
     startAiOutreachScheduler(pool);
     const server = app.listen(PORT, '0.0.0.0', () => {
