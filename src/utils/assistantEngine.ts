@@ -302,7 +302,7 @@ export function answerAssistantQuestion(
         : 'No team members found yet.',
       bullets: board.map(
         (row, idx) =>
-          `${idx + 1}. **${row.m.name}** (${row.m.compLevel}%) — ${formatCurrency(row.ap)} AP · ${row.issued} issued · ${row.leads} clients`
+          `${idx + 1}. **${row.m.name}** — ${formatCurrency(row.ap)} AP · ${row.issued} issued · ${row.leads} clients`
       ),
       actions: [{ label: 'Manage Team & Analytics', type: 'navigate', tab: 'business' }],
       followUps: ['Summarize my business & AP', 'Explain overrides'],

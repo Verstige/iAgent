@@ -43,7 +43,6 @@ export function BusinessView({
   isCloud = false,
   onSwitchUser,
   onAddMember,
-  onUpdateMember,
   onDeleteMember,
   onOpenClient,
   onToast,
@@ -525,7 +524,6 @@ export function BusinessView({
               <tr className="border-b border-[var(--divider)] text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="py-2.5 px-3">Rank &amp; Agent</th>
                 <th className="py-2.5 px-3">Role / Upline</th>
-                <th className="py-2.5 px-3">Comp %</th>
                 <th className="py-2.5 px-3">Tracked AP</th>
                 <th className="py-2.5 px-3">Issued / Pending</th>
                 <th className="py-2.5 px-3">Write Rate</th>
@@ -572,22 +570,6 @@ export function BusinessView({
                       ) : (
                         <p className="text-[12px] text-[var(--text-muted)]">Top upline</p>
                       )}
-                    </td>
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min={50}
-                        max={145}
-                        className="glass-input !w-[70px] !py-1 !px-2 !text-[12px] font-semibold"
-                        value={row.member.compLevel}
-                        onChange={(e) =>
-                          onUpdateMember({
-                            ...row.member,
-                            compLevel: Math.max(50, Math.min(145, Number(e.target.value) || 80)),
-                          })
-                        }
-                        aria-label={`Commission level for ${row.member.name}`}
-                      />
                     </td>
                     <td className="py-3 px-3 text-[13.5px] font-bold">
                       {formatCurrency(row.ap)}
