@@ -1,6 +1,6 @@
 import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
-import { CREDIT_COSTS, consumeCredits, userHasProAccess } from './billing.mjs';
+import { CREDIT_COSTS, consumeCredits, refundCredits, userHasProAccess } from './billing.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
 import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
 
@@ -46,6 +46,7 @@ export async function initAiOutreachSchema(pool) {
 
     ALTER TABLE ai_outreach_settings ADD COLUMN IF NOT EXISTS voice_engine TEXT NOT NULL DEFAULT 'standard';
     ALTER TABLE ai_outreach_settings ADD COLUMN IF NOT EXISTS hd_voice TEXT NOT NULL DEFAULT 'marin';
+    ALTER TABLE ai_outreach_settings ADD COLUMN IF NOT EXISTS max_concurrent_calls INTEGER NOT NULL DEFAULT 1;
 
     CREATE TABLE IF NOT EXISTS ai_outreach_queue (
       id TEXT PRIMARY KEY,
@@ -60,10 +61,15 @@ export async function initAiOutreachSchema(pool) {
       last_attempt_at TIMESTAMPTZ,
       next_attempt_at TIMESTAMPTZ,
       last_error TEXT NOT NULL DEFAULT '',
+      lease_token TEXT NOT NULL DEFAULT '',
+      lease_expires_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (owner_id, client_id)
     );
+
+    ALTER TABLE ai_outreach_queue ADD COLUMN IF NOT EXISTS lease_token TEXT NOT NULL DEFAULT '';
+    ALTER TABLE ai_outreach_queue ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMPTZ;
 
     CREATE TABLE IF NOT EXISTS ai_outreach_calls (
       id TEXT PRIMARY KEY,
@@ -73,6 +79,7 @@ export async function initAiOutreachSchema(pool) {
       client_phone TEXT NOT NULL DEFAULT '',
       provider TEXT NOT NULL DEFAULT 'simulation',
       external_call_id TEXT NOT NULL DEFAULT '',
+      dispatch_key TEXT,
       direction TEXT NOT NULL DEFAULT 'outbound',
       status TEXT NOT NULL DEFAULT 'queued',
       duration_sec INTEGER NOT NULL DEFAULT 0,
@@ -82,9 +89,65 @@ export async function initAiOutreachSchema(pool) {
       sentiment TEXT NOT NULL DEFAULT 'neutral',
       next_action TEXT NOT NULL DEFAULT '',
       extracted_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+      reserved_credits INTEGER NOT NULL DEFAULT 0,
+      reserved_from_monthly INTEGER NOT NULL DEFAULT 0,
+      reserved_from_addon INTEGER NOT NULL DEFAULT 0,
+      billed_credits INTEGER NOT NULL DEFAULT 0,
+      settlement_shortfall INTEGER NOT NULL DEFAULT 0,
+      settlement_status TEXT NOT NULL DEFAULT 'pending',
+      billing_settled_at TIMESTAMPTZ,
+      lease_token TEXT NOT NULL DEFAULT '',
+      lease_expires_at TIMESTAMPTZ,
+      reconcile_reason TEXT NOT NULL DEFAULT '',
       started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       ended_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS dispatch_key TEXT;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS reserved_credits INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS reserved_from_monthly INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS reserved_from_addon INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS billed_credits INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS settlement_shortfall INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS settlement_status TEXT NOT NULL DEFAULT 'pending';
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS billing_settled_at TIMESTAMPTZ;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS lease_token TEXT NOT NULL DEFAULT '';
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMPTZ;
+    ALTER TABLE ai_outreach_calls ADD COLUMN IF NOT EXISTS reconcile_reason TEXT NOT NULL DEFAULT '';
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_outreach_calls_dispatch_key
+      ON ai_outreach_calls(dispatch_key)
+      WHERE dispatch_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_ai_outreach_calls_owner_status
+      ON ai_outreach_calls(owner_id, status);
+    CREATE INDEX IF NOT EXISTS idx_ai_outreach_calls_external_id
+      ON ai_outreach_calls(external_call_id)
+      WHERE external_call_id <> '';
+
+    CREATE TABLE IF NOT EXISTS ai_outreach_admission_control (
+      id TEXT PRIMARY KEY,
+      global_max_concurrent INTEGER NOT NULL DEFAULT 10,
+      cps_limit NUMERIC(6, 2) NOT NULL DEFAULT 1,
+      next_dispatch_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    INSERT INTO ai_outreach_admission_control (id, global_max_concurrent, cps_limit)
+    VALUES ('global', 10, 1)
+    ON CONFLICT (id) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS ai_outreach_webhook_events (
+      provider TEXT NOT NULL,
+      event_key TEXT NOT NULL,
+      event_type TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'processing',
+      call_id TEXT,
+      owner_id TEXT,
+      summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+      received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      processed_at TIMESTAMPTZ,
+      PRIMARY KEY (provider, event_key)
     );
 
     CREATE TABLE IF NOT EXISTS ai_outreach_messages (
@@ -163,6 +226,7 @@ function mapSettings(row) {
       timezone: 'America/New_York',
       maxDailyCalls: 25,
       maxAttemptsPerLead: 3,
+      maxConcurrentCalls: 1,
       recordCalls: true,
       voiceEngine: 'standard',
       hdVoice: 'marin',
@@ -187,6 +251,7 @@ function mapSettings(row) {
     timezone: row.timezone,
     maxDailyCalls: row.max_daily_calls,
     maxAttemptsPerLead: row.max_attempts_per_lead,
+    maxConcurrentCalls: Math.max(1, Math.min(10, Number(row.max_concurrent_calls) || 1)),
     recordCalls: row.record_calls,
     voiceEngine: row.voice_engine || 'standard',
     hdVoice: row.hd_voice || 'marin',
@@ -427,6 +492,85 @@ function requireProAccess(pool) {
   };
 }
 
+export function normalizePhone(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const digits = s.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  return `+${digits}`;
+}
+
+export const TERMINAL_CALL_STATUSES = new Set(['completed', 'voicemail', 'no_answer', 'failed']);
+export const ACTIVE_CALL_STATUSES = ['queued', 'ringing', 'in_progress', 'unknown'];
+export const CALL_STATUS_RANK = {
+  queued: 0,
+  unknown: 1,
+  ringing: 1,
+  in_progress: 2,
+  completed: 3,
+  voicemail: 3,
+  no_answer: 3,
+  failed: 3,
+};
+
+export function canTransitionCallStatus(currentStatus, nextStatus, { answeredBy = '' } = {}) {
+  const cur = String(currentStatus || 'queued').toLowerCase();
+  const nxt = String(nextStatus || '').toLowerCase();
+  if (!(nxt in CALL_STATUS_RANK)) return false;
+  if (cur === nxt) return true;
+  if (TERMINAL_CALL_STATUSES.has(cur)) {
+    // Allow completing call metadata as voicemail if machine detection arrives after generic completed
+    if (cur === 'completed' && nxt === 'voicemail' && /^(machine|fax)/i.test(String(answeredBy || ''))) {
+      return true;
+    }
+    return false;
+  }
+  const curRank = CALL_STATUS_RANK[cur] ?? 0;
+  const nxtRank = CALL_STATUS_RANK[nxt] ?? 0;
+  // Never regress from in_progress back to ringing/queued, or ringing back to queued
+  return nxtRank >= curRank;
+}
+
+export function verifySharedWebhookSecret(headerVal, secret) {
+  const expected = String(secret || '').trim();
+  if (!expected) return true;
+  const actual = String(headerVal || '').trim();
+  if (!actual) return false;
+  const a = Buffer.from(actual, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function verifyTwilioSignature(url, params, authToken, signatureHeader) {
+  const token = String(authToken || '').trim();
+  const sig = String(signatureHeader || '').trim();
+  if (!token || !sig || !url) return false;
+  const keys = Object.keys(params || {}).sort();
+  let data = String(url);
+  for (const k of keys) {
+    const val = params[k];
+    if (val !== undefined && val !== null) data += k + String(val);
+  }
+  const expected = crypto.createHmac('sha1', token).update(data, 'utf8').digest('base64');
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function isAmbiguousProviderError(err) {
+  if (!err) return false;
+  if (err.ambiguous === true) return true;
+  if (err.safeToRetry === true || err.safeToRefund === true) return false;
+  const status = Number(err.status ?? err.statusCode ?? 0);
+  if (status >= 400 && status < 500) return false; // 400/401/403/404/422/429 rejected before call start
+  if (status === 503) return false;
+  if (status === 502 || status === 504 || status === 408) return true;
+  const msg = `${err.name || ''} ${err.code || ''} ${err.message || ''}`;
+  return /abort|timeout|etimedout|econnreset|socket hang up|network|und_err/i.test(msg);
+}
+
 export function isWithinCallingHours(settings, now = new Date()) {
   try {
     const tz = settings.timezone || 'America/New_York';
@@ -444,11 +588,1082 @@ export function isWithinCallingHours(settings, now = new Date()) {
   }
 }
 
-export function calculateExtraCallCredits(durationSec, reservedCredits = CREDIT_COSTS.ai_call_per_min) {
+export function calculateBillableCallCredits(durationSec, perMinRate = CREDIT_COSTS.ai_call_per_min, finalStatus = 'completed') {
   const secs = Math.max(0, Number(durationSec) || 0);
+  const st = String(finalStatus || 'completed').toLowerCase();
+  const rate = Math.max(1, Number(perMinRate) || CREDIT_COSTS.ai_call_per_min);
+  if (secs <= 0 && (st === 'failed' || st === 'no_answer' || st === 'canceled')) {
+    return 0;
+  }
   const mins = Math.max(1, Math.ceil(secs / 60));
-  const total = mins * CREDIT_COSTS.ai_call_per_min;
-  return Math.max(0, total - reservedCredits);
+  return mins * rate;
+}
+
+export function calculateExtraCallCredits(durationSec, reservedCredits = CREDIT_COSTS.ai_call_per_min, perMinRate = CREDIT_COSTS.ai_call_per_min) {
+  const total = calculateBillableCallCredits(durationSec, perMinRate, 'completed');
+  return Math.max(0, total - Math.max(0, Number(reservedCredits) || 0));
+}
+
+function getCallPerMinRate(providerOrEngine) {
+  return providerOrEngine === 'iagent_voice_hd' || providerOrEngine === 'hd'
+    ? CREDIT_COSTS.ai_call_hd_per_min
+    : CREDIT_COSTS.ai_call_per_min;
+}
+
+async function claimOutreachWebhookEvent(pool, { provider, eventKey, eventType = '' }) {
+  if (!pool || !provider || !eventKey) return { claimed: true };
+  const r = await pool.query(
+    `
+    INSERT INTO ai_outreach_webhook_events (provider, event_key, event_type, status)
+    VALUES ($1, $2, $3, 'processing')
+    ON CONFLICT (provider, event_key) DO NOTHING
+    RETURNING event_key
+    `,
+    [String(provider), String(eventKey), String(eventType)]
+  );
+  if (r.rowCount > 0) return { claimed: true };
+  const existing = await pool.query(
+    `SELECT status FROM ai_outreach_webhook_events WHERE provider = $1 AND event_key = $2 LIMIT 1`,
+    [String(provider), String(eventKey)]
+  );
+  const st = existing.rows[0]?.status || 'processed';
+  if (st === 'failed') {
+    const retry = await pool.query(
+      `UPDATE ai_outreach_webhook_events SET status = 'processing'
+       WHERE provider = $1 AND event_key = $2 AND status = 'failed'
+       RETURNING event_key`,
+      [String(provider), String(eventKey)]
+    );
+    if (retry.rowCount > 0) return { claimed: true, retried: true };
+  }
+  return { claimed: false, existingStatus: st };
+}
+
+async function finishOutreachWebhookEvent(pool, { provider, eventKey, status = 'processed', callId = null, ownerId = null, summary = {} }) {
+  if (!pool || !provider || !eventKey) return;
+  await pool.query(
+    `
+    UPDATE ai_outreach_webhook_events
+    SET status = $1,
+        call_id = COALESCE($2, call_id),
+        owner_id = COALESCE($3, owner_id),
+        summary = $4::jsonb,
+        processed_at = NOW()
+    WHERE provider = $5 AND event_key = $6
+    `,
+    [String(status), callId || null, ownerId || null, JSON.stringify(summary || {}), String(provider), String(eventKey)]
+  );
+}
+
+/**
+ * Idempotently settles credits for a finished call against its actual duration and voice engine rate.
+ * - Non-connected failed/no_answer calls (durationSec === 0) refund the reservation.
+ * - Longer calls charge only the delta above reserved_credits, never going negative (shortfall recorded).
+ * - Duplicate/out-of-order invocations are no-ops once settled.
+ */
+export async function settleCallCredits(pool, callRef, { durationSec = 0, finalStatus = 'completed', user = null } = {}) {
+  const callId = typeof callRef === 'string' ? callRef : callRef?.id;
+  if (!pool || !callId) return { settled: false, reason: 'missing_call_id' };
+
+  const client = typeof pool.connect === 'function' ? await pool.connect() : pool;
+  const releaseClient = client !== pool && typeof client?.release === 'function';
+  let lockedRow = null;
+  let settlePlan = null;
+
+  try {
+    if (releaseClient) await client.query('BEGIN');
+    const q = await client.query(`SELECT * FROM ai_outreach_calls WHERE id = $1 FOR UPDATE`, [callId]);
+    if (!q.rowCount) {
+      if (releaseClient) await client.query('ROLLBACK');
+      return { settled: false, reason: 'not_found' };
+    }
+    lockedRow = q.rows[0];
+    if (lockedRow.billing_settled_at) {
+      if (releaseClient) await client.query('COMMIT');
+      return {
+        settled: false,
+        duplicate: true,
+        settlementStatus: lockedRow.settlement_status,
+        billedCredits: Number(lockedRow.billed_credits) || 0,
+        shortfall: Number(lockedRow.settlement_shortfall) || 0,
+      };
+    }
+
+    const effectiveDuration = Math.max(0, Math.round(Math.max(Number(durationSec) || 0, Number(lockedRow.duration_sec) || 0)));
+    const effectiveStatus = String(finalStatus || lockedRow.status || 'completed').toLowerCase();
+    const rate = getCallPerMinRate(lockedRow.provider);
+    const reserved = Math.max(0, Number(lockedRow.reserved_credits) || 0);
+    const billable = calculateBillableCallCredits(effectiveDuration, rate, effectiveStatus);
+    const delta = billable - reserved;
+
+    // Mark settling state atomically inside the lock before releasing so concurrent webhooks cannot double-settle.
+    await client.query(
+      `UPDATE ai_outreach_calls
+       SET billing_settled_at = NOW(),
+           billed_credits = $1,
+           settlement_status = $2,
+           settlement_shortfall = 0
+       WHERE id = $3`,
+      [billable, delta === 0 ? 'settled_exact' : delta > 0 ? 'settling_charge' : 'settling_refund', callId]
+    );
+    if (releaseClient) await client.query('COMMIT');
+
+    settlePlan = {
+      callId,
+      ownerId: lockedRow.owner_id,
+      provider: lockedRow.provider,
+      durationSec: effectiveDuration,
+      finalStatus: effectiveStatus,
+      reserved,
+      reservedFromMonthly: Number(lockedRow.reserved_from_monthly) || 0,
+      reservedFromAddon: Number(lockedRow.reserved_from_addon) || 0,
+      billable,
+      delta,
+    };
+  } catch (err) {
+    if (releaseClient) await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    if (releaseClient) client.release();
+  }
+
+  let billingUser = user;
+  if (!billingUser?.id) {
+    const uq = await pool.query(`SELECT id, role, email FROM users WHERE id = $1 LIMIT 1`, [settlePlan.ownerId]);
+    billingUser = uq.rows[0] || { id: settlePlan.ownerId, role: 'agent', email: '' };
+  }
+
+  let billedCredits = settlePlan.billable;
+  let shortfall = 0;
+  let settlementStatus = 'settled_exact';
+
+  if (settlePlan.delta > 0) {
+    const chargeRes = await consumeCredits(pool, billingUser, {
+      action: settlePlan.provider === 'iagent_voice_hd' ? 'ai_call_hd_settlement' : 'ai_call_settlement',
+      amount: settlePlan.delta,
+      allowPartialShortfall: true,
+      idempotencyKey: `call_settle:${settlePlan.callId}`,
+      meta: {
+        callId: settlePlan.callId,
+        durationSec: settlePlan.durationSec,
+        reservedCredits: settlePlan.reserved,
+        billableCredits: settlePlan.billable,
+      },
+    });
+    shortfall = Number(chargeRes.shortfall) || 0;
+    billedCredits = settlePlan.reserved + (Number(chargeRes.deducted) || 0);
+    settlementStatus = shortfall > 0 ? 'settled_shortfall' : 'settled_charged';
+  } else if (settlePlan.delta < 0) {
+    const refundAmt = Math.abs(settlePlan.delta);
+    await refundCredits(pool, billingUser, {
+      action: settlePlan.billable === 0 ? 'ai_call_refund' : 'ai_call_settlement_refund',
+      amount: refundAmt,
+      idempotencyKey: `call_refund:${settlePlan.callId}`,
+      preferMonthly: settlePlan.reservedFromMonthly,
+      preferAddon: settlePlan.reservedFromAddon,
+      meta: {
+        callId: settlePlan.callId,
+        durationSec: settlePlan.durationSec,
+        finalStatus: settlePlan.finalStatus,
+        reservedCredits: settlePlan.reserved,
+      },
+    });
+    billedCredits = settlePlan.billable;
+    settlementStatus = settlePlan.billable === 0 ? 'refunded' : 'settled_refunded';
+  }
+
+  await pool.query(
+    `UPDATE ai_outreach_calls
+     SET billed_credits = $1,
+         settlement_shortfall = $2,
+         settlement_status = $3
+     WHERE id = $4`,
+    [billedCredits, shortfall, settlementStatus, settlePlan.callId]
+  );
+
+  return {
+    settled: true,
+    callId: settlePlan.callId,
+    reservedCredits: settlePlan.reserved,
+    billableCredits: settlePlan.billable,
+    billedCredits,
+    delta: settlePlan.delta,
+    shortfall,
+    settlementStatus,
+  };
+}
+
+/**
+ * Atomically claims the next eligible pending lead using FOR UPDATE SKIP LOCKED + lease.
+ * Prevents duplicate selection by concurrent run-next requests, scheduler ticks, or replicas.
+ */
+export async function claimNextQueueLead(pool, { ownerId, maxAttempts = 3, leaseMs = 120_000, now = new Date() }) {
+  const leaseToken = makeId('lease');
+  const leaseExpiresAt = new Date(now.getTime() + leaseMs).toISOString();
+  const client = typeof pool.connect === 'function' ? await pool.connect() : pool;
+  const releaseClient = client !== pool && typeof client?.release === 'function';
+
+  try {
+    if (releaseClient) await client.query('BEGIN');
+    const q = await client.query(
+      `
+      SELECT * FROM ai_outreach_queue q
+      WHERE q.owner_id = $1
+        AND q.status = 'pending'
+        AND q.attempts < $2
+        AND (q.next_attempt_at IS NULL OR q.next_attempt_at <= $3::timestamptz)
+        AND NOT EXISTS (
+          SELECT 1 FROM ai_outreach_calls c
+          WHERE c.owner_id = q.owner_id
+            AND c.status IN ('queued','ringing','in_progress','unknown')
+            AND (
+              (q.client_id <> '' AND c.client_id = q.client_id)
+              OR (q.client_phone <> '' AND c.client_phone = q.client_phone)
+            )
+        )
+      ORDER BY q.created_at ASC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+      `,
+      [ownerId, Math.max(1, Number(maxAttempts) || 3), now.toISOString()]
+    );
+    if (!q.rowCount) {
+      if (releaseClient) await client.query('COMMIT');
+      return null;
+    }
+    const item = q.rows[0];
+    const upd = await client.query(
+      `
+      UPDATE ai_outreach_queue
+      SET status = 'calling',
+          attempts = attempts + 1,
+          lease_token = $1,
+          lease_expires_at = $2::timestamptz,
+          last_attempt_at = $3::timestamptz,
+          updated_at = $3::timestamptz
+      WHERE id = $4 AND status = 'pending'
+      RETURNING *
+      `,
+      [leaseToken, leaseExpiresAt, now.toISOString(), item.id]
+    );
+    if (releaseClient) await client.query('COMMIT');
+    return upd.rows[0] || null;
+  } catch (err) {
+    if (releaseClient) await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    if (releaseClient) client.release();
+  }
+}
+
+async function releaseQueueLease(pool, queueItemId, leaseToken, { status = 'pending', error = '', retryAfterMs = 0, decrementAttempt = false, now = new Date() } = {}) {
+  if (!queueItemId) return;
+  const nextAttemptAt = retryAfterMs > 0 ? new Date(now.getTime() + retryAfterMs).toISOString() : null;
+  await pool.query(
+    `
+    UPDATE ai_outreach_queue
+    SET status = $1,
+        lease_token = '',
+        lease_expires_at = NULL,
+        last_error = $2,
+        next_attempt_at = $3::timestamptz,
+        attempts = CASE WHEN $4 THEN GREATEST(0, attempts - 1) ELSE attempts END,
+        updated_at = $5::timestamptz
+    WHERE id = $6 AND ($7 = '' OR lease_token = $7)
+    `,
+    [status, String(error || '').slice(0, 300), nextAttemptAt, Boolean(decrementAttempt), now.toISOString(), queueItemId, leaseToken || '']
+  );
+}
+
+/**
+ * Unified admission + credit reservation + dispatch pipeline for manual, run-next, and scheduler calls.
+ * Supports dependency injection via `deps` for deterministic offline testing with zero network access.
+ */
+export async function admitAndStartOutboundCall(pool, {
+  user,
+  ownerId,
+  settings,
+  clientId = null,
+  clientName = 'Lead',
+  clientPhone = '',
+  queueItemId = null,
+  leaseToken = '',
+  dispatchKey = null,
+  source = 'manual',
+  deps = {},
+  now = new Date(),
+}) {
+  const normalizedPhone = normalizePhone(clientPhone);
+  if (!normalizedPhone) {
+    if (queueItemId) {
+      await releaseQueueLease(pool, queueItemId, leaseToken, {
+        status: 'failed',
+        error: 'Missing phone number',
+        now,
+      });
+    }
+    return { ok: false, status: 400, code: 'missing_phone', error: 'Client phone number is required to place an AI call.' };
+  }
+
+  const effectiveOwnerId = ownerId || user?.id;
+  const billingUser = user?.id ? user : { id: effectiveOwnerId, role: 'agent', email: '' };
+  const isHd = settings.voiceEngine === 'hd';
+  const reserveRate = isHd ? CREDIT_COSTS.ai_call_hd_per_min : CREDIT_COSTS.ai_call_per_min;
+  const initialProvider = isHd ? 'iagent_voice_hd' : (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'simulation');
+  const maxConcurrentForOwner = Math.max(1, Math.min(10, Number(deps.ownerMaxConcurrent ?? settings.maxConcurrentCalls) || 1));
+  const globalMaxOverride = deps.globalMaxConcurrent ?? (process.env.AI_OUTREACH_GLOBAL_MAX_CONCURRENT ? Number(process.env.AI_OUTREACH_GLOBAL_MAX_CONCURRENT) : null);
+  const cpsOverride = deps.cpsLimit ?? (process.env.AI_OUTREACH_CPS_LIMIT ? Number(process.env.AI_OUTREACH_CPS_LIMIT) : null);
+  const callId = makeId('call');
+  const finalDispatchKey = dispatchKey || `${source}:${effectiveOwnerId}:${queueItemId || normalizedPhone}:${makeId('dk')}`;
+  const callLeaseToken = leaseToken || makeId('cl');
+  const leaseExpiresAt = new Date(now.getTime() + (deps.leaseMs || 300_000)).toISOString();
+
+  // Re-check opt-out immediately before slot admission (covers DNC/STOP during queue wait).
+  const optOutCheck = await pool.query(
+    `SELECT id, status FROM ai_outreach_queue
+     WHERE owner_id = $1 AND status = 'opted_out'
+       AND ((client_id = $2 AND $2 <> '') OR client_phone = $3 OR client_phone = $4)
+     LIMIT 1`,
+    [effectiveOwnerId, clientId || '', normalizedPhone, String(clientPhone).trim()]
+  );
+  if (optOutCheck.rowCount > 0) {
+    if (queueItemId) {
+      await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'opted_out', error: 'Recipient opted out', decrementAttempt: true, now });
+    }
+    return { ok: false, status: 409, code: 'opted_out', error: 'Recipient has opted out and cannot be dialed.' };
+  }
+
+  // Atomic admission control transaction (locks global row + owner settings row).
+  const client = typeof pool.connect === 'function' ? await pool.connect() : pool;
+  const releaseClient = client !== pool && typeof client?.release === 'function';
+  let slotAdmitted = false;
+
+  try {
+    if (releaseClient) await client.query('BEGIN');
+
+    // Lock global admission control row
+    await client.query(
+      `INSERT INTO ai_outreach_admission_control (id, global_max_concurrent, cps_limit, next_dispatch_at)
+       VALUES ('global', 10, 1, $1::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
+      [now.toISOString()]
+    );
+    const ctrlQ = await client.query(
+      `SELECT * FROM ai_outreach_admission_control WHERE id = 'global' FOR UPDATE`
+    );
+    const ctrl = ctrlQ.rows[0] || { global_max_concurrent: 10, cps_limit: 1, next_dispatch_at: now };
+    const globalMax = Math.max(1, Number(globalMaxOverride ?? ctrl.global_max_concurrent) || 10);
+    const cpsLimit = Math.max(0.1, Number(cpsOverride ?? ctrl.cps_limit) || 1);
+
+    // Lock owner row to serialize per-tenant concurrency & daily cap checks
+    await client.query(
+      `INSERT INTO ai_outreach_settings (owner_id, updated_at) VALUES ($1, NOW()) ON CONFLICT (owner_id) DO NOTHING`,
+      [effectiveOwnerId]
+    );
+    await client.query(`SELECT owner_id FROM ai_outreach_settings WHERE owner_id = $1 FOR UPDATE`, [effectiveOwnerId]);
+
+    // Check duplicate active call for same recipient under this owner
+    const dupRecipientQ = await client.query(
+      `SELECT id FROM ai_outreach_calls
+       WHERE owner_id = $1 AND status IN ('queued','ringing','in_progress','unknown')
+         AND (client_phone = $2 OR ($3 <> '' AND client_id = $3))
+       LIMIT 1`,
+      [effectiveOwnerId, normalizedPhone, clientId || '']
+    );
+    if (dupRecipientQ.rowCount > 0) {
+      if (releaseClient) await client.query('ROLLBACK');
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'pending', error: 'Recipient already has active call', decrementAttempt: true, retryAfterMs: 30_000, now });
+      }
+      return { ok: false, status: 409, code: 'recipient_busy', error: 'Recipient already has an active call in progress.' };
+    }
+
+    // Check per-tenant concurrency cap
+    const ownerActiveQ = await client.query(
+      `SELECT COUNT(*)::int AS count FROM ai_outreach_calls
+       WHERE owner_id = $1 AND status IN ('queued','ringing','in_progress','unknown')`,
+      [effectiveOwnerId]
+    );
+    const ownerActive = Number(ownerActiveQ.rows[0]?.count) || 0;
+    if (ownerActive >= maxConcurrentForOwner) {
+      if (releaseClient) await client.query('ROLLBACK');
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'pending', error: 'Tenant concurrency cap reached', decrementAttempt: true, retryAfterMs: 10_000, now });
+      }
+      return { ok: false, status: 429, code: 'tenant_concurrency_cap', error: `Concurrent call limit reached (${ownerActive}/${maxConcurrentForOwner}).`, retryAfterMs: 10_000 };
+    }
+
+    // Check global concurrency cap
+    const globalActiveQ = await client.query(
+      `SELECT COUNT(*)::int AS count FROM ai_outreach_calls
+       WHERE status IN ('queued','ringing','in_progress','unknown')`
+    );
+    const globalActive = Number(globalActiveQ.rows[0]?.count) || 0;
+    if (globalActive >= globalMax) {
+      if (releaseClient) await client.query('ROLLBACK');
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'pending', error: 'Global capacity cap reached', decrementAttempt: true, retryAfterMs: 10_000, now });
+      }
+      return { ok: false, status: 429, code: 'global_concurrency_cap', error: `Platform call capacity reached (${globalActive}/${globalMax}).`, retryAfterMs: 10_000 };
+    }
+
+    // Check per-owner daily cap
+    const dailyQ = await client.query(
+      `SELECT COUNT(*)::int AS count FROM ai_outreach_calls
+       WHERE owner_id = $1 AND created_at >= $2::timestamptz - INTERVAL '24 hours' AND status <> 'failed'`,
+      [effectiveOwnerId, now.toISOString()]
+    );
+    const dailyCount = Number(dailyQ.rows[0]?.count) || 0;
+    if (dailyCount >= settings.maxDailyCalls) {
+      if (releaseClient) await client.query('ROLLBACK');
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'pending', error: 'Daily call limit reached', decrementAttempt: true, retryAfterMs: 300_000, now });
+      }
+      return { ok: false, status: 429, code: 'daily_cap', error: `Daily call limit reached (${dailyCount}/${settings.maxDailyCalls}).` };
+    }
+
+    // Check global CPS spacing
+    const nextDispatchMs = new Date(ctrl.next_dispatch_at || now).getTime();
+    const nowMs = now.getTime();
+    if (nextDispatchMs > nowMs) {
+      const waitMs = nextDispatchMs - nowMs;
+      if (releaseClient) await client.query('ROLLBACK');
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'pending', error: 'CPS pacing', decrementAttempt: true, retryAfterMs: waitMs, now });
+      }
+      return { ok: false, status: 429, code: 'cps_limited', error: `Call initiation rate limited; retry in ${waitMs}ms.`, retryAfterMs: waitMs };
+    }
+
+    const stepMs = Math.ceil(1000 / cpsLimit);
+    await client.query(
+      `UPDATE ai_outreach_admission_control SET next_dispatch_at = $1::timestamptz, updated_at = $2::timestamptz WHERE id = 'global'`,
+      [new Date(nowMs + stepMs).toISOString(), now.toISOString()]
+    );
+
+    // Insert call slot row in 'queued' state with UNIQUE dispatch_key before calling external provider
+    await client.query(
+      `
+      INSERT INTO ai_outreach_calls (
+        id, owner_id, client_id, client_name, client_phone, provider, external_call_id,
+        dispatch_key, direction, status, duration_sec, recording_url, transcript, summary,
+        sentiment, next_action, extracted_data, reserved_credits, settlement_status,
+        lease_token, lease_expires_at, started_at, created_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,'',$7,'outbound','queued',0,'','[]'::jsonb,'','neutral','','{}'::jsonb,0,'reserving',$8,$9::timestamptz,$10::timestamptz,$10::timestamptz)
+      `,
+      [
+        callId,
+        effectiveOwnerId,
+        clientId || null,
+        clientName,
+        normalizedPhone,
+        initialProvider,
+        finalDispatchKey,
+        callLeaseToken,
+        leaseExpiresAt,
+        now.toISOString(),
+      ]
+    );
+    if (releaseClient) await client.query('COMMIT');
+    slotAdmitted = true;
+  } catch (err) {
+    if (releaseClient) await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23505') {
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'pending', error: 'Duplicate dispatch prevented', decrementAttempt: true, now });
+      }
+      return { ok: false, status: 409, code: 'duplicate_dispatch', error: 'Duplicate call dispatch prevented.' };
+    }
+    throw err;
+  } finally {
+    if (releaseClient) client.release();
+  }
+
+  // Reserve credits atomically after admission slot is secured (idempotent per callId).
+  const creditCheck = await consumeCredits(pool, billingUser, {
+    action: isHd ? (source === 'queue' || source === 'scheduler' ? 'ai_call_queue_hd' : 'ai_call_outbound_hd') : (source === 'queue' || source === 'scheduler' ? 'ai_call_queue' : 'ai_call_outbound'),
+    amount: reserveRate,
+    idempotencyKey: `call_reserve:${callId}`,
+    meta: { callId, clientName, clientPhone: normalizedPhone, voiceEngine: settings.voiceEngine, source },
+  });
+
+  if (!creditCheck.allowed) {
+    // Release slot immediately so concurrency isn't held by credit failures.
+    await pool.query(`DELETE FROM ai_outreach_calls WHERE id = $1`, [callId]);
+    if (queueItemId) {
+      await releaseQueueLease(pool, queueItemId, leaseToken, {
+        status: 'pending',
+        error: creditCheck.error || 'Insufficient credits',
+        decrementAttempt: true,
+        retryAfterMs: 60_000,
+        now,
+      });
+    }
+    return { ok: false, status: 402, code: 'insufficient_credits', error: creditCheck.error, billing: creditCheck.billing };
+  }
+
+  const reservedFromMonthly = Number(creditCheck.fromMonthly) || 0;
+  const reservedFromAddon = Number(creditCheck.fromAddon) || 0;
+  await pool.query(
+    `UPDATE ai_outreach_calls
+     SET reserved_credits = $1,
+         reserved_from_monthly = $2,
+         reserved_from_addon = $3,
+         settlement_status = 'reserved'
+     WHERE id = $4`,
+    [reserveRate, reservedFromMonthly, reservedFromAddon, callId]
+  );
+
+  // Invoke provider (dependency-injected in tests; never leaks network calls when injected)
+  const hdFn = deps.placeOpenAIRealtimeOutboundCall || placeOpenAIRealtimeOutboundCall;
+  const standardFn = deps.placeElevenLabsOutboundCall || placeElevenLabsOutboundCall;
+  const summarizeFn = deps.summarizeTranscript || summarizeTranscript;
+  const baseUrl = deps.baseUrl || getAppUrl();
+
+  let result;
+  try {
+    const useHdProvider =
+      isHd &&
+      (Boolean(deps.placeOpenAIRealtimeOutboundCall) ||
+        Boolean(process.env.OPENAI_API_KEY && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN));
+    result = useHdProvider
+      ? await hdFn({
+          callId,
+          toNumber: normalizedPhone,
+          fromNumber: settings.twilioFromNumber,
+          baseUrl,
+          recordCalls: settings.recordCalls,
+          settings,
+          clientName,
+          clientId,
+        })
+      : await standardFn({
+          callId,
+          settings,
+          toNumber: normalizedPhone,
+          clientName,
+          clientId,
+        });
+  } catch (err) {
+    const ambiguous = isAmbiguousProviderError(err);
+    if (ambiguous) {
+      // Timeout/network ambiguity after dispatch: DO NOT refund or retry blindly; hold for reconciliation.
+      await pool.query(
+        `UPDATE ai_outreach_calls
+         SET status = 'unknown',
+             settlement_status = 'pending_reconciliation',
+             reconcile_reason = $1
+         WHERE id = $2`,
+        [String(err?.message || 'Ambiguous provider timeout').slice(0, 300), callId]
+      );
+      if (queueItemId) {
+        await releaseQueueLease(pool, queueItemId, leaseToken, {
+          status: 'unknown',
+          error: `Needs reconciliation: ${err?.message || 'timeout'}`,
+          now,
+        });
+      }
+      return {
+        ok: false,
+        status: 504,
+        code: 'ambiguous_provider_timeout',
+        callId,
+        error: err?.message || 'Provider call timed out; held for reconciliation before retry.',
+      };
+    }
+
+    // Explicit pre-acceptance rejection (400/401/429/503): fail call, refund reservation idempotently, release queue item.
+    await pool.query(
+      `UPDATE ai_outreach_calls SET status = 'failed', ended_at = $1::timestamptz, reconcile_reason = $2 WHERE id = $3`,
+      [now.toISOString(), String(err?.message || 'Provider rejected').slice(0, 300), callId]
+    );
+    await settleCallCredits(pool, callId, { durationSec: 0, finalStatus: 'failed', user: billingUser });
+    if (queueItemId) {
+      const retryAfterMs = Number(err?.retryAfterMs) || (Number(err?.status) === 429 ? 30_000 : 15_000);
+      await releaseQueueLease(pool, queueItemId, leaseToken, {
+        status: 'pending',
+        error: err?.message || 'Provider rejected call',
+        retryAfterMs,
+        now,
+      });
+    }
+    return {
+      ok: false,
+      status: Number(err?.status) === 429 ? 429 : 502,
+      code: Number(err?.status) === 429 ? 'provider_rate_limited' : 'provider_rejected',
+      callId,
+      error: err?.message || 'Could not initiate outbound AI call.',
+    };
+  }
+
+  const finalTranscript = Array.isArray(result.transcript) ? result.transcript : [];
+  const summaryData =
+    finalTranscript.length > 0
+      ? await summarizeFn({
+          model: settings.openaiModel,
+          clientName,
+          transcript: finalTranscript,
+        })
+      : { summary: '', sentiment: 'neutral', nextAction: '', extractedData: {} };
+  const isDone = TERMINAL_CALL_STATUSES.has(String(result.status || '').toLowerCase());
+
+  await pool.query(
+    `
+    UPDATE ai_outreach_calls
+    SET provider = $1,
+        external_call_id = $2,
+        status = $3,
+        duration_sec = $4,
+        recording_url = $5,
+        transcript = $6::jsonb,
+        summary = $7,
+        sentiment = $8,
+        next_action = $9,
+        extracted_data = $10::jsonb,
+        ended_at = $11::timestamptz
+    WHERE id = $12
+    `,
+    [
+      result.provider || initialProvider,
+      String(result.externalCallId || ''),
+      result.status || 'ringing',
+      Math.max(0, Math.round(Number(result.durationSec) || 0)),
+      String(result.recordingUrl || ''),
+      JSON.stringify(finalTranscript),
+      summaryData.summary || '',
+      summaryData.sentiment || 'neutral',
+      summaryData.nextAction || '',
+      JSON.stringify(summaryData.extractedData || {}),
+      isDone ? now.toISOString() : null,
+      callId,
+    ]
+  );
+
+  if (queueItemId) {
+    await releaseQueueLease(pool, queueItemId, leaseToken, {
+      status: isDone ? (result.status === 'failed' ? 'failed' : 'completed') : 'calling',
+      error: '',
+      now,
+    });
+  } else if (clientId) {
+    await pool.query(
+      `
+      UPDATE ai_outreach_queue
+      SET status = $1, attempts = attempts + 1, last_attempt_at = $2::timestamptz, last_error = '', updated_at = $2::timestamptz
+      WHERE owner_id = $3 AND client_id = $4 AND status <> 'opted_out'
+      `,
+      [isDone ? 'completed' : 'calling', now.toISOString(), effectiveOwnerId, clientId]
+    );
+  }
+
+  let settlement = null;
+  if (isDone) {
+    settlement = await settleCallCredits(pool, callId, {
+      durationSec: Number(result.durationSec) || 0,
+      finalStatus: result.status,
+      user: billingUser,
+    });
+  }
+
+  return {
+    ok: true,
+    admitted: slotAdmitted,
+    call: { id: callId, dispatchKey: finalDispatchKey, ...result, ...summaryData, reservedCredits: reserveRate, settlement },
+  };
+}
+
+/**
+ * Core Twilio status webhook processor (exported for deterministic offline integration tests).
+ * Matches STRICTLY by external_call_id (never OR client_phone), deduplicates deliveries,
+ * enforces monotonic status progression, and idempotently settles call credits.
+ */
+export async function processTwilioStatusWebhook(pool, body = {}, deps = {}) {
+  const callSid = String(body.CallSid || '').trim();
+  const rawStatus = String(body.CallStatus || '').toLowerCase().trim();
+  const answeredBy = String(body.AnsweredBy || '').toLowerCase().trim();
+  const hasDurationField = body.CallDuration !== undefined && body.CallDuration !== null && String(body.CallDuration).trim() !== '';
+  const durationSec = Math.max(0, Math.round(Number(body.CallDuration || 0) || 0));
+  if (!callSid) return { ok: true, skipped: 'no_sid', matched: false };
+
+  const statusMap = {
+    queued: 'queued',
+    initiated: 'ringing',
+    ringing: 'ringing',
+    'in-progress': 'in_progress',
+    answered: 'in_progress',
+    completed: 'completed',
+    busy: 'no_answer',
+    'no-answer': 'no_answer',
+    failed: 'failed',
+    canceled: 'failed',
+  };
+  const isVoicemail = answeredBy.startsWith('machine') || answeredBy === 'fax';
+  const nextStatus = isVoicemail && rawStatus === 'completed' ? 'voicemail' : statusMap[rawStatus] || 'ringing';
+  const isDone = TERMINAL_CALL_STATUSES.has(nextStatus);
+  const eventKey = `${callSid}:${rawStatus}:${answeredBy}:${hasDurationField ? durationSec : 'na'}`;
+
+  const claim = await claimOutreachWebhookEvent(pool, { provider: 'twilio_status', eventKey, eventType: rawStatus });
+  if (!claim.claimed) {
+    return { ok: true, duplicate: true, matched: false, status: nextStatus, answeredBy: answeredBy || null };
+  }
+
+  try {
+    const client = typeof pool.connect === 'function' ? await pool.connect() : pool;
+    const releaseClient = client !== pool && typeof client?.release === 'function';
+    let callRow = null;
+    let transitioned = false;
+    let previousStatus = '';
+
+    try {
+      if (releaseClient) await client.query('BEGIN');
+      // STRICT match on external_call_id ONLY — prevents cross-tenant & historical call corruption.
+      const q = await client.query(
+        `SELECT * FROM ai_outreach_calls WHERE external_call_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [callSid]
+      );
+      if (!q.rowCount) {
+        if (releaseClient) await client.query('COMMIT');
+        await finishOutreachWebhookEvent(pool, { provider: 'twilio_status', eventKey, status: 'unmatched', summary: { callSid, rawStatus } });
+        return { ok: true, matched: false, status: nextStatus, answeredBy: answeredBy || null };
+      }
+      callRow = q.rows[0];
+      previousStatus = String(callRow.status || 'queued').toLowerCase();
+
+      if (!canTransitionCallStatus(previousStatus, nextStatus, { answeredBy })) {
+        if (releaseClient) await client.query('COMMIT');
+        await finishOutreachWebhookEvent(pool, {
+          provider: 'twilio_status',
+          eventKey,
+          status: 'ignored_out_of_order',
+          callId: callRow.id,
+          ownerId: callRow.owner_id,
+          summary: { previousStatus, nextStatus, durationSec },
+        });
+        return { ok: true, matched: true, ignoredOutOfOrder: true, status: previousStatus, answeredBy: answeredBy || null };
+      }
+
+      transitioned = previousStatus !== nextStatus;
+      const upd = await client.query(
+        `
+        UPDATE ai_outreach_calls
+        SET status = $1,
+            duration_sec = GREATEST(duration_sec, $2),
+            extracted_data = jsonb_set(COALESCE(extracted_data, '{}'::jsonb), '{answeredBy}', to_jsonb($3::text), true),
+            ended_at = CASE WHEN $4 THEN COALESCE(ended_at, NOW()) ELSE ended_at END
+        WHERE id = $5
+        RETURNING *
+        `,
+        [nextStatus, durationSec, answeredBy || 'unknown', isDone, callRow.id]
+      );
+      callRow = upd.rows[0] || callRow;
+      if (releaseClient) await client.query('COMMIT');
+    } catch (err) {
+      if (releaseClient) await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      if (releaseClient) client.release();
+    }
+
+    let settlement = null;
+    if (isDone && (nextStatus !== 'completed' || durationSec > 0 || hasDurationField)) {
+      settlement = await settleCallCredits(pool, callRow.id, {
+        durationSec: Math.max(durationSec, Number(callRow.duration_sec) || 0),
+        finalStatus: nextStatus,
+      });
+    }
+
+    if (transitioned && isDone) {
+      emitNotificationSafely(pool, {
+        userId: callRow.owner_id,
+        category: 'inbox',
+        eventType: `inbox.call_${nextStatus}`,
+        title: `AI call ${nextStatus.replace(/_/g, ' ')}: ${callRow.client_name || callRow.client_phone || 'Lead'}`,
+        body: callRow.duration_sec > 0 ? `Duration: ${Math.round(callRow.duration_sec)}s` : 'Open AI Outreach for details.',
+        deepLinkTab: 'ai_outreach',
+        deepLinkEntityType: 'call',
+        deepLinkEntityId: callRow.id,
+        severity: nextStatus === 'completed' ? 'success' : nextStatus === 'failed' ? 'warning' : 'info',
+      });
+    }
+
+    // Missed-Call Text-Back: ONLY on first transition into no_answer/voicemail, and NEVER if recipient opted out.
+    let missedCallSmsSent = false;
+    if (transitioned && (nextStatus === 'no_answer' || nextStatus === 'voicemail')) {
+      const optQ = await pool.query(
+        `SELECT 1 FROM ai_outreach_queue WHERE owner_id = $1 AND status = 'opted_out' AND (client_phone = $2 OR ($3 <> '' AND client_id = $3)) LIMIT 1`,
+        [callRow.owner_id, callRow.client_phone, callRow.client_id || '']
+      );
+      if (!optQ.rowCount) {
+        const stQ = await pool.query(`SELECT * FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`, [callRow.owner_id]);
+        if (stQ.rowCount > 0 && stQ.rows[0].auto_sms_enabled && callRow.client_phone) {
+          const settings = mapSettings(stQ.rows[0]);
+          const first = String(callRow.client_name || 'there').split(/\s+/)[0];
+          const textBody = `Hi ${first}, sorry I just missed you! This is ${settings.agentName} following up on your coverage request. Is later today or tomorrow easier for a quick 5-minute chat? Reply STOP to opt out.`;
+          const smsFn = deps.sendTwilioSms || sendTwilioSms;
+          try {
+            const sent = await smsFn({
+              fromNumber: settings.twilioFromNumber,
+              toNumber: callRow.client_phone,
+              body: textBody,
+            });
+            await pool.query(
+              `INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id) VALUES ($1,$2,$3,$4,$5,'outbound',$6,TRUE,$7,$8)`,
+              [makeId('msg'), callRow.owner_id, callRow.client_id, callRow.client_name, callRow.client_phone, textBody, sent.status, sent.externalMessageId]
+            );
+            missedCallSmsSent = true;
+          } catch {
+            // Do not fail Twilio status webhook on SMS error
+          }
+        }
+      }
+    }
+
+    await finishOutreachWebhookEvent(pool, {
+      provider: 'twilio_status',
+      eventKey,
+      status: 'processed',
+      callId: callRow.id,
+      ownerId: callRow.owner_id,
+      summary: { previousStatus, nextStatus, transitioned, durationSec: callRow.duration_sec, settlement, missedCallSmsSent },
+    });
+
+    return { ok: true, matched: true, transitioned, status: nextStatus, answeredBy: answeredBy || null, settlement, missedCallSmsSent };
+  } catch (err) {
+    await finishOutreachWebhookEvent(pool, { provider: 'twilio_status', eventKey, status: 'failed', summary: { error: err?.message } });
+    throw err;
+  }
+}
+
+/**
+ * Core inbound Twilio SMS webhook processor (exported for offline tests).
+ * Routes strictly by destination number (`To`) — never falls back to "most recently updated owner".
+ */
+export async function processTwilioSmsWebhook(pool, body = {}, deps = {}) {
+  const from = normalizePhone(body.From);
+  const to = normalizePhone(body.To);
+  const text = String(body.Body || '').trim();
+  const messageSid = String(body.MessageSid || '').trim();
+  if (!from || !text) return { ok: true, skipped: 'missing_from_or_body' };
+  if (!to) return { ok: true, skipped: 'missing_destination_number', matched: false };
+
+  if (messageSid) {
+    const claim = await claimOutreachWebhookEvent(pool, { provider: 'twilio_sms', eventKey: messageSid, eventType: 'inbound_sms' });
+    if (!claim.claimed) return { ok: true, duplicate: true, matched: false };
+  }
+
+  try {
+    // Route strictly by destination number (match normalized or raw).
+    const allEnabled = await pool.query(
+      `SELECT * FROM ai_outreach_settings WHERE enabled = TRUE AND twilio_from_number <> ''`
+    );
+    const matches = allEnabled.rows.filter((r) => normalizePhone(r.twilio_from_number) === to);
+    if (matches.length !== 1) {
+      if (messageSid) {
+        await finishOutreachWebhookEvent(pool, {
+          provider: 'twilio_sms',
+          eventKey: messageSid,
+          status: matches.length === 0 ? 'unmatched_number' : 'ambiguous_number',
+          summary: { to, from, matchCount: matches.length },
+        });
+      }
+      return { ok: true, matched: false, reason: matches.length === 0 ? 'unmatched_destination' : 'ambiguous_destination' };
+    }
+
+    const ownerRow = matches[0];
+    const settings = mapSettings(ownerRow);
+    const ownerId = ownerRow.owner_id;
+
+    const leadQ = await pool.query(
+      `SELECT client_id, client_name, client_phone FROM ai_outreach_queue WHERE owner_id = $1 AND (client_phone = $2 OR client_phone = $3) LIMIT 1`,
+      [ownerId, from, String(body.From || '').trim()]
+    );
+    const clientId = leadQ.rows[0]?.client_id || null;
+    const clientName = leadQ.rows[0]?.client_name || from;
+
+    await pool.query(
+      `
+      INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id)
+      VALUES ($1,$2,$3,$4,$5,'inbound',$6,FALSE,'received',$7)
+      `,
+      [makeId('msg'), ownerId, clientId, clientName, from, text, messageSid]
+    );
+
+    emitNotificationSafely(pool, {
+      userId: ownerId,
+      category: 'inbox',
+      eventType: 'inbox.sms_inbound',
+      title: `New SMS from ${clientName}`,
+      body: text.slice(0, 180),
+      deepLinkTab: 'funnels',
+      deepLinkEntityType: 'thread',
+      deepLinkEntityId: from,
+      severity: 'info',
+      meta: { subTab: 'inbox' },
+    });
+
+    if (/^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(text)) {
+      await pool.query(
+        `UPDATE ai_outreach_queue SET status = 'opted_out', lease_token = '', lease_expires_at = NULL, updated_at = NOW()
+         WHERE owner_id = $1 AND (client_phone = $2 OR client_phone = $3)`,
+        [ownerId, from, String(body.From || '').trim()]
+      );
+      if (messageSid) {
+        await finishOutreachWebhookEvent(pool, { provider: 'twilio_sms', eventKey: messageSid, status: 'processed', ownerId, summary: { optedOut: true } });
+      }
+      return { ok: true, matched: true, ownerId, optedOut: true };
+    }
+
+    let autoReplied = false;
+    if (settings.autoSmsEnabled) {
+      const optQ = await pool.query(
+        `SELECT 1 FROM ai_outreach_queue WHERE owner_id = $1 AND status = 'opted_out' AND (client_phone = $2 OR client_phone = $3) LIMIT 1`,
+        [ownerId, from, String(body.From || '').trim()]
+      );
+      if (!optQ.rowCount) {
+        const histQ = await pool.query(
+          `SELECT direction, body FROM ai_outreach_messages WHERE owner_id = $1 AND client_phone = $2 ORDER BY created_at ASC LIMIT 20`,
+          [ownerId, from]
+        );
+        const draftFn = deps.generateSmsDraft || generateSmsDraft;
+        const smsFn = deps.sendTwilioSms || sendTwilioSms;
+        const reply = await draftFn({
+          model: settings.openaiModel,
+          settings,
+          clientName,
+          history: histQ.rows,
+          inboundText: text,
+        });
+        const sent = await smsFn({
+          fromNumber: settings.twilioFromNumber,
+          toNumber: from,
+          body: reply,
+        });
+        await pool.query(
+          `
+          INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id)
+          VALUES ($1,$2,$3,$4,$5,'outbound',$6,TRUE,$7,$8)
+          `,
+          [makeId('msg'), ownerId, clientId, clientName, from, reply, sent.status, sent.externalMessageId]
+        );
+        autoReplied = true;
+      }
+    }
+
+    if (messageSid) {
+      await finishOutreachWebhookEvent(pool, { provider: 'twilio_sms', eventKey: messageSid, status: 'processed', ownerId, summary: { autoReplied } });
+    }
+    return { ok: true, matched: true, ownerId, autoReplied };
+  } catch (err) {
+    if (messageSid) {
+      await finishOutreachWebhookEvent(pool, { provider: 'twilio_sms', eventKey: messageSid, status: 'failed', summary: { error: err?.message } });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Core ElevenLabs post-call webhook processor (exported for offline tests).
+ */
+export async function processElevenLabsWebhook(pool, body = {}, deps = {}) {
+  const payload = body?.data || body || {};
+  const externalId = String(payload.conversation_id || payload.call_id || '').trim();
+  if (!externalId) return { ok: false, status: 400, error: 'Missing conversation_id.' };
+
+  const durationSec = Math.max(0, Math.round(Number(payload.metadata?.call_duration_secs || payload.duration_sec || 0) || 0));
+  const eventKey = String(body?.event_id || `${externalId}:${payload.status || 'completed'}:${durationSec}`);
+  const claim = await claimOutreachWebhookEvent(pool, { provider: 'elevenlabs', eventKey, eventType: String(payload.status || 'completed') });
+  if (!claim.claimed) return { ok: true, matched: false, duplicate: true };
+
+  try {
+    const existing = await pool.query(
+      `SELECT * FROM ai_outreach_calls WHERE external_call_id = $1 LIMIT 1`,
+      [externalId]
+    );
+    if (!existing.rowCount) {
+      await finishOutreachWebhookEvent(pool, { provider: 'elevenlabs', eventKey, status: 'unmatched', summary: { externalId } });
+      return { ok: true, matched: false };
+    }
+
+    const row = existing.rows[0];
+    const stQ = await pool.query('SELECT * FROM ai_outreach_settings WHERE owner_id = $1', [row.owner_id]);
+    const settings = mapSettings(stQ.rows[0]);
+    const transcript = Array.isArray(payload.transcript)
+      ? payload.transcript.map((t) => ({
+          role: t.role === 'user' || t.role === 'client' ? 'client' : 'agent',
+          text: String(t.message || t.text || ''),
+          ts: t.time_in_call_secs ? `+${t.time_in_call_secs}s` : new Date().toISOString(),
+        }))
+      : row.transcript || [];
+    const finalDuration = Math.max(Number(row.duration_sec) || 0, durationSec);
+    const recordingUrl = String(payload.recording_url || row.recording_url || '');
+    const summarizeFn = deps.summarizeTranscript || summarizeTranscript;
+    const summaryData = await summarizeFn({
+      model: settings.openaiModel,
+      clientName: row.client_name,
+      transcript,
+    });
+    const nextStatus = String(payload.status || 'completed').toLowerCase() === 'failed' ? 'failed' : 'completed';
+    const transitioned = !TERMINAL_CALL_STATUSES.has(String(row.status || '').toLowerCase());
+
+    await pool.query(
+      `
+      UPDATE ai_outreach_calls
+      SET status = CASE WHEN status IN ('voicemail') THEN status ELSE $1 END,
+          duration_sec = GREATEST(duration_sec, $2),
+          recording_url = $3,
+          transcript = $4::jsonb,
+          summary = $5,
+          sentiment = $6,
+          next_action = $7,
+          extracted_data = $8::jsonb,
+          ended_at = COALESCE(ended_at, NOW())
+      WHERE id = $9
+      `,
+      [
+        nextStatus,
+        finalDuration,
+        recordingUrl,
+        JSON.stringify(transcript),
+        summaryData.summary,
+        summaryData.sentiment,
+        summaryData.nextAction,
+        JSON.stringify(summaryData.extractedData),
+        row.id,
+      ]
+    );
+
+    const settlement = await settleCallCredits(pool, row.id, {
+      durationSec: finalDuration,
+      finalStatus: nextStatus,
+    });
+
+    if (transitioned) {
+      emitNotificationSafely(pool, {
+        userId: row.owner_id,
+        category: 'inbox',
+        eventType: 'inbox.call_completed',
+        title: `AI call completed: ${row.client_name || row.client_phone || 'Lead'}`,
+        body: summaryData.summary ? String(summaryData.summary).slice(0, 180) : `Duration: ${finalDuration}s`,
+        deepLinkTab: 'ai_outreach',
+        deepLinkEntityType: 'call',
+        deepLinkEntityId: row.id,
+        severity: 'success',
+      });
+    }
+
+    await finishOutreachWebhookEvent(pool, {
+      provider: 'elevenlabs',
+      eventKey,
+      status: 'processed',
+      callId: row.id,
+      ownerId: row.owner_id,
+      summary: { durationSec: finalDuration, settlement },
+    });
+
+    return { ok: true, matched: true, settlement };
+  } catch (err) {
+    await finishOutreachWebhookEvent(pool, { provider: 'elevenlabs', eventKey, status: 'failed', summary: { error: err?.message } });
+    throw err;
+  }
 }
 
 const aiHits = new Map();
@@ -464,7 +1679,7 @@ function aiRateLimit(req, res, next) {
   next();
 }
 
-export function mountAiOutreach(app, pool, requireDb, requireAuth) {
+export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
   const guard = [requireDb, requireAuth, requireProAccess(pool)];
 
   async function loadSettings(ownerId) {
@@ -521,8 +1736,8 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           elevenlabs_agent_id, elevenlabs_phone_number_id, elevenlabs_voice_id,
           twilio_from_number, agent_name, agent_persona, sms_template_first_touch,
           calling_hours_start, calling_hours_end, timezone,
-          max_daily_calls, max_attempts_per_lead, record_calls, voice_engine, hd_voice, updated_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
+          max_daily_calls, max_attempts_per_lead, max_concurrent_calls, record_calls, voice_engine, hd_voice, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,NOW())
         ON CONFLICT (owner_id) DO UPDATE SET
           enabled = EXCLUDED.enabled,
           auto_dial_enabled = EXCLUDED.auto_dial_enabled,
@@ -542,6 +1757,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           timezone = EXCLUDED.timezone,
           max_daily_calls = EXCLUDED.max_daily_calls,
           max_attempts_per_lead = EXCLUDED.max_attempts_per_lead,
+          max_concurrent_calls = EXCLUDED.max_concurrent_calls,
           record_calls = EXCLUDED.record_calls,
           voice_engine = EXCLUDED.voice_engine,
           hd_voice = EXCLUDED.hd_voice,
@@ -567,6 +1783,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           String(b.timezone || 'America/New_York'),
           Math.max(1, Math.min(500, Number(b.maxDailyCalls) || 25)),
           Math.max(1, Math.min(10, Number(b.maxAttemptsPerLead) || 3)),
+          Math.max(1, Math.min(10, Number(b.maxConcurrentCalls) || 1)),
           b.recordCalls !== false,
           b.voiceEngine === 'hd' ? 'hd' : 'standard',
           String(b.hdVoice || 'marin').trim(),
@@ -681,101 +1898,32 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
     }
   });
 
-  async function runOutboundCallForLead({ ownerId, settings, clientId, clientName, clientPhone }) {
-    const callId = makeId('call');
-    const baseUrl = getAppUrl();
-    const result =
-      settings.voiceEngine === 'hd' && process.env.OPENAI_API_KEY && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
-        ? await placeOpenAIRealtimeOutboundCall({
-            callId,
-            toNumber: clientPhone,
-            fromNumber: settings.twilioFromNumber,
-            baseUrl,
-            recordCalls: settings.recordCalls,
-          })
-        : await placeElevenLabsOutboundCall({
-            settings,
-            toNumber: clientPhone,
-            clientName,
-            clientId,
-          });
-    const summaryData =
-      result.transcript.length > 0
-        ? await summarizeTranscript({
-            model: settings.openaiModel,
-            clientName,
-            transcript: result.transcript,
-          })
-        : { summary: '', sentiment: 'neutral', nextAction: '', extractedData: {} };
-
-    await pool.query(
-      `
-      INSERT INTO ai_outreach_calls (
-        id, owner_id, client_id, client_name, client_phone, provider, external_call_id,
-        direction, status, duration_sec, recording_url, transcript, summary, sentiment,
-        next_action, extracted_data, ended_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,'outbound',$8,$9,$10,$11::jsonb,$12,$13,$14,$15::jsonb,$16)
-      `,
-      [
-        callId,
-        ownerId,
-        clientId || null,
-        clientName,
-        clientPhone,
-        result.provider,
-        result.externalCallId,
-        result.status,
-        result.durationSec,
-        result.recordingUrl,
-        JSON.stringify(result.transcript),
-        summaryData.summary,
-        summaryData.sentiment,
-        summaryData.nextAction,
-        JSON.stringify(summaryData.extractedData),
-        result.status === 'completed' ? new Date() : null,
-      ]
-    );
-
-    if (clientId) {
-      await pool.query(
-        `
-        UPDATE ai_outreach_queue
-        SET status = $1, attempts = attempts + 1, last_attempt_at = NOW(), last_error = '', updated_at = NOW()
-        WHERE owner_id = $2 AND client_id = $3
-        `,
-        [result.status === 'completed' ? 'completed' : 'calling', ownerId, clientId]
-      );
-    }
-
-    return { id: callId, ...result, ...summaryData };
-  }
-
   app.post('/api/ai-outreach/calls/outbound', ...guard, aiRateLimit, async (req, res) => {
     try {
       const settings = await loadSettings(req.user.id);
       const clientId = req.body?.clientId ? String(req.body.clientId) : null;
       const clientName = String(req.body?.clientName || 'Lead').trim();
       const clientPhone = String(req.body?.clientPhone || '').trim();
-      if (!clientPhone) {
-        return res.status(400).json({ error: 'Client phone number is required to place an AI call.' });
-      }
-      const callCost = settings.voiceEngine === 'hd' ? CREDIT_COSTS.ai_call_hd_per_min : CREDIT_COSTS.ai_call_per_min;
-      const creditCheck = await consumeCredits(pool, req.user, {
-        action: settings.voiceEngine === 'hd' ? 'ai_call_outbound_hd' : 'ai_call_outbound',
-        amount: callCost,
-        meta: { clientName, clientPhone, voiceEngine: settings.voiceEngine },
-      });
-      if (!creditCheck.allowed) {
-        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
-      }
-      const call = await runOutboundCallForLead({
+      const outcome = await admitAndStartOutboundCall(pool, {
+        user: req.user,
         ownerId: req.user.id,
         settings,
         clientId,
         clientName,
         clientPhone,
+        source: 'manual',
+        dispatchKey: req.headers['idempotency-key'] ? `manual:${req.user.id}:${String(req.headers['idempotency-key']).trim()}` : null,
+        deps,
       });
-      return res.json({ call });
+      if (!outcome.ok) {
+        return res.status(outcome.status || 400).json({
+          error: outcome.error,
+          code: outcome.code,
+          ...(outcome.billing ? { billing: outcome.billing } : {}),
+          ...(outcome.retryAfterMs ? { retryAfterMs: outcome.retryAfterMs } : {}),
+        });
+      }
+      return res.json({ call: outcome.call });
     } catch (err) {
       console.error('[ai-outreach/calls/outbound]', err);
       return res.status(502).json({ error: err.message || 'Could not initiate outbound AI call.' });
@@ -785,42 +1933,36 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
   app.post('/api/ai-outreach/queue/run-next', ...guard, aiRateLimit, async (req, res) => {
     try {
       const settings = await loadSettings(req.user.id);
-      const q = await pool.query(
-        `
-        SELECT * FROM ai_outreach_queue
-        WHERE owner_id = $1 AND status = 'pending' AND attempts < $2
-        ORDER BY created_at ASC
-        LIMIT 1
-        `,
-        [req.user.id, settings.maxAttemptsPerLead]
-      );
-      if (!q.rowCount) {
-        return res.json({ ok: true, message: 'No pending leads in the queue.', call: null });
-      }
-      const item = q.rows[0];
-      if (!item.client_phone) {
-        await pool.query(
-          `UPDATE ai_outreach_queue SET status = 'failed', last_error = 'Missing phone number', updated_at = NOW() WHERE id = $1`,
-          [item.id]
-        );
-        return res.status(400).json({ error: `${item.client_name} is missing a phone number.` });
-      }
-      const creditCheck = await consumeCredits(pool, req.user, {
-        action: 'ai_call_queue',
-        amount: CREDIT_COSTS.ai_call_per_min,
-        meta: { clientName: item.client_name, clientPhone: item.client_phone },
+      const item = await claimNextQueueLead(pool, {
+        ownerId: req.user.id,
+        maxAttempts: settings.maxAttemptsPerLead,
       });
-      if (!creditCheck.allowed) {
-        return res.status(402).json({ error: creditCheck.error, billing: creditCheck.billing });
+      if (!item) {
+        return res.json({ ok: true, message: 'No eligible pending leads in the queue.', call: null });
       }
-      const call = await runOutboundCallForLead({
+      const outcome = await admitAndStartOutboundCall(pool, {
+        user: req.user,
         ownerId: req.user.id,
         settings,
         clientId: item.client_id,
         clientName: item.client_name,
         clientPhone: item.client_phone,
+        queueItemId: item.id,
+        leaseToken: item.lease_token,
+        dispatchKey: `queue:${item.id}:att:${item.attempts}`,
+        source: 'queue',
+        deps,
       });
-      return res.json({ ok: true, call });
+      if (!outcome.ok) {
+        return res.status(outcome.status || 400).json({
+          ok: false,
+          error: outcome.error,
+          code: outcome.code,
+          ...(outcome.billing ? { billing: outcome.billing } : {}),
+          ...(outcome.retryAfterMs ? { retryAfterMs: outcome.retryAfterMs } : {}),
+        });
+      }
+      return res.json({ ok: true, call: outcome.call });
     } catch (err) {
       console.error('[ai-outreach/queue/run-next]', err);
       return res.status(502).json({ error: err.message || 'Failed to run next queue item.' });
@@ -882,7 +2024,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
         `
         UPDATE ai_outreach_calls
         SET status = $1,
-            duration_sec = $2,
+            duration_sec = GREATEST(duration_sec, $2),
             transcript = $3::jsonb,
             summary = $4,
             sentiment = $5,
@@ -893,7 +2035,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
         RETURNING *
         `,
         [
-          nextStatus,
+          canTransitionCallStatus(row.status, nextStatus) ? nextStatus : row.status,
           Math.max(0, Math.round(durationSec)),
           JSON.stringify(transcript),
           summaryData.summary,
@@ -904,7 +2046,14 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           row.id,
         ]
       );
-      return updated.rows[0] || row;
+      const saved = updated.rows[0] || row;
+      if (isDone) {
+        await settleCallCredits(pool, saved.id, {
+          durationSec: Number(saved.duration_sec) || Math.max(0, Math.round(durationSec)),
+          finalStatus: saved.status,
+        });
+      }
+      return saved;
     } catch (err) {
       console.error('[ai-outreach/sync]', err.message);
       return row;
@@ -1417,67 +2566,12 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
   app.post('/api/ai-outreach/webhooks/elevenlabs', requireDb, async (req, res) => {
     try {
       const secret = process.env.AI_OUTREACH_WEBHOOK_SECRET;
-      if (secret && req.headers['x-webhook-secret'] !== secret) {
+      if (secret && !verifySharedWebhookSecret(req.headers['x-webhook-secret'], secret)) {
         return res.status(401).json({ error: 'Invalid webhook secret.' });
       }
-      const payload = req.body?.data || req.body || {};
-      const externalId = String(payload.conversation_id || payload.call_id || '');
-      if (!externalId) return res.status(400).json({ error: 'Missing conversation_id.' });
-
-      const existing = await pool.query(
-        `SELECT * FROM ai_outreach_calls WHERE external_call_id = $1 LIMIT 1`,
-        [externalId]
-      );
-      if (!existing.rowCount) return res.json({ ok: true, matched: false });
-
-      const row = existing.rows[0];
-      const settings = await loadSettings(row.owner_id);
-      const transcript = Array.isArray(payload.transcript)
-        ? payload.transcript.map((t) => ({
-            role: t.role === 'user' || t.role === 'client' ? 'client' : 'agent',
-            text: String(t.message || t.text || ''),
-            ts: t.time_in_call_secs ? `+${t.time_in_call_secs}s` : new Date().toISOString(),
-          }))
-        : row.transcript || [];
-      const durationSec = Number(payload.metadata?.call_duration_secs || payload.duration_sec || row.duration_sec || 0);
-      const recordingUrl = String(payload.recording_url || row.recording_url || '');
-      const summaryData = await summarizeTranscript({
-        model: settings.openaiModel,
-        clientName: row.client_name,
-        transcript,
-      });
-
-      await pool.query(
-        `
-        UPDATE ai_outreach_calls
-        SET status = 'completed', duration_sec = $1, recording_url = $2,
-            transcript = $3::jsonb, summary = $4, sentiment = $5,
-            next_action = $6, extracted_data = $7::jsonb, ended_at = NOW()
-        WHERE id = $8
-        `,
-        [
-          durationSec,
-          recordingUrl,
-          JSON.stringify(transcript),
-          summaryData.summary,
-          summaryData.sentiment,
-          summaryData.nextAction,
-          JSON.stringify(summaryData.extractedData),
-          row.id,
-        ]
-      );
-      emitNotificationSafely(pool, {
-        userId: row.owner_id,
-        category: 'inbox',
-        eventType: 'inbox.call_completed',
-        title: `AI call completed: ${row.client_name || row.client_phone || 'Lead'}`,
-        body: summaryData.summary ? String(summaryData.summary).slice(0, 180) : `Duration: ${durationSec}s`,
-        deepLinkTab: 'ai_outreach',
-        deepLinkEntityType: 'call',
-        deepLinkEntityId: row.id,
-        severity: 'success',
-      });
-      return res.json({ ok: true, matched: true });
+      const result = await processElevenLabsWebhook(pool, req.body || {}, deps);
+      if (result.status === 400) return res.status(400).json({ error: result.error });
+      return res.json(result);
     } catch (err) {
       console.error('[ai-outreach/webhooks/elevenlabs]', err);
       return res.status(500).json({ error: 'Webhook processing failed.' });
@@ -1676,163 +2770,34 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
   // Real-time webhook for Twilio call status events (ringing, answered, completed, no-answer, busy, voicemail)
   app.post('/api/ai-outreach/webhooks/twilio-status', requireDb, async (req, res) => {
     try {
-      const b = req.body || {};
-      const callSid = String(b.CallSid || '').trim();
-      const rawStatus = String(b.CallStatus || '').toLowerCase();
-      const answeredBy = String(b.AnsweredBy || '').toLowerCase();
-      const durationSec = Number(b.CallDuration || 0);
-      if (!callSid) return res.status(200).json({ ok: true, skipped: 'no_sid' });
-
-      const statusMap = {
-        queued: 'queued',
-        initiated: 'ringing',
-        ringing: 'ringing',
-        'in-progress': 'in_progress',
-        answered: 'in_progress',
-        completed: 'completed',
-        busy: 'no_answer',
-        'no-answer': 'no_answer',
-        failed: 'failed',
-        canceled: 'failed',
-      };
-      const isVoicemail = answeredBy.startsWith('machine') || answeredBy === 'fax';
-      const nextStatus = isVoicemail && rawStatus === 'completed' ? 'voicemail' : statusMap[rawStatus] || 'ringing';
-      const isDone = ['completed', 'no_answer', 'failed', 'voicemail'].includes(nextStatus);
-
-      const q = await pool.query(
-        `
-        UPDATE ai_outreach_calls
-        SET status = $1,
-            duration_sec = CASE WHEN $2 > 0 THEN $2 ELSE duration_sec END,
-            extracted_data = jsonb_set(COALESCE(extracted_data, '{}'::jsonb), '{answeredBy}', to_jsonb($3::text), true),
-            ended_at = CASE WHEN $4 THEN COALESCE(ended_at, NOW()) ELSE ended_at END
-        WHERE external_call_id = $5 OR client_phone = $6
-        RETURNING id, owner_id, client_id, client_name, client_phone
-        `,
-        [nextStatus, Math.round(durationSec), answeredBy || 'unknown', isDone, callSid, String(b.To || '').trim()]
-      );
-
-      if (q.rowCount > 0 && isDone) {
-        const callRow = q.rows[0];
-        emitNotificationSafely(pool, {
-          userId: callRow.owner_id,
-          category: 'inbox',
-          eventType: `inbox.call_${nextStatus}`,
-          title: `AI call ${nextStatus.replace(/_/g, ' ')}: ${callRow.client_name || callRow.client_phone || 'Lead'}`,
-          body: durationSec > 0 ? `Duration: ${Math.round(durationSec)}s` : 'Open AI Outreach for details.',
-          deepLinkTab: 'ai_outreach',
-          deepLinkEntityType: 'call',
-          deepLinkEntityId: callRow.id,
-          severity: nextStatus === 'completed' ? 'success' : nextStatus === 'failed' ? 'warning' : 'info',
-        });
-      }
-
-      // Missed-Call Text-Back (fires only when auto_sms_enabled master override is ON)
-      if (q.rowCount > 0 && (nextStatus === 'no_answer' || nextStatus === 'voicemail')) {
-        const callRow = q.rows[0];
-        const stQ = await pool.query(`SELECT * FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`, [callRow.owner_id]);
-        if (stQ.rowCount > 0 && stQ.rows[0].auto_sms_enabled && callRow.client_phone) {
-          const settings = mapSettings(stQ.rows[0]);
-          const first = String(callRow.client_name || 'there').split(/\s+/)[0];
-          const textBody = `Hi ${first}, sorry I just missed you! This is ${settings.agentName} following up on your coverage request. Is later today or tomorrow easier for a quick 5-minute chat? Reply STOP to opt out.`;
-          try {
-            const sent = await sendTwilioSms({
-              fromNumber: settings.twilioFromNumber,
-              toNumber: callRow.client_phone,
-              body: textBody,
-            });
-            await pool.query(
-              `INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id) VALUES ($1,$2,$3,$4,$5,'outbound',$6,TRUE,$7,$8)`,
-              [makeId('msg'), callRow.owner_id, callRow.client_id, callRow.client_name, callRow.client_phone, textBody, sent.status, sent.externalMessageId]
-            );
-          } catch {
-            // Do not fail Twilio status webhook on SMS error
-          }
+      const authToken = deps.twilioAuthToken ?? process.env.TWILIO_AUTH_TOKEN;
+      if (authToken && process.env.ALLOW_UNSIGNED_WEBHOOKS !== 'true') {
+        const sig = req.headers['x-twilio-signature'];
+        const fullUrl = deps.twilioWebhookUrl || `${getAppUrl()}${req.originalUrl || '/api/ai-outreach/webhooks/twilio-status'}`;
+        if (!verifyTwilioSignature(fullUrl, req.body || {}, authToken, sig)) {
+          return res.status(401).json({ error: 'Invalid Twilio webhook signature.' });
         }
       }
-
-      return res.status(200).json({ ok: true, matched: q.rowCount > 0, status: nextStatus, answeredBy: answeredBy || null });
+      const result = await processTwilioStatusWebhook(pool, req.body || {}, deps);
+      return res.status(200).json(result);
     } catch (err) {
       console.error('[ai-outreach/webhooks/twilio-status]', err.message);
       return res.status(200).json({ ok: false });
     }
   });
 
-  // Real-time inbound SMS webhook (Twilio) with automatic OpenAI reply
+  // Real-time inbound SMS webhook (Twilio) routed strictly by destination number (`To`)
   app.post('/api/ai-outreach/webhooks/twilio-sms', requireDb, async (req, res) => {
     try {
-      const from = String(req.body?.From || '').trim();
-      const body = String(req.body?.Body || '').trim();
-      if (!from || !body) return res.status(200).send('<Response></Response>');
-
-      const ownerQ = await pool.query(
-        `SELECT * FROM ai_outreach_settings WHERE enabled = TRUE ORDER BY updated_at DESC LIMIT 1`
-      );
-      if (!ownerQ.rowCount) return res.status(200).send('<Response></Response>');
-      const settings = mapSettings(ownerQ.rows[0]);
-      const ownerId = ownerQ.rows[0].owner_id;
-
-      const leadQ = await pool.query(
-        `SELECT client_id, client_name FROM ai_outreach_queue WHERE owner_id = $1 AND client_phone = $2 LIMIT 1`,
-        [ownerId, from]
-      );
-      const clientId = leadQ.rows[0]?.client_id || null;
-      const clientName = leadQ.rows[0]?.client_name || from;
-
-      await pool.query(
-        `
-        INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id)
-        VALUES ($1,$2,$3,$4,$5,'inbound',$6,FALSE,'received',$7)
-        `,
-        [makeId('msg'), ownerId, clientId, clientName, from, body, String(req.body?.MessageSid || '')]
-      );
-
-      emitNotificationSafely(pool, {
-        userId: ownerId,
-        category: 'inbox',
-        eventType: 'inbox.sms_inbound',
-        title: `New SMS from ${clientName}`,
-        body: body.slice(0, 180),
-        deepLinkTab: 'funnels',
-        deepLinkEntityType: 'thread',
-        deepLinkEntityId: from,
-        severity: 'info',
-        meta: { subTab: 'inbox' },
-      });
-
-      if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(body)) {
-        await pool.query(
-          `UPDATE ai_outreach_queue SET status = 'opted_out', updated_at = NOW() WHERE owner_id = $1 AND client_phone = $2`,
-          [ownerId, from]
-        );
-        return res.status(200).type('text/xml').send('<Response></Response>');
+      const authToken = deps.twilioAuthToken ?? process.env.TWILIO_AUTH_TOKEN;
+      if (authToken && process.env.ALLOW_UNSIGNED_WEBHOOKS !== 'true') {
+        const sig = req.headers['x-twilio-signature'];
+        const fullUrl = deps.twilioSmsWebhookUrl || `${getAppUrl()}${req.originalUrl || '/api/ai-outreach/webhooks/twilio-sms'}`;
+        if (!verifyTwilioSignature(fullUrl, req.body || {}, authToken, sig)) {
+          return res.status(401).type('text/xml').send('<Response></Response>');
+        }
       }
-
-      if (settings.autoSmsEnabled) {
-        const histQ = await pool.query(
-          `SELECT direction, body FROM ai_outreach_messages WHERE owner_id = $1 AND client_phone = $2 ORDER BY created_at ASC LIMIT 20`,
-          [ownerId, from]
-        );
-        const reply = await generateSmsDraft({
-          model: settings.openaiModel,
-          settings,
-          clientName,
-          history: histQ.rows,
-          inboundText: body,
-        });
-        const sent = await sendTwilioSms({
-          fromNumber: settings.twilioFromNumber,
-          toNumber: from,
-          body: reply,
-        });
-        await pool.query(
-          `
-          INSERT INTO ai_outreach_messages (id, owner_id, client_id, client_name, client_phone, direction, body, ai_generated, status, external_message_id)
-          VALUES ($1,$2,$3,$4,$5,'outbound',$6,TRUE,$7,$8)
-          `,
-          [makeId('msg'), ownerId, clientId, clientName, from, reply, sent.status, sent.externalMessageId]
-        );
-      }
+      await processTwilioSmsWebhook(pool, req.body || {}, deps);
       return res.status(200).type('text/xml').send('<Response></Response>');
     } catch (err) {
       console.error('[ai-outreach/webhooks/twilio-sms]', err);
@@ -1842,114 +2807,168 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
 }
 
 let schedulerTimer = null;
+let schedulerRunning = false;
 
 /**
- * Background worker (runs every 60s):
- * 1. Generates an 8:00 AM daily executive briefing once per day per enabled owner (in their timezone).
- * 2. When auto_dial_enabled is ON and within configured work hours & daily cap, dials the next pending lead.
+ * Single round-robin scheduler tick (exported for deterministic offline concurrency testing).
+ * - Processes enabled owners with round-robin fairness up to each owner's maxConcurrentCalls and global limits.
+ * - Routes both standard and HD engines through admitAndStartOutboundCall (credits + atomic claims + opt-out re-check).
  */
-export function startAiOutreachScheduler(pool) {
+export async function runSchedulerTick(pool, { now = new Date(), deps = {} } = {}) {
+  const stats = {
+    tickStartedAt: now.toISOString(),
+    ownersChecked: 0,
+    briefingsCreated: 0,
+    attempted: 0,
+    admitted: 0,
+    cpsLimited: 0,
+    capReached: 0,
+    creditsBlocked: 0,
+    optedOutBlocked: 0,
+    failed: 0,
+    unknown: 0,
+    admissionLatenciesMs: [],
+  };
+  if (!pool) return stats;
+
+  const q = await pool.query(`SELECT * FROM ai_outreach_settings WHERE enabled = TRUE ORDER BY owner_id ASC`);
+  const eligible = [];
+
+  for (const row of q.rows) {
+    stats.ownersChecked += 1;
+    const settings = mapSettings(row);
+    const ownerId = row.owner_id;
+    const tz = settings.timezone || 'America/New_York';
+    const localDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+    const localHour = Number(
+      new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(now)
+    );
+
+    // 1. Auto 8:00 AM daily briefing (skip when skipBriefings=true in pure dialer tests)
+    if (!deps.skipBriefings && localHour >= 8) {
+      const exists = await pool.query(
+        `SELECT 1 FROM ai_daily_briefings WHERE owner_id = $1 AND briefing_date = $2 LIMIT 1`,
+        [ownerId, localDate]
+      );
+      if (!exists.rowCount) {
+        const [callsQ, queueQ, smsQ] = await Promise.all([
+          pool.query(`SELECT status, sentiment, duration_sec FROM ai_outreach_calls WHERE owner_id = $1 LIMIT 50`, [ownerId]),
+          pool.query(`SELECT status FROM ai_outreach_queue WHERE owner_id = $1 LIMIT 100`, [ownerId]),
+          pool.query(`SELECT direction FROM ai_outreach_messages WHERE owner_id = $1 LIMIT 100`, [ownerId]),
+        ]);
+        const pendingCount = queueQ.rows.filter((r) => r.status === 'pending').length;
+        const hotCount = callsQ.rows.filter((r) => r.sentiment === 'positive').length;
+        const totalMins = (callsQ.rows.reduce((s, r) => s + (Number(r.duration_sec) || 0), 0) / 60).toFixed(1);
+        const inboundCount = smsQ.rows.filter((m) => m.direction === 'inbound').length;
+        const highlights = [
+          `${callsQ.rows.length} recent AI calls (${totalMins} mins total)`,
+          `${hotCount} positive-sentiment lead(s) ready for follow-up`,
+          `${pendingCount} pending lead(s) waiting in your queue`,
+          `${inboundCount} inbound SMS message(s) received`,
+        ];
+        const summary = `Good morning (${localDate})! Your AI Call Center has ${pendingCount} pending lead(s), ${hotCount} warm lead(s), and ${totalMins} mins logged. Scheduled work hours: ${settings.callingHoursStart}–${settings.callingHoursEnd} (${tz}).`;
+        await pool.query(
+          `INSERT INTO ai_daily_briefings (id, owner_id, briefing_date, summary, highlights, suggested_tasks) VALUES ($1,$2,$3,$4,$5::jsonb,'[]'::jsonb)`,
+          [makeId('brf'), ownerId, localDate, summary, JSON.stringify(highlights)]
+        );
+        stats.briefingsCreated += 1;
+      }
+    }
+
+    // 2. Collect auto-dial-eligible owners for fair round-robin dispatch
+    if (settings.autoDialEnabled && isWithinCallingHours(settings, now)) {
+      eligible.push({ ownerId, settings, remainingSlots: settings.maxConcurrentCalls });
+    }
+  }
+
+  // Round-robin dispatch across owners so one tenant cannot starve others
+  let progress = true;
+  const maxPerTick = Math.max(1, Number(deps.maxDispatchesPerTick) || 100);
+  while (progress && stats.admitted < maxPerTick) {
+    progress = false;
+    for (const entry of eligible) {
+      if (entry.remainingSlots <= 0 || stats.admitted >= maxPerTick) continue;
+      const item = await claimNextQueueLead(pool, {
+        ownerId: entry.ownerId,
+        maxAttempts: entry.settings.maxAttemptsPerLead,
+        now: deps.nowFn ? deps.nowFn() : new Date(),
+      });
+      if (!item) {
+        entry.remainingSlots = 0;
+        continue;
+      }
+      stats.attempted += 1;
+      const uq = await pool.query(`SELECT id, role, email FROM users WHERE id = $1 LIMIT 1`, [entry.ownerId]);
+      const user = uq.rows[0] || { id: entry.ownerId, role: 'agent', email: '' };
+      const t0 = performance.now();
+      const outcome = await admitAndStartOutboundCall(pool, {
+        user,
+        ownerId: entry.ownerId,
+        settings: entry.settings,
+        clientId: item.client_id,
+        clientName: item.client_name,
+        clientPhone: item.client_phone,
+        queueItemId: item.id,
+        leaseToken: item.lease_token,
+        dispatchKey: `sched:${item.id}:att:${item.attempts}`,
+        source: 'scheduler',
+        deps,
+        now: deps.nowFn ? deps.nowFn() : new Date(),
+      });
+      stats.admissionLatenciesMs.push(Number((performance.now() - t0).toFixed(3)));
+
+      if (outcome.ok) {
+        stats.admitted += 1;
+        entry.remainingSlots -= 1;
+        progress = true;
+      } else if (outcome.code === 'cps_limited') {
+        stats.cpsLimited += 1;
+        // Stop further dispatches this tick when global CPS token is exhausted
+        return stats;
+      } else if (outcome.code === 'global_concurrency_cap') {
+        stats.capReached += 1;
+        return stats;
+      } else if (outcome.code === 'tenant_concurrency_cap' || outcome.code === 'daily_cap') {
+        stats.capReached += 1;
+        entry.remainingSlots = 0;
+      } else if (outcome.code === 'insufficient_credits') {
+        stats.creditsBlocked += 1;
+        entry.remainingSlots = 0;
+      } else if (outcome.code === 'opted_out') {
+        stats.optedOutBlocked += 1;
+        progress = true;
+      } else if (outcome.code === 'ambiguous_provider_timeout') {
+        stats.unknown += 1;
+        entry.remainingSlots -= 1;
+      } else {
+        stats.failed += 1;
+      }
+    }
+  }
+
+  return stats;
+}
+
+/**
+ * Background worker (runs every 60s) with overlap guard and shared DB-backed locking.
+ */
+export function startAiOutreachScheduler(pool, deps = {}) {
   if (!pool || schedulerTimer) return;
   schedulerTimer = setInterval(async () => {
+    if (schedulerRunning) return;
+    schedulerRunning = true;
     try {
-      const q = await pool.query(`SELECT * FROM ai_outreach_settings WHERE enabled = TRUE`);
-      for (const row of q.rows) {
-        const settings = mapSettings(row);
-        const ownerId = row.owner_id;
-        const tz = settings.timezone || 'America/New_York';
-        const now = new Date();
-        const localDate = new Intl.DateTimeFormat('en-CA', {
-          timeZone: tz,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(now);
-        const localHour = Number(
-          new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(now)
-        );
-
-        // 1. Auto 8:00 AM daily briefing
-        if (localHour >= 8) {
-          const exists = await pool.query(
-            `SELECT 1 FROM ai_daily_briefings WHERE owner_id = $1 AND briefing_date = $2 LIMIT 1`,
-            [ownerId, localDate]
-          );
-          if (!exists.rowCount) {
-            const [callsQ, queueQ, smsQ] = await Promise.all([
-              pool.query(`SELECT status, sentiment, duration_sec FROM ai_outreach_calls WHERE owner_id = $1 LIMIT 50`, [ownerId]),
-              pool.query(`SELECT status FROM ai_outreach_queue WHERE owner_id = $1 LIMIT 100`, [ownerId]),
-              pool.query(`SELECT direction FROM ai_outreach_messages WHERE owner_id = $1 LIMIT 100`, [ownerId]),
-            ]);
-            const pendingCount = queueQ.rows.filter((r) => r.status === 'pending').length;
-            const hotCount = callsQ.rows.filter((r) => r.sentiment === 'positive').length;
-            const totalMins = (callsQ.rows.reduce((s, r) => s + (Number(r.duration_sec) || 0), 0) / 60).toFixed(1);
-            const inboundCount = smsQ.rows.filter((m) => m.direction === 'inbound').length;
-            const highlights = [
-              `${callsQ.rows.length} recent AI calls (${totalMins} mins total)`,
-              `${hotCount} positive-sentiment lead(s) ready for follow-up`,
-              `${pendingCount} pending lead(s) waiting in your queue`,
-              `${inboundCount} inbound SMS message(s) received`,
-            ];
-            const summary = `Good morning (${localDate})! Your AI Call Center has ${pendingCount} pending lead(s), ${hotCount} warm lead(s), and ${totalMins} mins logged. Scheduled work hours: ${settings.callingHoursStart}–${settings.callingHoursEnd} (${tz}).`;
-            await pool.query(
-              `INSERT INTO ai_daily_briefings (id, owner_id, briefing_date, summary, highlights, suggested_tasks) VALUES ($1,$2,$3,$4,$5::jsonb,'[]'::jsonb)`,
-              [makeId('brf'), ownerId, localDate, summary, JSON.stringify(highlights)]
-            );
-          }
-        }
-
-        // 2. Auto-dial pending queue during work hours (respecting daily cap)
-        if (settings.autoDialEnabled && isWithinCallingHours(settings, now)) {
-          const todayCallsQ = await pool.query(
-            `SELECT COUNT(*)::int AS count FROM ai_outreach_calls WHERE owner_id = $1 AND created_at >= NOW() - INTERVAL '24 hours'`,
-            [ownerId]
-          );
-          if ((todayCallsQ.rows[0]?.count || 0) >= settings.maxDailyCalls) continue;
-
-          const activeQ = await pool.query(
-            `SELECT 1 FROM ai_outreach_calls WHERE owner_id = $1 AND status IN ('queued','ringing','in_progress') LIMIT 1`,
-            [ownerId]
-          );
-          if (activeQ.rowCount > 0) continue;
-
-          const nextQ = await pool.query(
-            `SELECT * FROM ai_outreach_queue WHERE owner_id = $1 AND status = 'pending' AND attempts < $2 ORDER BY created_at ASC LIMIT 1`,
-            [ownerId, settings.maxAttemptsPerLead]
-          );
-          const item = nextQ.rows[0];
-          if (item?.client_phone) {
-            const call = await placeElevenLabsOutboundCall({
-              settings,
-              toNumber: item.client_phone,
-              clientName: item.client_name,
-              clientId: item.client_id,
-            });
-            await pool.query(
-              `INSERT INTO ai_outreach_calls (id, owner_id, client_id, client_name, client_phone, provider, external_call_id, direction, status, duration_sec, recording_url, transcript, summary, sentiment, next_action, extracted_data) VALUES ($1,$2,$3,$4,$5,$6,$7,'outbound',$8,$9,$10,$11::jsonb,'','neutral','', '{}'::jsonb)`,
-              [
-                makeId('call'),
-                ownerId,
-                item.client_id,
-                item.client_name,
-                item.client_phone,
-                call.provider,
-                call.externalCallId,
-                call.status,
-                call.durationSec || 0,
-                call.recordingUrl || '',
-                JSON.stringify(call.transcript || []),
-              ]
-            );
-            await pool.query(
-              `UPDATE ai_outreach_queue SET status = $1, attempts = attempts + 1, last_attempt_at = NOW(), updated_at = NOW() WHERE id = $2`,
-              [call.status === 'completed' ? 'completed' : 'calling', item.id]
-            );
-          }
-        }
-      }
+      await runSchedulerTick(pool, { deps });
     } catch (err) {
       console.error('[ai-outreach/scheduler]', err.message);
+    } finally {
+      schedulerRunning = false;
     }
-  }, 60_000);
+  }, Number(deps.intervalMs) || 60_000);
   if (typeof schedulerTimer.unref === 'function') schedulerTimer.unref();
 }

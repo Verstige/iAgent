@@ -394,6 +394,10 @@ export async function initBillingSchema(pool) {
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, actor_id TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), before_value JSONB, after_value JSONB
     );
+    ALTER TABLE billing_usage_events ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_usage_idempotency
+      ON billing_usage_events(idempotency_key)
+      WHERE idempotency_key IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_wh_events_status ON billing_webhook_events(status, received_at DESC);
   `);
 }
@@ -627,69 +631,252 @@ export function formatBilling(row, user, affiliateState = null) {
 }
 
 /**
- * Checks and deducts credits before running a metered AI action.
+ * Atomically checks and deducts credits inside a row-locked DB transaction.
+ * Prevents concurrent overspending and supports optional idempotencyKey deduplication.
  * Owners bypass limits (still logged for visibility).
  */
-export async function consumeCredits(pool, user, { action, amount, meta = {} }) {
+export async function consumeCredits(pool, user, { action, amount, meta = {}, idempotencyKey = null, allowPartialShortfall = false }) {
   const credits = Math.max(1, Math.round(Number(amount) || 1));
-  const row = await ensureBillingRow(pool, user);
+  const cleanKey = idempotencyKey ? String(idempotencyKey).trim() : null;
+  const ownerBypass = isOwnerUser(user);
 
-  if (isOwnerUser(user)) {
-    await pool.query(
-      `INSERT INTO billing_usage_events (id, user_id, action, credits, source, meta) VALUES ($1,$2,$3,$4,'owner_unlimited',$5::jsonb)`,
-      [makeId('use'), user.id, action, credits, JSON.stringify(meta)]
+  const client = pool && typeof pool.connect === 'function' ? await pool.connect() : pool;
+  const releaseClient = client !== pool && typeof client?.release === 'function';
+  let inTx = false;
+
+  try {
+    if (releaseClient) {
+      await client.query('BEGIN');
+      inTx = true;
+    }
+
+    if (cleanKey) {
+      const prior = await client.query(
+        `SELECT id, credits, source FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1`,
+        [cleanKey]
+      );
+      if (prior.rowCount > 0) {
+        const currentQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
+        const currentRow = currentQ.rows[0] || (await ensureBillingRow(client, user));
+        if (inTx) await client.query('COMMIT');
+        return {
+          allowed: true,
+          duplicate: true,
+          deducted: Number(prior.rows[0].credits) || credits,
+          shortfall: 0,
+          billing: formatBilling(currentRow, user),
+        };
+      }
+    }
+
+    // Ensure row exists before locking it.
+    await ensureBillingRow(client, user);
+    const lockedQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
+    let row = lockedQ.rows[0];
+
+    // Re-check cycle reset under lock so concurrent callers cannot double-reset or lose deductions.
+    if (row && new Date(row.cycle_ends_at).getTime() <= Date.now() && (row.status === 'active' || activeTierOverride(row))) {
+      const resetQ = await client.query(
+        `
+        UPDATE user_billing
+        SET credits_used = 0,
+            cycle_started_at = NOW(),
+            cycle_ends_at = NOW() + INTERVAL '${CYCLE_DAYS} days',
+            updated_at = NOW()
+        WHERE user_id = $1
+        RETURNING *
+        `,
+        [user.id]
+      );
+      row = resetQ.rows[0] || row;
+    }
+
+    if (ownerBypass) {
+      await client.query(
+        `INSERT INTO billing_usage_events (id, user_id, action, credits, source, meta, idempotency_key)
+         VALUES ($1,$2,$3,$4,'owner_unlimited',$5::jsonb,$6)`,
+        [makeId('use'), user.id, action, credits, JSON.stringify(meta), cleanKey]
+      );
+      if (inTx) await client.query('COMMIT');
+      return { allowed: true, deducted: credits, shortfall: 0, billing: formatBilling(row, user) };
+    }
+
+    if (row.status !== 'active' && !activeTierOverride(row)) {
+      if (inTx) await client.query('ROLLBACK');
+      return {
+        allowed: false,
+        error: 'Your subscription is inactive. Renew or upgrade on Whop to continue using AI Outreach.',
+        billing: formatBilling(row, user),
+      };
+    }
+
+    const override = activeTierOverride(row);
+    const effectiveCredits = override ? getPlanById(override).monthlyCredits : Number(row.monthly_credits) || 0;
+    const creditsUsed = Number(row.credits_used) || 0;
+    const addonCredits = Number(row.addon_credits) || 0;
+    const monthlyRemaining = Math.max(0, effectiveCredits - creditsUsed);
+    const totalRemaining = monthlyRemaining + addonCredits;
+
+    if (totalRemaining < credits && !allowPartialShortfall) {
+      if (inTx) await client.query('ROLLBACK');
+      return {
+        allowed: false,
+        error: `Credit limit reached (${totalRemaining} left, ${credits} needed). Wait for your 30-day cycle reset, upgrade your plan, or add a credit pack.`,
+        billing: formatBilling(row, user),
+      };
+    }
+
+    const toDeduct = allowPartialShortfall ? Math.min(totalRemaining, credits) : credits;
+    const shortfall = Math.max(0, credits - toDeduct);
+    const fromMonthly = Math.min(monthlyRemaining, toDeduct);
+    const fromAddon = toDeduct - fromMonthly;
+
+    const updated = await client.query(
+      `
+      UPDATE user_billing
+      SET credits_used = credits_used + $1,
+          addon_credits = addon_credits - $2,
+          updated_at = NOW()
+      WHERE user_id = $3
+        AND addon_credits >= $2
+        AND ($1 = 0 OR credits_used + $1 <= $4)
+      RETURNING *
+      `,
+      [fromMonthly, fromAddon, user.id, effectiveCredits]
     );
-    return { allowed: true, billing: formatBilling(row, user) };
-  }
+    if (updated.rowCount === 0) {
+      if (inTx) await client.query('ROLLBACK');
+      return {
+        allowed: false,
+        error: 'Concurrent credit update prevented overspend. Please retry.',
+        billing: formatBilling(row, user),
+      };
+    }
 
-  if (row.status !== 'active' && !activeTierOverride(row)) {
+    const source = fromAddon > 0 ? (fromMonthly > 0 ? 'mixed' : 'addon') : 'monthly';
+    await client.query(
+      `INSERT INTO billing_usage_events (id, user_id, action, credits, source, meta, idempotency_key)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+      [
+        makeId('use'),
+        user.id,
+        action,
+        toDeduct,
+        source,
+        JSON.stringify({ ...meta, ...(shortfall > 0 ? { shortfall, requested: credits } : {}) }),
+        cleanKey,
+      ]
+    );
+
+    if (inTx) await client.query('COMMIT');
     return {
-      allowed: false,
-      error: 'Your subscription is inactive. Renew or upgrade on Whop to continue using AI Outreach.',
-      billing: formatBilling(row, user),
+      allowed: true,
+      deducted: toDeduct,
+      fromMonthly,
+      fromAddon,
+      shortfall,
+      billing: formatBilling(updated.rows[0], user),
     };
+  } catch (err) {
+    if (inTx) {
+      await client.query('ROLLBACK').catch(() => {});
+    }
+    throw err;
+  } finally {
+    if (releaseClient) client.release();
   }
+}
 
-  const override = activeTierOverride(row);
-  const effectiveCredits = override ? getPlanById(override).monthlyCredits : row.monthly_credits;
-  const monthlyRemaining = Math.max(0, effectiveCredits - row.credits_used);
-  const totalRemaining = monthlyRemaining + row.addon_credits;
-  if (totalRemaining < credits) {
-    return {
-      allowed: false,
-      error: `Credit limit reached (${totalRemaining} left, ${credits} needed). Wait for your 30-day cycle reset, upgrade your plan, or add a credit pack.`,
-      billing: formatBilling(row, user),
-    };
+/**
+ * Atomically and idempotently refunds previously reserved credits.
+ * Credits return to monthly allowance first (reducing credits_used down to 0) and any remainder to addon_credits.
+ */
+export async function refundCredits(pool, user, { action = 'credit_refund', amount, meta = {}, idempotencyKey = null, preferMonthly = null, preferAddon = null }) {
+  const credits = Math.max(0, Math.round(Number(amount) || 0));
+  if (credits <= 0) {
+    const row = await ensureBillingRow(pool, user);
+    return { refunded: 0, duplicate: false, billing: formatBilling(row, user) };
   }
+  const cleanKey = idempotencyKey ? String(idempotencyKey).trim() : null;
+  const ownerBypass = isOwnerUser(user);
 
-  const fromMonthly = Math.min(monthlyRemaining, credits);
-  const fromAddon = credits - fromMonthly;
+  const client = pool && typeof pool.connect === 'function' ? await pool.connect() : pool;
+  const releaseClient = client !== pool && typeof client?.release === 'function';
+  let inTx = false;
 
-  const updated = await pool.query(
-    `
-    UPDATE user_billing
-    SET credits_used = credits_used + $1,
-        addon_credits = GREATEST(0, addon_credits - $2),
-        updated_at = NOW()
-    WHERE user_id = $3
-    RETURNING *
-    `,
-    [fromMonthly, fromAddon, user.id]
-  );
+  try {
+    if (releaseClient) {
+      await client.query('BEGIN');
+      inTx = true;
+    }
 
-  await pool.query(
-    `INSERT INTO billing_usage_events (id, user_id, action, credits, source, meta) VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
-    [
-      makeId('use'),
-      user.id,
-      action,
-      credits,
-      fromAddon > 0 ? (fromMonthly > 0 ? 'mixed' : 'addon') : 'monthly',
-      JSON.stringify(meta),
-    ]
-  );
+    if (cleanKey) {
+      const prior = await client.query(
+        `SELECT id, credits FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1`,
+        [cleanKey]
+      );
+      if (prior.rowCount > 0) {
+        const currentQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
+        const currentRow = currentQ.rows[0] || (await ensureBillingRow(client, user));
+        if (inTx) await client.query('COMMIT');
+        return { refunded: 0, duplicate: true, billing: formatBilling(currentRow, user) };
+      }
+    }
 
-  return { allowed: true, billing: formatBilling(updated.rows[0], user) };
+    await ensureBillingRow(client, user);
+    const lockedQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
+    const row = lockedQ.rows[0];
+
+    if (ownerBypass) {
+      await client.query(
+        `INSERT INTO billing_usage_events (id, user_id, action, credits, source, meta, idempotency_key)
+         VALUES ($1,$2,$3,$4,'owner_refund',$5::jsonb,$6)`,
+        [makeId('use'), user.id, action, -credits, JSON.stringify(meta), cleanKey]
+      );
+      if (inTx) await client.query('COMMIT');
+      return { refunded: credits, duplicate: false, billing: formatBilling(row, user) };
+    }
+
+    const used = Math.max(0, Number(row.credits_used) || 0);
+    let toAddon = 0;
+    let toMonthly = 0;
+    if (preferAddon !== null && preferMonthly !== null) {
+      const reqAddon = Math.max(0, Math.min(credits, Math.round(Number(preferAddon) || 0)));
+      const reqMonthly = Math.max(0, Math.min(credits - reqAddon, Math.round(Number(preferMonthly) || 0)));
+      toMonthly = Math.min(used, reqMonthly);
+      toAddon = reqAddon + (reqMonthly - toMonthly);
+    } else {
+      toMonthly = Math.min(used, credits);
+      toAddon = credits - toMonthly;
+    }
+
+    const updated = await client.query(
+      `
+      UPDATE user_billing
+      SET credits_used = GREATEST(0, credits_used - $1),
+          addon_credits = addon_credits + $2,
+          updated_at = NOW()
+      WHERE user_id = $3
+      RETURNING *
+      `,
+      [toMonthly, toAddon, user.id]
+    );
+
+    const source = toAddon > 0 ? (toMonthly > 0 ? 'refund_mixed' : 'refund_addon') : 'refund_monthly';
+    await client.query(
+      `INSERT INTO billing_usage_events (id, user_id, action, credits, source, meta, idempotency_key)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+      [makeId('use'), user.id, action, -credits, source, JSON.stringify(meta), cleanKey]
+    );
+
+    if (inTx) await client.query('COMMIT');
+    return { refunded: credits, toMonthly, toAddon, duplicate: false, billing: formatBilling(updated.rows[0], user) };
+  } catch (err) {
+    if (inTx) await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    if (releaseClient) client.release();
+  }
 }
 
 export function mountBilling(app, pool, requireDb, requireAuth) {
