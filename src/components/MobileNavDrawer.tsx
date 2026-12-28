@@ -218,7 +218,7 @@ export function MobileNavDrawer({
               {[
                 { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                 { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
-                { heading: 'Agency', ids: ['leaderboard', 'rankings', 'business', 'payments'] },
+                { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments'] },
                 { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
               ].map((group) => {
                 const items = navItems.filter((item) => group.ids.includes(item.id));

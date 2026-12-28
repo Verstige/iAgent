@@ -1,0 +1,1059 @@
+const PIPELINE_STAGES = [
+  'new_lead',
+  'ai_call_center',
+  'quoted',
+  'app_submitted',
+  'pending_uw',
+  'issued',
+  'follow_up',
+];
+
+const POLICY_STATUSES = [
+  'quoting',
+  'submitted',
+  'pending_uw',
+  'approved',
+  'issued',
+  'declined',
+  'lapsed',
+];
+
+const DATA_GAPS = [
+  {
+    key: 'payout_ledger',
+    title: 'Carrier Payout & Deposit Ledger',
+    detail:
+      'iAgent stores policy records (monthly premium, status, draft day, submitted/effective/issued-paid dates). Actual carrier commission deposits, advance settlements, and chargebacks are not stored in the database.',
+  },
+  {
+    key: 'passport_hood',
+    title: 'Passport Status Label',
+    detail:
+      'There is no literal "passport hood" field in iAgent’s data model. This snapshot maps it to Agent Passport & Dashboard Status (licensing status, onboarding completion, lifecycle stage, NPN, approved carriers, and policy statuses).',
+  },
+  {
+    key: 'google_calendar_events',
+    title: 'External Google Calendar Events',
+    detail:
+      'Scheduled appointments include iAgent public bookings (/book/:id) and open call tasks. Google Calendar events are fetched live using each user’s private OAuth token and are not stored in Postgres or exposed in leader snapshots.',
+  },
+  {
+    key: 'compensation_hidden',
+    title: 'Compensation Level Excluded',
+    detail:
+      'Per agency privacy policy, compensation levels, commission percentages, and override spreads are excluded from all downline endpoints and views.',
+  },
+];
+
+const DATA_SOURCES = {
+  clients: 'clients table (owner_id = user.id)',
+  analysis: 'Computed from clients table (stage, policy.carrierId, policy.monthlyPremium, source)',
+  weeklyMonthlyPerformance:
+    'Computed from clients table timestamps (policy.issuedPaidDate → effectiveDate → submittedDate → updatedAt for issued; submittedDate → createdAt for written; createdAt for new leads)',
+  issuedPolicies: 'clients.data.policy (status, monthlyPremium, issuedPaidDate, effectiveDate, submittedDate, draftDay)',
+  passportStatus:
+    'users table (lifecycle_stage, licensed_status, onboarding_completed, onboarding_progress, license_state, npn, carrier_config, writing_numbers)',
+  downlineCount: 'users table recursive upline_id hierarchy (cycle-safe, same agency only)',
+  tasks: 'tasks table (owner_id = user.id)',
+  appointments:
+    'public_bookings table (agent_id = user.id) + open call tasks from tasks table + boolean calendar_connections check',
+};
+
+export function hasDownlineAccess(user) {
+  if (!user) return false;
+  return Boolean(
+    user.role === 'owner' || user.role === 'leader' || user.isLeader
+  );
+}
+
+export function normalizeAgency(value) {
+  const s = String(value || '').trim().toLowerCase();
+  return s || 'independent agency';
+}
+
+export function isSameAgency(a, b) {
+  return normalizeAgency(a) === normalizeAgency(b);
+}
+
+function toDateKey(raw) {
+  if (!raw) return '';
+  if (raw instanceof Date) {
+    if (Number.isNaN(raw.getTime())) return '';
+    return `${raw.getFullYear()}-${String(raw.getMonth() + 1).padStart(2, '0')}-${String(raw.getDate()).padStart(2, '0')}`;
+  }
+  const s = String(raw).trim();
+  const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (ymd) return `${ymd[1]}-${ymd[2]}-${ymd[3]}`;
+  const parsed = new Date(s);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+}
+
+function parseLocalDateKey(dateKey) {
+  const m = String(dateKey || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function addDays(date, days) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function startOfWeekMonday(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = d.getDay(); // 0=Sun..6=Sat
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function formatShortMonthDay(date) {
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function formatMonthLabel(year, monthIndex) {
+  return new Date(year, monthIndex, 1).toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function getMonthlyPremium(client) {
+  const n = Number(client?.policy?.monthlyPremium || 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function getAnnualAP(client) {
+  return Math.round(getMonthlyPremium(client) * 12);
+}
+
+function isIssuedClient(client) {
+  const policyStatus = String(client?.policy?.status || '').toLowerCase();
+  if (policyStatus === 'lapsed' || policyStatus === 'declined') return false;
+  if (policyStatus === 'issued') return true;
+  if (policyStatus && ['quoting', 'submitted', 'pending_uw', 'approved'].includes(policyStatus)) {
+    return false;
+  }
+  return String(client?.stage || '').toLowerCase() === 'issued';
+}
+
+function isWritingClient(client) {
+  if (isIssuedClient(client)) return false;
+  const policyStatus = String(client?.policy?.status || '').toLowerCase();
+  if (policyStatus === 'lapsed' || policyStatus === 'declined') return false;
+  const stage = String(client?.stage || '').toLowerCase();
+  return (
+    stage === 'app_submitted' ||
+    stage === 'pending_uw' ||
+    policyStatus === 'submitted' ||
+    policyStatus === 'pending_uw' ||
+    policyStatus === 'approved'
+  );
+}
+
+function derivePolicyStatus(client) {
+  const raw = String(client?.policy?.status || '').toLowerCase();
+  if (POLICY_STATUSES.includes(raw)) return raw;
+  const stage = String(client?.stage || '').toLowerCase();
+  if (stage === 'issued') return 'issued';
+  if (stage === 'pending_uw') return 'pending_uw';
+  if (stage === 'app_submitted') return 'submitted';
+  if (stage === 'quoted') return 'quoting';
+  return null;
+}
+
+function resolveIssuedDate(client, rowUpdatedAt) {
+  const paid = toDateKey(client?.policy?.issuedPaidDate);
+  if (paid) return { dateKey: paid, source: 'issuedPaidDate' };
+  const eff = toDateKey(client?.policy?.effectiveDate);
+  if (eff) return { dateKey: eff, source: 'effectiveDate' };
+  const sub = toDateKey(client?.policy?.submittedDate);
+  if (sub) return { dateKey: sub, source: 'submittedDate' };
+  const upd = toDateKey(client?.updatedAt || rowUpdatedAt);
+  return { dateKey: upd, source: upd ? 'updatedAt' : 'unknown' };
+}
+
+function resolveWrittenDate(client, rowUpdatedAt) {
+  return (
+    toDateKey(client?.policy?.submittedDate) ||
+    toDateKey(client?.createdAt) ||
+    toDateKey(client?.updatedAt || rowUpdatedAt)
+  );
+}
+
+function resolveCreatedDate(client, rowUpdatedAt) {
+  return toDateKey(client?.createdAt) || toDateKey(client?.updatedAt || rowUpdatedAt);
+}
+
+export function sanitizeUserProfile(row, { depth = 0, uplineName = null } = {}) {
+  const onboardingProgress = row.onboarding_progress || { checkedIds: [] };
+  const checkedIds = Array.isArray(onboardingProgress.checkedIds)
+    ? onboardingProgress.checkedIds
+    : [];
+  const carrierConfig =
+    row.carrier_config && typeof row.carrier_config === 'object' ? row.carrier_config : {};
+  const writingNumbers =
+    row.writing_numbers && typeof row.writing_numbers === 'object' ? row.writing_numbers : {};
+  const approvedCarrierKeys = Object.entries(carrierConfig)
+    .filter(([, entry]) => Boolean(entry?.approved))
+    .map(([key]) => key);
+  const writingNumberKeys = Object.entries(writingNumbers)
+    .filter(([, val]) => String(val || '').trim().length > 0)
+    .map(([key]) => key);
+
+  return {
+    id: row.id,
+    name: row.name || 'Unnamed User',
+    email: row.email || '',
+    phone: row.phone || '',
+    npn: row.npn || '',
+    role: row.role || 'agent',
+    uplineId: row.upline_id || null,
+    uplineName: uplineName || null,
+    depth,
+    agencyName: row.agency_name || 'Independent Agency',
+    active: Boolean(row.active),
+    avatarData: row.avatar_data || '',
+    licenseState: row.license_state || '',
+    licensedStatus: row.licensed_status || 'unlicensed',
+    lifecycleStage: row.lifecycle_stage || (row.onboarding_completed ? 'active' : 'onboarding'),
+    onboardingCompleted: Boolean(row.onboarding_completed),
+    onboardingCompletedAt: row.onboarding_completed_at
+      ? new Date(row.onboarding_completed_at).toISOString()
+      : null,
+    onboardingCheckedCount: checkedIds.length,
+    approvedCarriersCount: approvedCarrierKeys.length,
+    writingNumbersCount: writingNumberKeys.length,
+    approvedCarrierKeys,
+    writingNumberKeys,
+    joinedAt: row.created_at ? toDateKey(row.created_at) : '',
+  };
+}
+
+export function buildMemberAnalytics({
+  clientRows = [],
+  taskRows = [],
+  bookingRows = [],
+  now = new Date(),
+}) {
+  const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayKey = toDateKey(todayDate);
+
+  // Stage & policy status counts
+  const stageCounts = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0]));
+  const policyStatusCounts = Object.fromEntries(POLICY_STATUSES.map((s) => [s, 0]));
+  const carrierMap = new Map();
+  const sourceMap = new Map();
+
+  let issuedCount = 0;
+  let issuedMonthly = 0;
+  let issuedAP = 0;
+  let writingCount = 0;
+  let writingAP = 0;
+  let totalTrackedAP = 0;
+  let confirmedPaidDateCount = 0;
+  let missingPaidDateCount = 0;
+
+  const issuedPolicies = [];
+  const pipelinePolicies = [];
+  const clientNameById = new Map();
+
+  // Build 8 weekly buckets (Mon–Sun) ending in current week
+  const curWeekStart = startOfWeekMonday(todayDate);
+  const weekly = [];
+  for (let i = 7; i >= 0; i -= 1) {
+    const start = addDays(curWeekStart, -i * 7);
+    const end = addDays(start, 6);
+    weekly.push({
+      key: toDateKey(start),
+      start: toDateKey(start),
+      end: toDateKey(end),
+      label: `${formatShortMonthDay(start)}–${formatShortMonthDay(end)}`,
+      newClients: 0,
+      writtenCount: 0,
+      issuedCount: 0,
+      writingAP: 0,
+      issuedAP: 0,
+    });
+  }
+
+  // Build 6 monthly buckets ending in current month
+  const monthly = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(todayDate.getFullYear(), todayDate.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    monthly.push({
+      key,
+      label: formatMonthLabel(d.getFullYear(), d.getMonth()),
+      newClients: 0,
+      writtenCount: 0,
+      issuedCount: 0,
+      writingAP: 0,
+      issuedAP: 0,
+    });
+  }
+  const monthByKey = new Map(monthly.map((m) => [m.key, m]));
+
+  const findWeekBucket = (dateKey) => {
+    if (!dateKey) return null;
+    for (const w of weekly) {
+      if (dateKey >= w.start && dateKey <= w.end) return w;
+    }
+    return null;
+  };
+
+  const recentClients = [];
+
+  for (const row of clientRows) {
+    const c = row?.data && typeof row.data === 'object' ? row.data : {};
+    const cid = String(c.id || row?.id || '');
+    if (cid && c.name) clientNameById.set(cid, String(c.name));
+
+    const stage = PIPELINE_STAGES.includes(c.stage) ? c.stage : 'new_lead';
+    stageCounts[stage] += 1;
+
+    const source = String(c.source || 'Unspecified').trim() || 'Unspecified';
+    sourceMap.set(source, (sourceMap.get(source) || 0) + 1);
+
+    const issued = isIssuedClient(c);
+    const writing = isWritingClient(c);
+    const monthlyPrem = getMonthlyPremium(c);
+    const ap = getAnnualAP(c);
+    totalTrackedAP += ap;
+
+    const policyStatus = derivePolicyStatus(c);
+    if (policyStatus) {
+      policyStatusCounts[policyStatus] += 1;
+    }
+
+    if (ap > 0 || c.policy?.carrierId) {
+      const carrierId = String(c.policy?.carrierId || c.recommendedCarrierId || 'unknown');
+      const cur = carrierMap.get(carrierId) || { carrierId, count: 0, ap: 0 };
+      cur.count += 1;
+      cur.ap += ap;
+      carrierMap.set(carrierId, cur);
+    }
+
+    // Weekly / Monthly roll-ups
+    const createdKey = resolveCreatedDate(c, row?.updated_at);
+    const createdWeek = findWeekBucket(createdKey);
+    if (createdWeek) createdWeek.newClients += 1;
+    const createdMonth = createdKey ? monthByKey.get(createdKey.slice(0, 7)) : null;
+    if (createdMonth) createdMonth.newClients += 1;
+
+    if (issued) {
+      issuedCount += 1;
+      issuedMonthly += monthlyPrem;
+      issuedAP += ap;
+
+      const resolved = resolveIssuedDate(c, row?.updated_at);
+      if (resolved.source === 'issuedPaidDate') confirmedPaidDateCount += 1;
+      else missingPaidDateCount += 1;
+
+      const iw = findWeekBucket(resolved.dateKey);
+      if (iw) {
+        iw.issuedCount += 1;
+        iw.issuedAP += ap;
+      }
+      const im = resolved.dateKey ? monthByKey.get(resolved.dateKey.slice(0, 7)) : null;
+      if (im) {
+        im.issuedCount += 1;
+        im.issuedAP += ap;
+      }
+
+      issuedPolicies.push({
+        clientId: cid,
+        clientName: String(c.name || 'Unnamed Client'),
+        carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+        productName: String(c.policy?.productName || c.recommendedProduct || ''),
+        policyNumber: String(c.policy?.policyNumber || ''),
+        coverageAmount: Number(c.policy?.coverageAmount || c.coverageAmount || 0) || 0,
+        monthlyPremium: Number(monthlyPrem.toFixed(2)),
+        annualizedAP: ap,
+        draftDay: String(c.policy?.draftDay || ''),
+        effectiveDate: toDateKey(c.policy?.effectiveDate),
+        submittedDate: toDateKey(c.policy?.submittedDate),
+        issuedPaidDate: toDateKey(c.policy?.issuedPaidDate),
+        dateSource: resolved.source,
+        status: policyStatus || 'issued',
+      });
+    } else if (writing) {
+      writingCount += 1;
+      writingAP += ap;
+
+      const wKey = resolveWrittenDate(c, row?.updated_at);
+      const ww = findWeekBucket(wKey);
+      if (ww) {
+        ww.writtenCount += 1;
+        ww.writingAP += ap;
+      }
+      const wm = wKey ? monthByKey.get(wKey.slice(0, 7)) : null;
+      if (wm) {
+        wm.writtenCount += 1;
+        wm.writingAP += ap;
+      }
+
+      pipelinePolicies.push({
+        clientId: cid,
+        clientName: String(c.name || 'Unnamed Client'),
+        carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+        productName: String(c.policy?.productName || c.recommendedProduct || ''),
+        policyNumber: String(c.policy?.policyNumber || ''),
+        coverageAmount: Number(c.policy?.coverageAmount || c.coverageAmount || 0) || 0,
+        monthlyPremium: Number(monthlyPrem.toFixed(2)),
+        annualizedAP: ap,
+        draftDay: String(c.policy?.draftDay || ''),
+        effectiveDate: toDateKey(c.policy?.effectiveDate),
+        submittedDate: toDateKey(c.policy?.submittedDate),
+        issuedPaidDate: '',
+        dateSource: 'submittedDate',
+        status: policyStatus || 'submitted',
+      });
+    } else if (policyStatus) {
+      pipelinePolicies.push({
+        clientId: cid,
+        clientName: String(c.name || 'Unnamed Client'),
+        carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+        productName: String(c.policy?.productName || c.recommendedProduct || ''),
+        policyNumber: String(c.policy?.policyNumber || ''),
+        coverageAmount: Number(c.policy?.coverageAmount || c.coverageAmount || 0) || 0,
+        monthlyPremium: Number(monthlyPrem.toFixed(2)),
+        annualizedAP: ap,
+        draftDay: String(c.policy?.draftDay || ''),
+        effectiveDate: toDateKey(c.policy?.effectiveDate),
+        submittedDate: toDateKey(c.policy?.submittedDate),
+        issuedPaidDate: '',
+        dateSource: 'updatedAt',
+        status: policyStatus,
+      });
+    }
+
+    // Sanitized client record (NO SSN, NO bank info, NO health conditions, NO medications)
+    recentClients.push({
+      id: cid,
+      name: String(c.name || 'Unnamed Client'),
+      state: String(c.state || '').toUpperCase().slice(0, 2),
+      stage,
+      goal: String(c.goal || ''),
+      source,
+      coverageAmount: Number(c.policy?.coverageAmount || c.coverageAmount || 0) || 0,
+      monthlyPremium: Number(monthlyPrem.toFixed(2)),
+      annualizedAP: ap,
+      carrierId: String(c.policy?.carrierId || c.recommendedCarrierId || ''),
+      productName: String(c.policy?.productName || c.recommendedProduct || ''),
+      policyStatus: policyStatus || null,
+      updatedAt: c.updatedAt || (row?.updated_at ? new Date(row.updated_at).toISOString() : ''),
+      createdAt: c.createdAt || '',
+    });
+  }
+
+  recentClients.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  issuedPolicies.sort((a, b) =>
+    String(b.issuedPaidDate || b.effectiveDate || b.submittedDate).localeCompare(
+      String(a.issuedPaidDate || a.effectiveDate || a.submittedDate)
+    )
+  );
+  pipelinePolicies.sort((a, b) => b.annualizedAP - a.annualizedAP);
+
+  const totalClients = clientRows.length;
+  const activeLeadsCount = Math.max(0, totalClients - issuedCount);
+  const writtenOrIssuedCount = issuedCount + writingCount;
+  const writeRatePct = totalClients > 0 ? Math.round((writtenOrIssuedCount / totalClients) * 100) : 0;
+  const issueRatePct = totalClients > 0 ? Math.round((issuedCount / totalClients) * 100) : 0;
+  const avgCaseSizeAP =
+    writtenOrIssuedCount > 0 ? Math.round((issuedAP + writingAP) / writtenOrIssuedCount) : 0;
+
+  const carrierTotalAP = Array.from(carrierMap.values()).reduce((s, r) => s + r.ap, 0);
+  const carrierMix = Array.from(carrierMap.values())
+    .map((r) => ({
+      ...r,
+      sharePct: carrierTotalAP > 0 ? Math.round((r.ap / carrierTotalAP) * 100) : 0,
+    }))
+    .sort((a, b) => b.ap - a.ap || b.count - a.count);
+
+  const sourceMix = Array.from(sourceMap.entries())
+    .map(([source, count]) => ({ source, count }))
+    .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
+
+  const stageFunnel = PIPELINE_STAGES.map((stage) => ({
+    stage,
+    count: stageCounts[stage],
+    pct: totalClients > 0 ? Math.round((stageCounts[stage] / totalClients) * 100) : 0,
+  }));
+
+  // Tasks breakdown
+  const tasks = [];
+  let openCount = 0;
+  let overdueCount = 0;
+  let dueTodayCount = 0;
+  let upcomingCount = 0;
+  let completedCount = 0;
+  const callTasks = [];
+
+  for (const row of taskRows) {
+    const t = row?.data && typeof row.data === 'object' ? row.data : {};
+    const completed = Boolean(t.completed);
+    const dueDateKey = toDateKey(t.dueDate);
+    if (completed) {
+      completedCount += 1;
+    } else {
+      openCount += 1;
+      if (dueDateKey && dueDateKey < todayKey) overdueCount += 1;
+      else if (dueDateKey && dueDateKey === todayKey) dueTodayCount += 1;
+      else upcomingCount += 1;
+    }
+
+    const item = {
+      id: String(t.id || row?.id || ''),
+      title: String(t.title || 'Untitled task'),
+      dueDate: dueDateKey,
+      dueTime: String(t.dueTime || ''),
+      priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
+      category: String(t.category || 'general'),
+      completed,
+      linkedClientName: t.clientId ? clientNameById.get(String(t.clientId)) || null : null,
+      createdAt: t.createdAt || (row?.updated_at ? new Date(row.updated_at).toISOString() : ''),
+    };
+    tasks.push(item);
+    if (!completed && item.category === 'call') {
+      callTasks.push(item);
+    }
+  }
+
+  tasks.sort((a, b) => {
+    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+    return String(a.dueDate || '9999-99-99').localeCompare(String(b.dueDate || '9999-99-99'));
+  });
+  callTasks.sort((a, b) =>
+    String(a.dueDate || '9999-99-99').localeCompare(String(b.dueDate || '9999-99-99'))
+  );
+
+  // Public bookings (appointments)
+  const bookings = bookingRows
+    .map((b) => ({
+      id: String(b.id || ''),
+      clientName: String(b.client_name || 'Lead'),
+      bookingDate: toDateKey(b.booking_date),
+      bookingTime: String(b.booking_time || ''),
+      status: String(b.status || 'confirmed'),
+      notes: String(b.notes || '').slice(0, 240),
+      createdAt: b.created_at ? new Date(b.created_at).toISOString() : '',
+    }))
+    .sort((a, b) => {
+      const aKey = `${a.bookingDate || '9999-99-99'} ${a.bookingTime || ''}`;
+      const bKey = `${b.bookingDate || '9999-99-99'} ${b.bookingTime || ''}`;
+      return aKey.localeCompare(bKey);
+    });
+
+  const upcomingBookingsCount = bookings.filter(
+    (b) => b.status !== 'cancelled' && (!b.bookingDate || b.bookingDate >= todayKey)
+  ).length;
+
+  const currentWeek = weekly[weekly.length - 1];
+  const previousWeek = weekly[weekly.length - 2];
+  const currentMonth = monthly[monthly.length - 1];
+  const previousMonth = monthly[monthly.length - 2];
+
+  return {
+    clients: {
+      totalCount: totalClients,
+      activeLeadsCount,
+      issuedCount,
+      writingCount,
+      totalTrackedAP,
+      issuedMonthly: Number(issuedMonthly.toFixed(2)),
+      issuedAP,
+      writingAP,
+      stageCounts,
+      policyStatusCounts,
+      recentClients: recentClients.slice(0, 50),
+    },
+    analysis: {
+      writeRatePct,
+      issueRatePct,
+      avgCaseSizeAP,
+      carrierMix,
+      sourceMix,
+      stageFunnel,
+    },
+    performance: {
+      currentWeek,
+      previousWeek,
+      currentMonth,
+      previousMonth,
+      weekly,
+      monthly,
+      missingIssuedPaidDatesCount: missingPaidDateCount,
+    },
+    issuedAndPolicies: {
+      issuedPolicies,
+      pipelinePolicies: pipelinePolicies.slice(0, 50),
+      totals: {
+        issuedCount,
+        issuedMonthly: Number(issuedMonthly.toFixed(2)),
+        issuedAP,
+        writingCount,
+        writingAP,
+        approvedCount: policyStatusCounts.approved,
+        pendingUwCount: policyStatusCounts.pending_uw,
+        submittedCount: policyStatusCounts.submitted,
+        quotingCount: policyStatusCounts.quoting,
+        declinedCount: policyStatusCounts.declined,
+        lapsedCount: policyStatusCounts.lapsed,
+        confirmedPaidDateCount,
+        missingPaidDateCount,
+      },
+      payoutLedgerAvailable: false,
+    },
+    tasks: {
+      totalCount: tasks.length,
+      openCount,
+      overdueCount,
+      dueTodayCount,
+      upcomingCount,
+      completedCount,
+      items: tasks.slice(0, 100),
+    },
+    appointments: {
+      bookingsCount: bookings.length,
+      upcomingBookingsCount,
+      callTasksCount: callTasks.length,
+      bookings,
+      callTasks: callTasks.slice(0, 50),
+    },
+  };
+}
+
+/**
+ * Cycle-safe recursive downline lookup scoped strictly to the requester's agency.
+ * Returns ONLY explicit non-compensation columns.
+ */
+export async function queryAuthorizedDownlineTree(pool, rootUserId, agencyName) {
+  const agencyKey = normalizeAgency(agencyName);
+  const res = await pool.query(
+    `
+    WITH RECURSIVE tree AS (
+      SELECT id, upline_id, 0 AS depth, ARRAY[id] AS path
+      FROM users
+      WHERE id = $1
+      UNION ALL
+      SELECT u.id, u.upline_id, t.depth + 1, t.path || u.id
+      FROM users u
+      INNER JOIN tree t ON u.upline_id = t.id
+      WHERE NOT (u.id = ANY(t.path))
+        AND LOWER(COALESCE(NULLIF(TRIM(u.agency_name), ''), 'independent agency')) = $2
+    )
+    SELECT
+      u.id,
+      u.name,
+      u.email,
+      u.phone,
+      u.npn,
+      u.role,
+      u.upline_id,
+      u.agency_name,
+      u.active,
+      u.onboarding_completed,
+      u.onboarding_completed_at,
+      u.onboarding_progress,
+      u.license_state,
+      u.licensed_status,
+      u.lifecycle_stage,
+      u.writing_numbers,
+      u.carrier_config,
+      u.avatar_data,
+      u.created_at,
+      t.depth
+    FROM tree t
+    INNER JOIN users u ON u.id = t.id
+    WHERE t.depth > 0
+    ORDER BY t.depth ASC, u.name ASC
+    `,
+    [rootUserId, agencyKey]
+  );
+  return res.rows.filter((r) => isSameAgency(r.agency_name, agencyName));
+}
+
+function buildSubtreeCounts(rows, rootId) {
+  const childrenByParent = new Map();
+  for (const r of rows) {
+    const pid = r.upline_id || '';
+    const arr = childrenByParent.get(pid) || [];
+    arr.push(r.id);
+    childrenByParent.set(pid, arr);
+  }
+
+  const countSubtree = (id, visited = new Set()) => {
+    if (visited.has(id)) return 0;
+    visited.add(id);
+    const direct = childrenByParent.get(id) || [];
+    let total = 0;
+    for (const childId of direct) {
+      total += 1 + countSubtree(childId, visited);
+    }
+    return total;
+  };
+
+  const result = new Map();
+  for (const r of rows) {
+    result.set(r.id, {
+      directDownlineCount: (childrenByParent.get(r.id) || []).length,
+      ownDownlineCount: countSubtree(r.id),
+    });
+  }
+  result.set(rootId, {
+    directDownlineCount: (childrenByParent.get(rootId) || []).length,
+    ownDownlineCount: rows.length,
+  });
+  return result;
+}
+
+export function mountDownline(app, pool, requireDb, requireAuth) {
+  const guard = [requireDb, requireAuth];
+
+  // GET /api/downline — leader/owner scoped downline overview (no compensation levels)
+  app.get('/api/downline', ...guard, async (req, res) => {
+    if (!hasDownlineAccess(req.user)) {
+      return res.status(403).json({ error: 'Leader or agency access required.' });
+    }
+    try {
+      const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
+      const memberRows = await queryAuthorizedDownlineTree(pool, req.user.id, agencyName);
+      const memberIds = memberRows.map((r) => r.id);
+
+      const userNameMap = new Map([[req.user.id, req.user.name]]);
+      for (const r of memberRows) userNameMap.set(r.id, r.name);
+
+      const subtreeCounts = buildSubtreeCounts(memberRows, req.user.id);
+
+      if (memberIds.length === 0) {
+        return res.json({
+          agencyName,
+          viewerRole: req.user.role,
+          summary: {
+            totalDownline: 0,
+            activeDownline: 0,
+            directCount: 0,
+            indirectCount: 0,
+            onboardingCount: 0,
+            totalClients: 0,
+            totalIssuedPolicies: 0,
+            totalIssuedAP: 0,
+            totalWritingPolicies: 0,
+            totalWritingAP: 0,
+            totalOpenTasks: 0,
+            totalOverdueTasks: 0,
+            totalUpcomingBookings: 0,
+          },
+          members: [],
+          dataSources: DATA_SOURCES,
+          dataGaps: DATA_GAPS,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+
+      const [clientsQ, tasksQ, bookingsQ, calQ] = await Promise.all([
+        pool.query(
+          'SELECT id, owner_id, data, updated_at FROM clients WHERE owner_id = ANY($1::text[])',
+          [memberIds]
+        ),
+        pool.query(
+          'SELECT id, owner_id, data, updated_at FROM tasks WHERE owner_id = ANY($1::text[])',
+          [memberIds]
+        ),
+        pool.query(
+          'SELECT id, agent_id, client_name, booking_date, booking_time, notes, status, created_at FROM public_bookings WHERE agent_id = ANY($1::text[])',
+          [memberIds]
+        ),
+        pool.query(
+          'SELECT user_id FROM calendar_connections WHERE user_id = ANY($1::text[])',
+          [memberIds]
+        ),
+      ]);
+
+      const clientsByOwner = new Map();
+      for (const row of clientsQ.rows) {
+        const arr = clientsByOwner.get(row.owner_id) || [];
+        arr.push(row);
+        clientsByOwner.set(row.owner_id, arr);
+      }
+      const tasksByOwner = new Map();
+      for (const row of tasksQ.rows) {
+        const arr = tasksByOwner.get(row.owner_id) || [];
+        arr.push(row);
+        tasksByOwner.set(row.owner_id, arr);
+      }
+      const bookingsByAgent = new Map();
+      for (const row of bookingsQ.rows) {
+        const arr = bookingsByAgent.get(row.agent_id) || [];
+        arr.push(row);
+        bookingsByAgent.set(row.agent_id, arr);
+      }
+      const calConnectedSet = new Set(calQ.rows.map((r) => r.user_id));
+
+      const now = new Date();
+      const members = memberRows.map((row) => {
+        const profile = sanitizeUserProfile(row, {
+          depth: Number(row.depth) || 1,
+          uplineName: row.upline_id ? userNameMap.get(row.upline_id) || null : null,
+        });
+        const analytics = buildMemberAnalytics({
+          clientRows: clientsByOwner.get(row.id) || [],
+          taskRows: tasksByOwner.get(row.id) || [],
+          bookingRows: bookingsByAgent.get(row.id) || [],
+          now,
+        });
+        const subCounts = subtreeCounts.get(row.id) || {
+          directDownlineCount: 0,
+          ownDownlineCount: 0,
+        };
+        return {
+          ...profile,
+          clientCount: analytics.clients.totalCount,
+          activeLeadsCount: analytics.clients.activeLeadsCount,
+          issuedCount: analytics.clients.issuedCount,
+          issuedMonthly: analytics.clients.issuedMonthly,
+          issuedAP: analytics.clients.issuedAP,
+          writingCount: analytics.clients.writingCount,
+          writingAP: analytics.clients.writingAP,
+          totalTrackedAP: analytics.clients.totalTrackedAP,
+          weeklyIssuedAP: analytics.performance.currentWeek?.issuedAP || 0,
+          monthlyIssuedAP: analytics.performance.currentMonth?.issuedAP || 0,
+          weeklyNewClients: analytics.performance.currentWeek?.newClients || 0,
+          monthlyNewClients: analytics.performance.currentMonth?.newClients || 0,
+          openTasksCount: analytics.tasks.openCount,
+          overdueTasksCount: analytics.tasks.overdueCount,
+          upcomingBookingsCount: analytics.appointments.upcomingBookingsCount,
+          callTasksCount: analytics.appointments.callTasksCount,
+          ownDownlineCount: subCounts.ownDownlineCount,
+          directDownlineCount: subCounts.directDownlineCount,
+          googleCalendarConnected: calConnectedSet.has(row.id),
+          policyStatusCounts: analytics.clients.policyStatusCounts,
+        };
+      });
+
+      members.sort(
+        (a, b) =>
+          b.issuedAP - a.issuedAP ||
+          b.clientCount - a.clientCount ||
+          a.name.localeCompare(b.name)
+      );
+
+      const summary = members.reduce(
+        (acc, m) => {
+          acc.totalDownline += 1;
+          if (m.active) acc.activeDownline += 1;
+          if (m.depth === 1) acc.directCount += 1;
+          else acc.indirectCount += 1;
+          if (!m.onboardingCompleted) acc.onboardingCount += 1;
+          acc.totalClients += m.clientCount;
+          acc.totalIssuedPolicies += m.issuedCount;
+          acc.totalIssuedAP += m.issuedAP;
+          acc.totalWritingPolicies += m.writingCount;
+          acc.totalWritingAP += m.writingAP;
+          acc.totalOpenTasks += m.openTasksCount;
+          acc.totalOverdueTasks += m.overdueTasksCount;
+          acc.totalUpcomingBookings += m.upcomingBookingsCount;
+          return acc;
+        },
+        {
+          totalDownline: 0,
+          activeDownline: 0,
+          directCount: 0,
+          indirectCount: 0,
+          onboardingCount: 0,
+          totalClients: 0,
+          totalIssuedPolicies: 0,
+          totalIssuedAP: 0,
+          totalWritingPolicies: 0,
+          totalWritingAP: 0,
+          totalOpenTasks: 0,
+          totalOverdueTasks: 0,
+          totalUpcomingBookings: 0,
+        }
+      );
+
+      return res.json({
+        agencyName,
+        viewerRole: req.user.role,
+        summary,
+        members,
+        dataSources: DATA_SOURCES,
+        dataGaps: DATA_GAPS,
+        updatedAt: now.toISOString(),
+      });
+    } catch (err) {
+      console.error('[downline overview]', err.message);
+      return res.status(500).json({ error: 'Could not load downline overview.' });
+    }
+  });
+
+  // GET /api/downline/:memberId/snapshot — full individual profile snapshot (strictly authorized)
+  app.get('/api/downline/:memberId/snapshot', ...guard, async (req, res) => {
+    if (!hasDownlineAccess(req.user)) {
+      return res.status(403).json({ error: 'Leader or agency access required.' });
+    }
+    const targetId = String(req.params.memberId || '').trim();
+    if (!targetId) {
+      return res.status(400).json({ error: 'Member ID is required.' });
+    }
+    try {
+      const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
+      const authorizedRows = await queryAuthorizedDownlineTree(pool, req.user.id, agencyName);
+
+      const isSelf = targetId === req.user.id;
+      const targetRow = isSelf
+        ? (
+            await pool.query(
+              `SELECT id, name, email, phone, npn, role, upline_id, agency_name, active,
+                      onboarding_completed, onboarding_completed_at, onboarding_progress,
+                      license_state, licensed_status, lifecycle_stage, writing_numbers,
+                      carrier_config, avatar_data, created_at
+               FROM users WHERE id = $1 LIMIT 1`,
+              [req.user.id]
+            )
+          ).rows[0]
+        : authorizedRows.find((r) => r.id === targetId);
+
+      if (!targetRow || !isSameAgency(targetRow.agency_name, agencyName)) {
+        return res.status(403).json({ error: 'Not authorized to view this user.' });
+      }
+
+      const subRows = isSelf
+        ? authorizedRows
+        : await queryAuthorizedDownlineTree(pool, targetRow.id, agencyName);
+
+      const userNameMap = new Map([[req.user.id, req.user.name]]);
+      for (const r of authorizedRows) userNameMap.set(r.id, r.name);
+      userNameMap.set(targetRow.id, targetRow.name);
+      for (const r of subRows) userNameMap.set(r.id, r.name);
+
+      const profile = sanitizeUserProfile(targetRow, {
+        depth: isSelf ? 0 : Number(targetRow.depth) || 1,
+        uplineName: targetRow.upline_id ? userNameMap.get(targetRow.upline_id) || null : null,
+      });
+
+      const subIds = subRows.map((r) => r.id);
+      const [clientsQ, tasksQ, bookingsQ, calQ, subClientsQ] = await Promise.all([
+        pool.query(
+          'SELECT id, owner_id, data, updated_at FROM clients WHERE owner_id = $1',
+          [targetRow.id]
+        ),
+        pool.query(
+          'SELECT id, owner_id, data, updated_at FROM tasks WHERE owner_id = $1',
+          [targetRow.id]
+        ),
+        pool.query(
+          'SELECT id, agent_id, client_name, booking_date, booking_time, notes, status, created_at FROM public_bookings WHERE agent_id = $1 ORDER BY booking_date ASC, booking_time ASC LIMIT 100',
+          [targetRow.id]
+        ),
+        pool.query(
+          'SELECT 1 FROM calendar_connections WHERE user_id = $1 LIMIT 1',
+          [targetRow.id]
+        ),
+        subIds.length > 0
+          ? pool.query(
+              'SELECT id, owner_id, data, updated_at FROM clients WHERE owner_id = ANY($1::text[])',
+              [subIds]
+            )
+          : Promise.resolve({ rows: [] }),
+      ]);
+
+      const now = new Date();
+      const analytics = buildMemberAnalytics({
+        clientRows: clientsQ.rows,
+        taskRows: tasksQ.rows,
+        bookingRows: bookingsQ.rows,
+        now,
+      });
+
+      const subClientsByOwner = new Map();
+      for (const r of subClientsQ.rows) {
+        const arr = subClientsByOwner.get(r.owner_id) || [];
+        arr.push(r);
+        subClientsByOwner.set(r.owner_id, arr);
+      }
+
+      const subMembers = subRows.map((sr) => {
+        const ownClients = subClientsByOwner.get(sr.id) || [];
+        let sIssuedCount = 0;
+        let sIssuedAP = 0;
+        for (const cr of ownClients) {
+          if (isIssuedClient(cr.data)) {
+            sIssuedCount += 1;
+            sIssuedAP += getAnnualAP(cr.data);
+          }
+        }
+        return {
+          id: sr.id,
+          name: sr.name || 'Unnamed User',
+          role: sr.role || 'agent',
+          depth: Number(sr.depth) || 1,
+          uplineId: sr.upline_id || null,
+          uplineName: sr.upline_id ? userNameMap.get(sr.upline_id) || null : null,
+          active: Boolean(sr.active),
+          lifecycleStage: sr.lifecycle_stage || (sr.onboarding_completed ? 'active' : 'onboarding'),
+          licensedStatus: sr.licensed_status || 'unlicensed',
+          onboardingCompleted: Boolean(sr.onboarding_completed),
+          clientCount: ownClients.length,
+          issuedCount: sIssuedCount,
+          issuedAP: sIssuedAP,
+        };
+      });
+
+      const directCount = subMembers.filter((m) => m.depth === 1).length;
+      const activeCount = subMembers.filter((m) => m.active).length;
+      const onboardingCount = subMembers.filter((m) => !m.onboardingCompleted).length;
+
+      return res.json({
+        profile,
+        clients: analytics.clients,
+        analysis: analytics.analysis,
+        performance: analytics.performance,
+        issuedAndPolicies: analytics.issuedAndPolicies,
+        passportStatus: {
+          lifecycleStage: profile.lifecycleStage,
+          licensedStatus: profile.licensedStatus,
+          onboardingCompleted: profile.onboardingCompleted,
+          onboardingCompletedAt: profile.onboardingCompletedAt,
+          onboardingCheckedCount: profile.onboardingCheckedCount,
+          licenseState: profile.licenseState,
+          npn: profile.npn,
+          active: profile.active,
+          approvedCarriersCount: profile.approvedCarriersCount,
+          writingNumbersCount: profile.writingNumbersCount,
+          approvedCarrierKeys: profile.approvedCarrierKeys,
+          writingNumberKeys: profile.writingNumberKeys,
+          labelNote:
+            'Interpreted from iAgent Agent Passport & lifecycle fields (no separate "passport hood" field exists in the data model).',
+        },
+        downline: {
+          directCount,
+          indirectCount: Math.max(0, subMembers.length - directCount),
+          totalCount: subMembers.length,
+          activeCount,
+          onboardingCount,
+          members: subMembers,
+        },
+        tasks: analytics.tasks,
+        appointments: {
+          ...analytics.appointments,
+          googleCalendarConnected: calQ.rowCount > 0,
+          externalCalendarNote:
+            'Google Calendar events are fetched live with each agent’s private OAuth token and are not exposed here.',
+        },
+        dataSources: DATA_SOURCES,
+        dataGaps: DATA_GAPS,
+        updatedAt: now.toISOString(),
+      });
+    } catch (err) {
+      console.error('[downline snapshot]', err.message);
+      return res.status(500).json({ error: 'Could not load user snapshot.' });
+    }
+  });
+}
+
+// Re-export helpers for reuse and unit testing
+export { derivePolicyStatus, getAnnualAP, getMonthlyPremium, isIssuedClient, isWritingClient, parseLocalDateKey, toDateKey };

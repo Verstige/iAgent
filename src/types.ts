@@ -24,6 +24,7 @@ export type AppTab =
   | 'crm'
   | 'carriers'
   | 'business'
+  | 'downline'
   | 'payments'
   | 'rankings'
   | 'leaderboard'

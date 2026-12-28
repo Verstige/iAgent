@@ -37,6 +37,277 @@ export interface AdminOverviewPayload {
   users: AdminUserRow[];
 }
 
+export interface DownlineDataGap {
+  key: string;
+  title: string;
+  detail: string;
+}
+
+export interface DownlinePolicyStatusCounts {
+  quoting: number;
+  submitted: number;
+  pending_uw: number;
+  approved: number;
+  issued: number;
+  declined: number;
+  lapsed: number;
+}
+
+export interface DownlineProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  npn: string;
+  role: TeamRole;
+  uplineId: string | null;
+  uplineName: string | null;
+  depth: number;
+  agencyName: string;
+  active: boolean;
+  avatarData: string;
+  licenseState: string;
+  licensedStatus: LicensedStatus;
+  lifecycleStage: LifecycleStage;
+  onboardingCompleted: boolean;
+  onboardingCompletedAt: string | null;
+  onboardingCheckedCount: number;
+  approvedCarriersCount: number;
+  writingNumbersCount: number;
+  approvedCarrierKeys: string[];
+  writingNumberKeys: string[];
+  joinedAt: string;
+}
+
+export interface DownlineMemberSummary extends DownlineProfile {
+  clientCount: number;
+  activeLeadsCount: number;
+  issuedCount: number;
+  issuedMonthly: number;
+  issuedAP: number;
+  writingCount: number;
+  writingAP: number;
+  totalTrackedAP: number;
+  weeklyIssuedAP: number;
+  monthlyIssuedAP: number;
+  weeklyNewClients: number;
+  monthlyNewClients: number;
+  openTasksCount: number;
+  overdueTasksCount: number;
+  upcomingBookingsCount: number;
+  callTasksCount: number;
+  ownDownlineCount: number;
+  directDownlineCount: number;
+  googleCalendarConnected: boolean;
+  policyStatusCounts: DownlinePolicyStatusCounts;
+}
+
+export interface DownlineOverviewPayload {
+  agencyName: string;
+  viewerRole: TeamRole;
+  summary: {
+    totalDownline: number;
+    activeDownline: number;
+    directCount: number;
+    indirectCount: number;
+    onboardingCount: number;
+    totalClients: number;
+    totalIssuedPolicies: number;
+    totalIssuedAP: number;
+    totalWritingPolicies: number;
+    totalWritingAP: number;
+    totalOpenTasks: number;
+    totalOverdueTasks: number;
+    totalUpcomingBookings: number;
+  };
+  members: DownlineMemberSummary[];
+  dataSources: Record<string, string>;
+  dataGaps: DownlineDataGap[];
+  updatedAt: string;
+}
+
+export interface DownlinePeriodBucket {
+  key: string;
+  label: string;
+  start?: string;
+  end?: string;
+  newClients: number;
+  writtenCount: number;
+  issuedCount: number;
+  writingAP: number;
+  issuedAP: number;
+}
+
+export interface DownlinePolicyRow {
+  clientId: string;
+  clientName: string;
+  carrierId: string;
+  productName: string;
+  policyNumber: string;
+  coverageAmount: number;
+  monthlyPremium: number;
+  annualizedAP: number;
+  draftDay: string;
+  effectiveDate: string;
+  submittedDate: string;
+  issuedPaidDate: string;
+  dateSource: string;
+  status: string;
+}
+
+export interface DownlineClientRow {
+  id: string;
+  name: string;
+  state: string;
+  stage: string;
+  goal: string;
+  source: string;
+  coverageAmount: number;
+  monthlyPremium: number;
+  annualizedAP: number;
+  carrierId: string;
+  productName: string;
+  policyStatus: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface DownlineSubMember {
+  id: string;
+  name: string;
+  role: TeamRole;
+  depth: number;
+  uplineId: string | null;
+  uplineName: string | null;
+  active: boolean;
+  lifecycleStage: LifecycleStage;
+  licensedStatus: LicensedStatus;
+  onboardingCompleted: boolean;
+  clientCount: number;
+  issuedCount: number;
+  issuedAP: number;
+}
+
+export interface DownlineTaskItem {
+  id: string;
+  title: string;
+  dueDate: string;
+  dueTime: string;
+  priority: 'high' | 'medium' | 'low';
+  category: string;
+  completed: boolean;
+  linkedClientName: string | null;
+  createdAt: string;
+}
+
+export interface DownlineBookingItem {
+  id: string;
+  clientName: string;
+  bookingDate: string;
+  bookingTime: string;
+  status: string;
+  notes: string;
+  createdAt: string;
+}
+
+export interface DownlineSnapshotPayload {
+  profile: DownlineProfile;
+  clients: {
+    totalCount: number;
+    activeLeadsCount: number;
+    issuedCount: number;
+    writingCount: number;
+    totalTrackedAP: number;
+    issuedMonthly: number;
+    issuedAP: number;
+    writingAP: number;
+    stageCounts: Record<string, number>;
+    policyStatusCounts: DownlinePolicyStatusCounts;
+    recentClients: DownlineClientRow[];
+  };
+  analysis: {
+    writeRatePct: number;
+    issueRatePct: number;
+    avgCaseSizeAP: number;
+    carrierMix: Array<{ carrierId: string; count: number; ap: number; sharePct: number }>;
+    sourceMix: Array<{ source: string; count: number }>;
+    stageFunnel: Array<{ stage: string; count: number; pct: number }>;
+  };
+  performance: {
+    currentWeek: DownlinePeriodBucket;
+    previousWeek: DownlinePeriodBucket;
+    currentMonth: DownlinePeriodBucket;
+    previousMonth: DownlinePeriodBucket;
+    weekly: DownlinePeriodBucket[];
+    monthly: DownlinePeriodBucket[];
+    missingIssuedPaidDatesCount: number;
+  };
+  issuedAndPolicies: {
+    issuedPolicies: DownlinePolicyRow[];
+    pipelinePolicies: DownlinePolicyRow[];
+    totals: {
+      issuedCount: number;
+      issuedMonthly: number;
+      issuedAP: number;
+      writingCount: number;
+      writingAP: number;
+      approvedCount: number;
+      pendingUwCount: number;
+      submittedCount: number;
+      quotingCount: number;
+      declinedCount: number;
+      lapsedCount: number;
+      confirmedPaidDateCount: number;
+      missingPaidDateCount: number;
+    };
+    payoutLedgerAvailable: boolean;
+  };
+  passportStatus: {
+    lifecycleStage: LifecycleStage;
+    licensedStatus: LicensedStatus;
+    onboardingCompleted: boolean;
+    onboardingCompletedAt: string | null;
+    onboardingCheckedCount: number;
+    licenseState: string;
+    npn: string;
+    active: boolean;
+    approvedCarriersCount: number;
+    writingNumbersCount: number;
+    approvedCarrierKeys: string[];
+    writingNumberKeys: string[];
+    labelNote: string;
+  };
+  downline: {
+    directCount: number;
+    indirectCount: number;
+    totalCount: number;
+    activeCount: number;
+    onboardingCount: number;
+    members: DownlineSubMember[];
+  };
+  tasks: {
+    totalCount: number;
+    openCount: number;
+    overdueCount: number;
+    dueTodayCount: number;
+    upcomingCount: number;
+    completedCount: number;
+    items: DownlineTaskItem[];
+  };
+  appointments: {
+    bookingsCount: number;
+    upcomingBookingsCount: number;
+    callTasksCount: number;
+    googleCalendarConnected: boolean;
+    bookings: DownlineBookingItem[];
+    callTasks: DownlineTaskItem[];
+    externalCalendarNote: string;
+  };
+  dataSources: Record<string, string>;
+  dataGaps: DownlineDataGap[];
+  updatedAt: string;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: 'include',
@@ -89,6 +360,12 @@ export const api = {
   },
   async getLeaderApplicants(): Promise<{ applications: AgentApplication[] }> {
     return request('/api/leader/applicants');
+  },
+  async getDownline(): Promise<DownlineOverviewPayload> {
+    return request('/api/downline');
+  },
+  async getDownlineSnapshot(memberId: string): Promise<DownlineSnapshotPayload> {
+    return request(`/api/downline/${encodeURIComponent(memberId)}/snapshot`);
   },
   async lookupInvite(code: string): Promise<{ valid: boolean; uplineName: string; agencyName: string }> {
     return request(`/api/invites/${encodeURIComponent(code.trim().toUpperCase())}`);

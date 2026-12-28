@@ -12,6 +12,7 @@ import {
   Calendar,
   ClipboardCheck,
   Compass,
+  GitBranch,
   GraduationCap,
   Camera,
   Home,
@@ -33,6 +34,7 @@ import { CalendarView } from './components/CalendarView';
 import { CarriersView } from './components/CarriersView';
 import { CrmView } from './components/CrmView';
 import { DemographicsView } from './components/DemographicsView';
+import { DownlineView } from './components/DownlineView';
 import { EducationView } from './components/EducationView';
 import { FunnelsView } from './components/FunnelsView';
 import { ToastHost } from './components/GlassUI';
@@ -98,6 +100,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'rankings', label: 'Rankings', Icon: Award },
   { id: 'demographics', label: 'Demographics', Icon: PieChart },
   { id: 'business', label: 'Business', Icon: BarChart3 },
+  { id: 'downline', label: 'Downline', Icon: GitBranch },
   { id: 'onboarding', label: 'Onboarding', Icon: ClipboardCheck },
   { id: 'education', label: 'Education', Icon: GraduationCap },
   { id: 'lookup', label: 'Lookup', Icon: BookOpen },
@@ -739,10 +742,18 @@ export default function App() {
     activeUser.role === 'owner' ||
     String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
 
+  const canSeeDownline = Boolean(
+    activeUser.isLeader ||
+      activeUser.role === 'owner' ||
+      activeUser.role === 'leader'
+  );
+
   const navItems = useMemo(() => {
-    const items = BASE_NAV_ITEMS.filter((item) =>
-      item.id === 'business' ? canSeeBusiness : true
-    );
+    const items = BASE_NAV_ITEMS.filter((item) => {
+      if (item.id === 'business') return canSeeBusiness;
+      if (item.id === 'downline') return canSeeDownline;
+      return true;
+    });
     const tasksIdx = items.findIndex((i) => i.id === 'tasks');
     const aiItem = { id: 'ai_outreach' as AppTab, label: 'AI Outreach', Icon: Bot };
     if (tasksIdx >= 0) {
@@ -754,7 +765,7 @@ export default function App() {
       items.push({ id: 'admin', label: 'Admin', Icon: ShieldCheck });
     }
     return items;
-  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness]);
+  }, [activeUser.isAdmin, activeUser.role, isCloud, canSeeBusiness, canSeeDownline]);
 
   // Initial loading splash
   if (authMode === 'checking') {
@@ -914,7 +925,7 @@ export default function App() {
                 {[
                   { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
-                  { heading: 'Agency', ids: ['leaderboard', 'rankings', 'business', 'payments'] },
+                  { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
                 ].map((group) => {
                   const groupItems = navItems.filter((item) => group.ids.includes(item.id));
@@ -1220,6 +1231,17 @@ export default function App() {
           {tab === 'demographics' ? (
             <DemographicsView
               onLaunchProfile={handleLaunchProfile}
+              onToast={pushToast}
+            />
+          ) : null}
+
+          {tab === 'downline' && canSeeDownline ? (
+            <DownlineView
+              activeUser={activeUser}
+              team={team}
+              clients={clients}
+              tasks={tasks}
+              isCloud={isCloud}
               onToast={pushToast}
             />
           ) : null}
