@@ -352,7 +352,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     if (!isDirectGoogleConfigured()) {
       return res.status(503).json({
         error: 'Google Calendar connection is awaiting app administrator setup.',
-        missingEnv: ['COMPOSIO_API_KEY', 'COMPOSIO_GCAL_AUTH_CONFIG_ID'],
+        missingEnv: getComposioConfig('googlecalendar').missingEnv,
       });
     }
     const state = randomBytes(32).toString('hex');
@@ -444,7 +444,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     if (!isDirectGoogleConfigured()) {
       return res.status(503).json({
         error: 'Google Calendar is awaiting administrator setup.',
-        missingEnv: ['COMPOSIO_API_KEY', 'COMPOSIO_GCAL_AUTH_CONFIG_ID'],
+        missingEnv: getComposioConfig('googlecalendar').missingEnv,
       });
     }
     const q = await pool.query('SELECT tokens FROM calendar_connections WHERE user_id=$1', [req.user.id]);

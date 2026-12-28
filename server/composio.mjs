@@ -3,12 +3,17 @@ import { getAppUrl } from './appUrl.mjs';
 import { randomBytes } from 'node:crypto';
 
 export const DEFAULT_COMPOSIO_BASE_URL = 'https://backend.composio.dev';
+export const DEFAULT_COMPOSIO_PROJECT_ID = 'pr_MaZ3ayKYb7Q5';
+export const DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID = 'ac_XC7JozgvuLjC';
+export const DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID = 'ac_sHIE6rNOQb_N';
 
 export const COMPOSIO_TOOLKITS = {
   googlecalendar: {
     slug: 'googlecalendar',
     label: 'Google Calendar',
-    authConfigEnv: 'COMPOSIO_GCAL_AUTH_CONFIG_ID',
+    authConfigEnv: 'COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID',
+    legacyAuthConfigEnvs: ['COMPOSIO_GCAL_AUTH_CONFIG_ID'],
+    defaultAuthConfigId: DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID,
     requestedScopes: [
       'https://www.googleapis.com/auth/calendar.readonly',
       'https://www.googleapis.com/auth/calendar.events',
@@ -19,6 +24,7 @@ export const COMPOSIO_TOOLKITS = {
     slug: 'gmail',
     label: 'Gmail',
     authConfigEnv: 'COMPOSIO_GMAIL_AUTH_CONFIG_ID',
+    defaultAuthConfigId: DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID,
     requestedScopes: [
       'https://www.googleapis.com/auth/gmail.readonly',
       'https://www.googleapis.com/auth/gmail.compose',
@@ -33,18 +39,26 @@ const SAFE_ID_RE = /^[A-Za-z0-9_:-]{1,128}$/;
 export function getComposioConfig(toolkitSlug) {
   const baseUrl = (process.env.COMPOSIO_BASE_URL || DEFAULT_COMPOSIO_BASE_URL).replace(/\/+$/, '');
   const apiKey = (process.env.COMPOSIO_API_KEY || '').trim();
+  const projectId = (process.env.COMPOSIO_PROJECT_ID || DEFAULT_COMPOSIO_PROJECT_ID).trim();
   const meta = toolkitSlug ? COMPOSIO_TOOLKITS[toolkitSlug] : undefined;
-  const authConfigId = meta ? (process.env[meta.authConfigEnv] || '').trim() : '';
+  const envAuthConfigId = meta
+    ? [meta.authConfigEnv, ...(meta.legacyAuthConfigEnvs || [])]
+        .map((envName) => (process.env[envName] || '').trim())
+        .find(Boolean) || ''
+    : '';
+  const authConfigId = envAuthConfigId || meta?.defaultAuthConfigId || '';
   const missingEnv = [];
   if (!apiKey) missingEnv.push('COMPOSIO_API_KEY');
   if (meta && !authConfigId) missingEnv.push(meta.authConfigEnv);
   return {
     baseUrl,
     apiKey,
+    projectId,
     authConfigId,
     configured: Boolean(apiKey),
-    oauthReady: Boolean(apiKey),
-    hasExplicitAuthConfig: Boolean(authConfigId),
+    oauthReady: Boolean(apiKey && (!meta || authConfigId)),
+    hasExplicitAuthConfig: Boolean(envAuthConfigId),
+    usingDefaultAuthConfig: Boolean(!envAuthConfigId && meta?.defaultAuthConfigId),
     missingEnv,
   };
 }
@@ -287,7 +301,7 @@ export async function initiateComposioOAuth(pool, req, res, { toolkitSlug, callb
     console.error(`[composio:${toolkitSlug}:connect]`, sanitizeComposioError(err));
     return res.status(statusCode).json({
       error: sanitizeComposioError(err),
-      missingEnv: cfg.hasExplicitAuthConfig ? [] : [COMPOSIO_TOOLKITS[toolkitSlug]?.authConfigEnv].filter(Boolean),
+      missingEnv: cfg.authConfigId ? [] : [COMPOSIO_TOOLKITS[toolkitSlug]?.authConfigEnv].filter(Boolean),
     });
   }
 }

@@ -7,7 +7,7 @@ The server uses the Composio SDK connected accounts OAuth flow, not MCP. Composi
 Administrator setup:
 
 1. Create an enabled Google Calendar OAuth auth config in Composio with calendar read/write access.
-2. Set `COMPOSIO_API_KEY` and `COMPOSIO_GCAL_AUTH_CONFIG_ID` privately in Railway.
+2. Set `COMPOSIO_API_KEY` privately in Railway. `COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID` defaults to `ac_sHIE6rNOQb_N` (project `pr_MaZ3ayKYb7Q5`); legacy `COMPOSIO_GCAL_AUTH_CONFIG_ID` is also supported as an override.
 3. Set `APP_URL` to the canonical HTTPS application origin. Allow its `/api/calendar/composio/callback` callback in the OAuth configuration.
 4. Deploy, connect a test account, create an appointment, confirm it in Google, and confirm Google events and busy slots appear in iAgent. Disconnect and verify status clears.
 

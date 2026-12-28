@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID,
+  DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID,
+  DEFAULT_COMPOSIO_PROJECT_ID,
   completeComposioOAuthCallback,
   createComposioClient,
   disconnectComposioToolkit,
@@ -20,18 +23,47 @@ test('sanitizeComposioError redacts API keys, tokens, and passwords', () => {
   assert.equal(clean.includes('secret_tok_xyz'), false);
 });
 
-test('getComposioConfig reports missing env var names only without leaking values', () => {
-  const prevKey = process.env.COMPOSIO_API_KEY;
-  const prevCfg = process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID;
+test('getComposioConfig uses project and auth config defaults and reports missing COMPOSIO_API_KEY without leaking values', () => {
+  const saved = {
+    key: process.env.COMPOSIO_API_KEY,
+    proj: process.env.COMPOSIO_PROJECT_ID,
+    gmail: process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID,
+    gcal: process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID,
+    legacyGcal: process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID,
+  };
   delete process.env.COMPOSIO_API_KEY;
+  delete process.env.COMPOSIO_PROJECT_ID;
   delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID;
+  delete process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID;
+  delete process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID;
   try {
-    const cfg = getComposioConfig('gmail');
-    assert.equal(cfg.configured, false);
-    assert.deepEqual(cfg.missingEnv, ['COMPOSIO_API_KEY', 'COMPOSIO_GMAIL_AUTH_CONFIG_ID']);
+    const gmailCfg = getComposioConfig('gmail');
+    assert.equal(gmailCfg.configured, false);
+    assert.equal(gmailCfg.oauthReady, false);
+    assert.equal(gmailCfg.projectId, DEFAULT_COMPOSIO_PROJECT_ID);
+    assert.equal(gmailCfg.authConfigId, DEFAULT_COMPOSIO_GMAIL_AUTH_CONFIG_ID);
+    assert.equal(gmailCfg.hasExplicitAuthConfig, false);
+    assert.equal(gmailCfg.usingDefaultAuthConfig, true);
+    assert.deepEqual(gmailCfg.missingEnv, ['COMPOSIO_API_KEY']);
+
+    const calCfg = getComposioConfig('googlecalendar');
+    assert.equal(calCfg.authConfigId, DEFAULT_COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID);
+    assert.equal(calCfg.usingDefaultAuthConfig, true);
+    assert.deepEqual(calCfg.missingEnv, ['COMPOSIO_API_KEY']);
+
+    process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID = 'ac_legacy';
+    assert.equal(getComposioConfig('googlecalendar').authConfigId, 'ac_legacy');
+    assert.equal(getComposioConfig('googlecalendar').hasExplicitAuthConfig, true);
+
+    process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID = 'ac_override';
+    assert.equal(getComposioConfig('googlecalendar').authConfigId, 'ac_override');
+    assert.equal(getComposioConfig('googlecalendar').usingDefaultAuthConfig, false);
   } finally {
-    if (prevKey !== undefined) process.env.COMPOSIO_API_KEY = prevKey;
-    if (prevCfg !== undefined) process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID = prevCfg;
+    if (saved.key === undefined) delete process.env.COMPOSIO_API_KEY; else process.env.COMPOSIO_API_KEY = saved.key;
+    if (saved.proj === undefined) delete process.env.COMPOSIO_PROJECT_ID; else process.env.COMPOSIO_PROJECT_ID = saved.proj;
+    if (saved.gmail === undefined) delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID = saved.gmail;
+    if (saved.gcal === undefined) delete process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID; else process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID = saved.gcal;
+    if (saved.legacyGcal === undefined) delete process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID = saved.legacyGcal;
   }
 });
 
@@ -41,6 +73,54 @@ test('SDK execution uses the user entity and connected account', async () => {
   await client.executeTool({ userId: 'agent-42', connectedAccountId: 'ca_999', toolkitSlug: 'gmail', toolSlug: 'GMAIL_FETCH_EMAILS' });
   assert.equal(captured[1].userId, 'iagent:agent-42');
   assert.equal(captured[1].connectedAccountId, 'ca_999');
+});
+
+test('SDK OAuth link uses default auth configs when env overrides are unset', async () => {
+  const prevGmail = process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID;
+  const prevCal = process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID;
+  const prevLegacy = process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID;
+  delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID;
+  delete process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID;
+  delete process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID;
+  const calls = [];
+  try {
+    const client = createComposioClient({
+      sdk: {
+        connectedAccounts: {
+          link: async (user, config, opts) => {
+            calls.push({ user, config, opts });
+            return { id: `ca_${config}`, redirectUrl: 'https://connect.composio.dev/link/default' };
+          },
+        },
+      },
+    });
+    await client.createAuthLink({
+      userId: 'u1',
+      toolkitSlug: 'gmail',
+      callbackUrl: 'https://iagentsystem.com/api/mail/gmail/callback?state=abc',
+    });
+    await client.createAuthLink({
+      userId: 'u1',
+      toolkitSlug: 'googlecalendar',
+      callbackUrl: 'https://iagentsystem.com/api/calendar/composio/callback?state=def',
+    });
+    assert.deepEqual(calls, [
+      {
+        user: 'iagent:u1',
+        config: 'ac_XC7JozgvuLjC',
+        opts: { callbackUrl: 'https://iagentsystem.com/api/mail/gmail/callback?state=abc', allowMultiple: true },
+      },
+      {
+        user: 'iagent:u1',
+        config: 'ac_sHIE6rNOQb_N',
+        opts: { callbackUrl: 'https://iagentsystem.com/api/calendar/composio/callback?state=def', allowMultiple: true },
+      },
+    ]);
+  } finally {
+    if (prevGmail === undefined) delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID = prevGmail;
+    if (prevCal === undefined) delete process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID; else process.env.COMPOSIO_GOOGLECALENDAR_AUTH_CONFIG_ID = prevCal;
+    if (prevLegacy === undefined) delete process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GCAL_AUTH_CONFIG_ID = prevLegacy;
+  }
 });
 
 test('SDK OAuth link uses the user entity, callback, and allowMultiple', async () => {
