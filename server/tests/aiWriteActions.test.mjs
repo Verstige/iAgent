@@ -8,6 +8,7 @@ function mock({permission=true,target={name:'Customer',phone:'+15555550100',emai
   const calls=[]; let stored=action;
   const db={async query(sql,p=[]) {
     calls.push({sql,p});
+    if(sql.includes('FROM user_billing'))return {rows:[{plan_id:'growth',status:'active',stripe_subscription_id:'sub_test'}]};
     if(sql.includes('SELECT permissions'))return {rows:[{permissions:{tasks:permission,crm:permission,calendar:permission,messages:permission,email:permission}}]};
     if(sql.includes('SELECT data FROM clients'))return {rows:target?[{data:target}]:[]};
     if(sql.includes('INSERT INTO ai_write_actions')) { stored={id:p[0],owner_id:p[1],kind:p[2],payload:JSON.parse(p[3]),snapshot:JSON.parse(p[4]),status:'pending',expires_at:new Date(Date.now()+600000).toISOString()};return {rows:[stored]}; }
