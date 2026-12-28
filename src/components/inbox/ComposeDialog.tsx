@@ -377,7 +377,7 @@ export function ComposeDialog({
 
         {!gmailConnected ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-5 py-2.5 text-[12px] text-[var(--status-warn)]">
-            <span>Connect Gmail via Composio MCP to deliver live emails. You can still save drafts now.</span>
+            <span>Connect Gmail via Google to deliver live emails. You can still save drafts now.</span>
             <button
               type="button"
               onClick={onOpenConnect}

@@ -1,6 +1,6 @@
 /**
  * Adapted from DaystackOS / DEV-BOT (Apache License 2.0) — see /NOTICE.
- * Superhuman-style Unified Inbox (Gmail via Composio MCP + SMS + AI Calls)
+ * Superhuman-style Unified Inbox (Gmail via Google + SMS + AI Calls)
  * styled to iAgent's Quiet Liquid Glass design system.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -177,7 +177,7 @@ export function InboxView({
     const params = new URLSearchParams(window.location.search);
     const gmailParam = params.get('gmail');
     if (gmailParam === 'connected') {
-      onToast?.('Gmail connected', 'Your mailbox is now linked via Composio MCP.', 'success');
+      onToast?.('Gmail connected', 'Your mailbox is now linked via Google.', 'success');
     } else if (gmailParam === 'denied') {
       onToast?.('Gmail connection cancelled', 'You can connect anytime from Setup Gmail.', 'warning');
     } else if (gmailParam === 'error' || gmailParam === 'unavailable') {
@@ -674,19 +674,6 @@ export function InboxView({
     }
   };
 
-  const handleEnableMcp = async () => {
-    if (!isCloud) return;
-    try {
-      const r = await fetch('/api/mail/gmail/mcp-session', { method: 'POST', credentials: 'include' });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Could not enable MCP session.');
-      onToast?.('Gmail MCP enabled', 'Agent mail tools are active for your account.', 'success');
-      await loadStatus();
-    } catch (err) {
-      onToast?.('MCP session error', err instanceof Error ? err.message : undefined, 'warning');
-    }
-  };
-
   // Superhuman keyboard shortcut engine
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -934,7 +921,7 @@ export function InboxView({
           >
             <span className="flex items-center gap-2">
               <Link2 className="h-3.5 w-3.5" />
-              Gmail MCP Setup
+              Gmail Setup
             </span>
             <span
               className={`h-2 w-2 rounded-full ${
@@ -1017,7 +1004,7 @@ export function InboxView({
             <Sparkles className="h-4 w-4 shrink-0 text-[var(--text-primary)]" />
             <span>
               {isCloud
-                ? 'Connect your Gmail account via Composio MCP to read, triage, compose, and reply inline alongside SMS & AI Calls.'
+                ? 'Connect your Gmail account via Google to read, triage, compose, and reply inline alongside SMS & AI Calls.'
                 : 'Previewing Superhuman-style Unified Inbox with sample Gmail, SMS & AI Call threads.'}
             </span>
           </div>
@@ -1962,7 +1949,6 @@ export function InboxView({
         onClose={() => setConnectOpen(false)}
         onConnect={() => void handleConnectGmail()}
         onDisconnect={() => void handleDisconnectGmail()}
-        onEnableMcp={() => void handleEnableMcp()}
         onSendTest={() => void handleSendTestEmail()}
       />
 

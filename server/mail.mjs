@@ -251,7 +251,7 @@ export async function getUserGmailReadiness(pool, userId) {
       testSendVerifiedAt: null,
       testSendRecipient: '',
       testSendMessageId: '',
-      reason: 'Connect your personal Gmail account via Composio MCP before enabling campaign emails.',
+      reason: 'Connect your personal Gmail account via Google before enabling campaign emails.',
     };
   }
 
@@ -369,7 +369,7 @@ export async function sendUserGmailEmail(
       code: 'GMAIL_NOT_CONNECTED',
       provider: 'composio_gmail',
       providerMessageId: '',
-      error: 'Connect your personal Gmail account via Composio MCP.',
+      error: 'Connect your personal Gmail account via Google.',
       missingEnv: [],
     };
   }
@@ -597,7 +597,7 @@ export async function getCampaignEmailReadiness(pool, ownerId) {
       missingEnv: [],
       testSendVerified: false,
       testSendVerifiedAt: null,
-      reason: 'Connect your personal Gmail account via Composio MCP before enabling campaign emails.',
+      reason: 'Connect your personal Gmail account via Google before enabling campaign emails.',
     };
   }
 
@@ -831,7 +831,7 @@ export async function sendCampaignEmail(
 export function buildGmailSetupGuide(appOrigin) {
   return {
     id: 'gmail-composio-mcp',
-    title: 'Connect Gmail via Composio MCP',
+    title: 'Connect Gmail via Google',
     subtitle: 'Per-user OAuth connection. Your password and tokens are never stored in iAgent or exposed to the browser.',
     steps: [
       {
@@ -850,7 +850,7 @@ export function buildGmailSetupGuide(appOrigin) {
       },
       {
         title: '4. Read, triage, and send directly from Unified Inbox',
-        body: 'Once connected, Composio enables Gmail MCP tools to sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
+        body: 'Once connected, Composio enables Gmail tools to sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
       },
     ],
     requestedScopes: COMPOSIO_TOOLKITS.gmail.requestedScopes,
@@ -860,7 +860,7 @@ export function buildGmailSetupGuide(appOrigin) {
 export function mountMail(app, pool, requireDb, requireAuth, { composioClient = createComposioClient() } = {}) {
   const guard = [requireDb, requireAuth];
 
-  // --- Connection & Gmail MCP Status ---
+  // --- Connection & Gmail Status ---
   app.get('/api/mail/status', ...guard, async (req, res) => {
     try {
       const row = await getStoredComposioConnection(pool, req.user.id, 'gmail').catch(() => null);
@@ -955,30 +955,6 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
         error: sanitizeComposioError(err),
         missingEnv: err?.missingEnv || [],
       });
-    }
-  });
-
-  app.post('/api/mail/gmail/mcp-session', ...guard, async (req, res) => {
-    if (!getComposioConfig('gmail').configured) {
-      return res.status(503).json({
-        error: 'Gmail MCP requires COMPOSIO_API_KEY configuration.',
-        missingEnv: getComposioConfig('gmail').missingEnv,
-      });
-    }
-    const conn = await getStoredComposioConnection(pool, req.user.id, 'gmail');
-    if (!conn || String(conn.status || '').toUpperCase() !== 'ACTIVE') {
-      return res.status(409).json({ error: 'Connect Gmail first before enabling the MCP session.' });
-    }
-    try {
-      const session = await composioClient.createMcpSession({ userId: req.user.id, toolkits: ['gmail'] });
-      await pool.query(
-        `UPDATE composio_connections SET mcp_enabled = TRUE, updated_at = NOW() WHERE user_id = $1 AND toolkit_slug = 'gmail'`,
-        [req.user.id]
-      );
-      return res.json({ ok: true, mcpAvailable: session.mcpAvailable, toolkits: session.toolkits });
-    } catch (err) {
-      console.error('[mail/gmail/mcp-session]', sanitizeComposioError(err));
-      return res.status(502).json({ error: sanitizeComposioError(err) });
     }
   });
 
@@ -1551,7 +1527,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     }
   });
 
-  // --- Send or Reply to Email via Composio Gmail MCP (reuses strict per-user adapter) ---
+  // --- Send or Reply to Email via Composio Gmail (reuses strict per-user adapter) ---
   app.post('/api/mail/send', ...guard, async (req, res) => {
     try {
       const b = req.body || {};

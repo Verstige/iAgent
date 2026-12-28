@@ -72,7 +72,7 @@ export interface MailStatus {
   connected: boolean;
   status: string;
   accountEmail: string;
-  mcpEnabled: boolean;
+  toolsEnabled: boolean;
   twilioConfigured: boolean;
   scopes: string[];
   scopeSummary: string;
@@ -192,7 +192,7 @@ export function buildDemoMailStatus(): MailStatus {
     connected: false,
     status: 'DISCONNECTED',
     accountEmail: '',
-    mcpEnabled: false,
+    toolsEnabled: false,
     twilioConfigured: false,
     scopes: [
       'https://www.googleapis.com/auth/gmail.readonly',
@@ -203,7 +203,7 @@ export function buildDemoMailStatus(): MailStatus {
     lastSyncedAt: null,
     setupGuide: {
       id: 'gmail-composio-mcp',
-      title: 'Connect Gmail via Composio MCP',
+      title: 'Connect Gmail via Google',
       subtitle: 'Per-user OAuth connection. Your password and tokens are never stored in iAgent or exposed to the browser.',
       steps: [
         {
@@ -222,7 +222,7 @@ export function buildDemoMailStatus(): MailStatus {
         },
         {
           title: '4. Read, triage, and send directly from Unified Inbox',
-          body: 'Once connected, Composio enables Gmail MCP tools to sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
+          body: 'Once connected, Composio enables Gmail tools to sync threads, apply labels, snooze, archive, compose, and reply inline alongside SMS & AI Calls. Disconnect & revoke anytime with one click.',
         },
       ],
       requestedScopes: [

@@ -1,3 +1,4 @@
+import { Composio } from '@composio/core';
 import { getAppUrl } from './appUrl.mjs';
 import { randomBytes } from 'node:crypto';
 
@@ -117,53 +118,26 @@ function getScopedUserId(userId) {
   return `iagent:${cleaned}`;
 }
 
-export function createComposioClient({ fetchImpl = fetch } = {}) {
-  async function requestJson(path, { method = 'GET', body, toolkitSlug } = {}) {
-    const cfg = getComposioConfig(toolkitSlug);
-    if (!cfg.apiKey) {
-      const err = new Error('Composio is awaiting administrator setup (COMPOSIO_API_KEY).');
-      err.statusCode = 503;
-      err.code = 'COMPOSIO_NOT_CONFIGURED';
-      throw err;
-    }
-    const headers = {
-      'x-api-key': cfg.apiKey,
-      Accept: 'application/json',
-    };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetchImpl(`${cfg.baseUrl}${path}`, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    const text = await res.text();
-    let json = null;
-    try {
-      json = text ? JSON.parse(text) : null;
-    } catch {
-      json = null;
-    }
-    if (!res.ok) {
-      const detail = json?.error?.message || json?.message || json?.error || `HTTP ${res.status}`;
-      const err = new Error(sanitizeComposioError(detail));
-      err.statusCode = res.status >= 400 && res.status < 600 ? res.status : 502;
-      throw err;
-    }
-    return json;
+export function createComposioClient({ sdk } = {}) {
+  function client() {
+    if (sdk) return sdk;
+    const cfg = getComposioConfig();
+    if (!cfg.apiKey) throw Object.assign(new Error('Composio requires COMPOSIO_API_KEY.'), { statusCode: 503 });
+    sdk = new Composio({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl });
+    return sdk;
   }
 
   async function resolveAuthConfigId(toolkitSlug) {
     const cfg = getComposioConfig(toolkitSlug);
     if (cfg.authConfigId) return cfg.authConfigId;
-    const params = new URLSearchParams({ toolkit_slug: toolkitSlug, limit: '20' });
-    const data = await requestJson(`/api/v3/auth_configs?${params.toString()}`, { toolkitSlug });
+    const data = await client().authConfigs.list({ toolkit: toolkitSlug, limit: 20 });
     const items = Array.isArray(data?.items) ? data.items : [];
     const active = items.find(
       (item) =>
         String(item?.status || '').toUpperCase() === 'ENABLED' &&
         String(item?.toolkit?.slug || '').toLowerCase() === toolkitSlug
     );
-    const chosen = active?.id || items[0]?.id;
+    const chosen = active?.id;
     if (!chosen) {
       const envName = COMPOSIO_TOOLKITS[toolkitSlug]?.authConfigEnv || 'COMPOSIO_AUTH_CONFIG_ID';
       const err = new Error(
@@ -179,17 +153,9 @@ export function createComposioClient({ fetchImpl = fetch } = {}) {
   async function createAuthLink({ userId, toolkitSlug, callbackUrl }) {
     const authConfigId = await resolveAuthConfigId(toolkitSlug);
     const scopedUserId = getScopedUserId(userId);
-    const data = await requestJson('/api/v3/connected_accounts/link', {
-      method: 'POST',
-      toolkitSlug,
-      body: {
-        auth_config_id: authConfigId,
-        user_id: scopedUserId,
-        callback_url: callbackUrl,
-      },
-    });
-    const redirectUrl = String(data?.redirect_url || '').trim();
-    const connectedAccountId = String(data?.connected_account_id || '').trim();
+    const data = await client().connectedAccounts.link(scopedUserId, authConfigId, { callbackUrl });
+    const redirectUrl = String(data.redirectUrl || '').trim();
+    const connectedAccountId = String(data.id || '').trim();
     if (!redirectUrl || !redirectUrl.startsWith('https://')) {
       throw new Error('Composio did not return a valid OAuth URL.');
     }
@@ -202,14 +168,7 @@ export function createComposioClient({ fetchImpl = fetch } = {}) {
 
   async function listConnectedAccounts({ userId, toolkitSlug }) {
     const scopedUserId = getScopedUserId(userId);
-    const params = new URLSearchParams({
-      user_ids: scopedUserId,
-      limit: '25',
-    });
-    if (toolkitSlug) params.append('toolkit_slugs', toolkitSlug);
-    const data = await requestJson(`/api/v3/connected_accounts?${params.toString()}`, {
-      toolkitSlug,
-    });
+    const data = await client().connectedAccounts.list({ userIds: [scopedUserId], ...(toolkitSlug ? { toolkitSlugs: [toolkitSlug] } : {}), limit: 100 });
     const items = Array.isArray(data?.items) ? data.items : [];
     return items.map((item) => ({
       id: String(item?.id || ''),
@@ -230,10 +189,7 @@ export function createComposioClient({ fetchImpl = fetch } = {}) {
 
   async function deleteConnectedAccount(connectedAccountId) {
     if (!SAFE_ID_RE.test(String(connectedAccountId || ''))) return { ok: false };
-    await requestJson(
-      `/api/v3/connected_accounts/${encodeURIComponent(connectedAccountId)}?revoke_on_delete=true`,
-      { method: 'DELETE' }
-    );
+    await client().connectedAccounts.delete(connectedAccountId);
     return { ok: true };
   }
 
@@ -242,36 +198,9 @@ export function createComposioClient({ fetchImpl = fetch } = {}) {
       throw new Error('Invalid tool identifier.');
     }
     const scopedUserId = getScopedUserId(userId);
-    const body = {
-      user_id: scopedUserId,
-      arguments: args,
-    };
-    if (connectedAccountId && SAFE_ID_RE.test(connectedAccountId)) {
-      body.connected_account_id = connectedAccountId;
-    }
-    return requestJson(`/api/v3/tools/execute/${encodeURIComponent(toolSlug)}`, {
-      method: 'POST',
-      toolkitSlug,
-      body,
-    });
-  }
-
-  async function createMcpSession({ userId, toolkits = ['gmail'] }) {
-    const scopedUserId = getScopedUserId(userId);
-    const data = await requestJson('/api/v3/sessions', {
-      method: 'POST',
-      body: {
-        user_id: scopedUserId,
-        toolkits,
-        mcp: true,
-      },
-    });
-    // NEVER return mcp.headers or API keys to callers that forward to browsers.
-    return {
-      sessionId: String(data?.session_id || data?.id || ''),
-      mcpAvailable: Boolean(data?.mcp?.url || data?.session_id || data?.id),
-      toolkits,
-    };
+    if (!connectedAccountId || !SAFE_ID_RE.test(connectedAccountId)) throw new Error('Connected account required.');
+    if (!COMPOSIO_TOOLKITS[toolkitSlug] || !toolSlug.startsWith(toolkitSlug.toUpperCase() + '_')) throw new Error('Tool does not belong to toolkit.');
+    return client().tools.execute(toolSlug, { userId: scopedUserId, connectedAccountId, arguments: args });
   }
 
   return {
@@ -279,7 +208,6 @@ export function createComposioClient({ fetchImpl = fetch } = {}) {
     listConnectedAccounts,
     deleteConnectedAccount,
     executeTool,
-    createMcpSession,
     resolveAuthConfigId,
   };
 }
@@ -391,7 +319,7 @@ export async function completeComposioOAuthCallback(
       connectedAccountId,
       status: active?.status || 'ACTIVE',
       accountEmail: active?.accountEmail || '',
-      mcpEnabled: toolkitSlug === 'gmail',
+      mcpEnabled: false,
       scopes: meta?.requestedScopes || [],
     });
     return res.redirect(`${redirectBase}=connected`);
@@ -429,7 +357,7 @@ export function publicConnectionSummary(row, toolkitSlug) {
     connected: Boolean(row && String(row.status || '').toUpperCase() === 'ACTIVE'),
     status: row?.status ? String(row.status).toUpperCase() : 'DISCONNECTED',
     accountEmail: row?.account_email || '',
-    mcpEnabled: Boolean(row?.mcp_enabled),
+    toolsEnabled: Boolean(row && String(row.status).toUpperCase() === 'ACTIVE'),
     scopes: Array.isArray(row?.scopes) && row.scopes.length ? row.scopes : meta?.requestedScopes || [],
     scopeSummary: meta?.scopeSummary || '',
     lastSyncedAt: row?.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,

@@ -1,6 +1,6 @@
 /**
  * Adapted from DaystackOS / DEV-BOT (Apache License 2.0) — see /NOTICE.
- * Liquid Glass overlays for Gmail MCP setup instructions, Keyboard Shortcuts, and Sender Rules.
+ * Liquid Glass overlays for Gmail setup instructions, Keyboard Shortcuts, and Sender Rules.
  */
 import { useState } from 'react';
 import {
@@ -196,7 +196,7 @@ export function GmailConnectModal({
   onClose,
   onConnect,
   onDisconnect,
-  onEnableMcp,
+  
   onSendTest,
 }: {
   open: boolean;
@@ -207,7 +207,7 @@ export function GmailConnectModal({
   onClose: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
-  onEnableMcp: () => void;
+
   onSendTest?: () => void;
 }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -228,7 +228,7 @@ export function GmailConnectModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
-      aria-label="Connect Gmail via Composio MCP"
+      aria-label="Connect Gmail via Google"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -242,7 +242,7 @@ export function GmailConnectModal({
             </div>
             <div>
               <h2 className="text-[16px] font-semibold leading-tight">{status.setupGuide.title}</h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Per-user OAuth &amp; Gmail MCP via Composio</p>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Per-user OAuth &amp; Gmail via Composio</p>
             </div>
           </div>
           <button
@@ -284,9 +284,9 @@ export function GmailConnectModal({
                   </p>
                   <p className="text-[12px] text-[var(--text-secondary)]">
                     {status.connected
-                      ? status.mcpEnabled
-                        ? 'Gmail MCP active — reading, labeling, composing & replying enabled.'
-                        : 'OAuth connected. Click Enable MCP Session to activate agent mail tools.'
+                      ? status.toolsEnabled
+                        ? 'Gmail active — reading, labeling, composing & replying enabled.'
+                        : 'Your Google account is connected.'
                       : !isCloud
                         ? 'Sign into your cloud iAgent account to authorize a live Gmail mailbox.'
                         : status.missingEnv.length
@@ -306,15 +306,6 @@ export function GmailConnectModal({
                         className="glass-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45"
                       >
                         {testing ? 'Sending self-test…' : 'Send self-test'}
-                      </button>
-                    )}
-                    {!status.mcpEnabled && (
-                      <button
-                        type="button"
-                        onClick={onEnableMcp}
-                        className="glass-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                      >
-                        Enable MCP
                       </button>
                     )}
                     <button

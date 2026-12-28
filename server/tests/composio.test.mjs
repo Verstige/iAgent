@@ -33,63 +33,24 @@ test('getComposioConfig reports missing env var names only without leaking value
   }
 });
 
-test('createComposioClient scopes tool execution to iagent:<userId> and sends x-api-key header', async () => {
-  const prevKey = process.env.COMPOSIO_API_KEY;
-  process.env.COMPOSIO_API_KEY = 'test-composio-key';
-  let capturedUrl = '';
-  let capturedHeaders = {};
-  let capturedBody = null;
-  const client = createComposioClient({
-    fetchImpl: async (url, opts) => {
-      capturedUrl = url;
-      capturedHeaders = opts.headers;
-      capturedBody = JSON.parse(opts.body);
-      return {
-        ok: true,
-        text: async () => JSON.stringify({ successful: true, data: { id: 'evt_123' } }),
-      };
-    },
-  });
-  try {
-    await client.executeTool({
-      userId: 'agent-42',
-      connectedAccountId: 'ca_999',
-      toolkitSlug: 'googlecalendar',
-      toolSlug: 'GOOGLECALENDAR_CREATE_EVENT',
-      args: { summary: 'Test Appt' },
-    });
-    assert.match(capturedUrl, /\/api\/v3\/tools\/execute\/GOOGLECALENDAR_CREATE_EVENT$/);
-    assert.equal(capturedHeaders['x-api-key'], 'test-composio-key');
-    assert.equal(capturedBody.user_id, 'iagent:agent-42');
-    assert.equal(capturedBody.connected_account_id, 'ca_999');
-  } finally {
-    if (prevKey === undefined) delete process.env.COMPOSIO_API_KEY;
-    else process.env.COMPOSIO_API_KEY = prevKey;
-  }
+test('SDK execution uses the user entity and connected account', async () => {
+  let captured;
+  const client = createComposioClient({ sdk: { tools: { execute: async (...args) => { captured = args; return { successful: true }; } } } });
+  await client.executeTool({ userId: 'agent-42', connectedAccountId: 'ca_999', toolkitSlug: 'gmail', toolSlug: 'GMAIL_FETCH_EMAILS' });
+  assert.equal(captured[1].userId, 'iagent:agent-42');
+  assert.equal(captured[1].connectedAccountId, 'ca_999');
 });
 
-test('createComposioClient createMcpSession never returns api keys or raw mcp headers', async () => {
-  const prevKey = process.env.COMPOSIO_API_KEY;
-  process.env.COMPOSIO_API_KEY = 'test-composio-key';
-  const client = createComposioClient({
-    fetchImpl: async () => ({
-      ok: true,
-      text: async () =>
-        JSON.stringify({
-          session_id: 'sess_123',
-          mcp: { url: 'https://backend.composio.dev/mcp/sess_123', headers: { 'x-api-key': 'SECRET' } },
-        }),
-    }),
-  });
+test('SDK OAuth link uses the user entity and callback', async () => {
+  const previous = process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID;
+  process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID = 'ac_test';
   try {
-    const out = await client.createMcpSession({ userId: 'agent-1', toolkits: ['gmail'] });
-    assert.equal(out.mcpAvailable, true);
-    assert.equal('headers' in out, false);
-    assert.equal(JSON.stringify(out).includes('SECRET'), false);
-  } finally {
-    if (prevKey === undefined) delete process.env.COMPOSIO_API_KEY;
-    else process.env.COMPOSIO_API_KEY = prevKey;
-  }
+    const client = createComposioClient({ sdk: { connectedAccounts: { link: async (user, config, opts) => {
+      assert.equal(user, 'iagent:42'); assert.equal(config, 'ac_test'); assert.equal(opts.callbackUrl, 'https://app.test/callback');
+      return { id: 'ca_test', redirectUrl: 'https://connect.composio.dev/test' };
+    } } } });
+    assert.equal((await client.createAuthLink({ userId: '42', toolkitSlug: 'gmail', callbackUrl: 'https://app.test/callback' })).connectedAccountId, 'ca_test');
+  } finally { if (previous === undefined) delete process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID; else process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID = previous; }
 });
 
 test('disconnectComposioToolkit revokes remotely even when removing locally', async () => {
