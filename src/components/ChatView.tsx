@@ -21,6 +21,7 @@ import {
   Shield,
   SmilePlus,
   Trash2,
+  Trophy,
   UserMinus,
   UserPlus,
   Users,
@@ -40,6 +41,13 @@ import {
   type ChatSearchResult,
 } from '../services/chatApi';
 import type { TeamMember } from '../types';
+import {
+  DEFAULT_CHAT_WORKSPACE_SETTINGS,
+  formatDealCurrency,
+  type ChatWorkspaceSettings,
+} from '../utils/dealCardFormatting';
+import { DealCelebrationCard } from './DealCelebrationCard';
+import { DealCardSettingsModal } from './DealCardSettingsModal';
 import { EmptyState, Sheet } from './GlassUI';
 
 function initialsOf(name: string) {
@@ -164,6 +172,19 @@ export function ChatView({
 
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [rightTab, setRightTab] = useState<'members' | 'pins' | 'modlog'>('members');
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
   const [modLog, setModLog] = useState<ChatModerationLogEntry[]>([]);
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [channelSearch, setChannelSearch] = useState('');
@@ -177,6 +198,11 @@ export function ChatView({
   const [muteTarget, setMuteTarget] = useState<ChatMember | null>(null);
   const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [dealSettingsOpen, setDealSettingsOpen] = useState(false);
+  const [chatSettings, setChatSettings] = useState<ChatWorkspaceSettings>(
+    DEFAULT_CHAT_WORKSPACE_SETTINGS
+  );
+  const [freshDealIds, setFreshDealIds] = useState<Record<string, boolean>>({});
 
   // Channel form state
   const [chName, setChName] = useState('');
@@ -263,6 +289,17 @@ export function ChatView({
     [rawMessages]
   );
 
+  const repliesByParentId = useMemo(() => {
+    const map = new Map<string, ChatMessage[]>();
+    for (const m of rawMessages) {
+      if (!m.parentId) continue;
+      const list = map.get(m.parentId) || [];
+      list.push(m);
+      map.set(m.parentId, list);
+    }
+    return map;
+  }, [rawMessages]);
+
   const activeTypers = useMemo(() => {
     if (!activeChannelId) return [];
     return (typingByChannel[activeChannelId] || []).filter((t) => t.userId !== me.userId);
@@ -295,12 +332,18 @@ export function ChatView({
     if (!isCloud) return;
     try {
       setError('');
-      const data = await chatApi.bootstrap();
+      const [data, settingsData] = await Promise.all([
+        chatApi.bootstrap(),
+        chatApi.getSettings().catch(() => null),
+      ]);
       setWorkspace(data.workspace);
       setMe(data.me);
       setChannels(data.channels);
       setMembers(data.members);
       setActiveBanCount(data.bans.length);
+      if (settingsData?.settings) {
+        setChatSettings(settingsData.settings);
+      }
       if (selectDefault && !activeChannelIdRef.current && data.channels.length > 0) {
         const preferred =
           data.channels.find((c) => c.slug === 'general') || data.channels[0];
@@ -426,6 +469,9 @@ export function ChatView({
             scrollToBottom();
             if (!isMine) void chatApi.markRead(payload.channelId).catch(() => {});
           }
+          if (payload.message.messageType === 'deal_card') {
+            setFreshDealIds((prev) => ({ ...prev, [payload.message.id]: true }));
+          }
         } catch {
           // ignore
         }
@@ -509,6 +555,17 @@ export function ChatView({
 
       es.addEventListener('moderation', () => {
         void loadBootstrap(false);
+      });
+
+      es.addEventListener('settings.updated', (ev) => {
+        try {
+          const data = JSON.parse((ev as MessageEvent).data) as {
+            settings?: ChatWorkspaceSettings;
+          };
+          if (data.settings) setChatSettings(data.settings);
+        } catch {
+          // ignore
+        }
       });
 
       es.addEventListener('typing', (ev) => {
@@ -1076,19 +1133,30 @@ export function ChatView({
             {me.isWorkspaceOwner ? 'Owner' : me.canModerate ? 'Moderator' : 'Member'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setGlobalQuery('');
-            setGlobalResults([]);
-            setSearchOpen(true);
-          }}
-          className="w-8 h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0 transition-colors"
-          aria-label="Search agency chat"
-          title="Search messages"
-        >
-          <Search className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setDealSettingsOpen(true)}
+            className="w-8 h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0 transition-colors"
+            aria-label="CRM deal card and privacy settings"
+            title="Deal cards & privacy"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGlobalQuery('');
+              setGlobalResults([]);
+              setSearchOpen(true);
+            }}
+            className="w-8 h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0 transition-colors"
+            aria-label="Search agency chat"
+            title="Search messages"
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Scrollable channel + DM lists */}
@@ -1489,7 +1557,7 @@ export function ChatView({
       </div>
 
       {/* Main Liquid Glass Multi-Pane Shell */}
-      <div className="glass-surface rounded-[24px] overflow-hidden flex h-[calc(100dvh-13.5rem)] min-h-[500px] md:h-[calc(100dvh-10.5rem)]">
+      <div className="glass-surface rounded-[24px] overflow-hidden flex h-[calc(100dvh-14.5rem)] min-h-[460px] md:h-[calc(100dvh-12.5rem)]">
         {/* Left Rail — Channels & DMs */}
         <aside
           className={`${
@@ -1738,6 +1806,38 @@ export function ChatView({
                           </div>
                         ) : null}
 
+                        {msg.messageType === 'deal_card' && msg.card ? (
+                          <div className="py-2">
+                            <DealCelebrationCard
+                              card={msg.card}
+                              createdAt={msg.createdAt}
+                              reactions={msg.reactions}
+                              currentUserId={me.userId}
+                              agentAvatarFallback={senderProfile?.avatarData}
+                              replies={(repliesByParentId.get(msg.id) || []).map((r) => ({
+                                id: r.id,
+                                senderName: r.senderName,
+                                avatarData: r.senderId
+                                  ? memberById.get(r.senderId)?.avatarData
+                                  : undefined,
+                              }))}
+                              isPinned={msg.isPinned}
+                              isNew={Boolean(freshDealIds[msg.id])}
+                              canPost={canPostHere}
+                              canPin={canPin}
+                              canDelete={canDelete}
+                              styleOverride={chatSettings.celebrationStyle}
+                              onToggleReaction={(emoji) => void handleToggleReaction(msg, emoji)}
+                              onReply={() => {
+                                setEditingMsg(null);
+                                setReplyTo(msg);
+                                composerRef.current?.focus();
+                              }}
+                              onTogglePin={() => void handleTogglePin(msg)}
+                              onDelete={() => void handleDeleteMessage(msg)}
+                            />
+                          </div>
+                        ) : (
                         <div
                           className={`group relative flex items-start gap-3 rounded-[14px] px-2.5 transition-colors hover:bg-[var(--bg-fill)] ${
                             grouped ? 'py-0.5' : 'pt-2.5 pb-1'
@@ -1786,7 +1886,11 @@ export function ChatView({
                                 <span className="font-semibold text-[var(--text-secondary)] shrink-0">
                                   {parentMsg.senderName}:
                                 </span>
-                                <span className="truncate">{parentMsg.body}</span>
+                                <span className="truncate">
+                                  {parentMsg.messageType === 'deal_card' && parentMsg.card
+                                    ? `🎉 ${formatDealCurrency(parentMsg.card.annualizedPremium)} AP deal card`
+                                    : parentMsg.body}
+                                </span>
                               </div>
                             ) : null}
 
@@ -1922,6 +2026,7 @@ export function ChatView({
                             </div>
                           ) : null}
                         </div>
+                        )}
                       </React.Fragment>
                     );
                   })
@@ -1967,7 +2072,10 @@ export function ChatView({
                       ) : (
                         <>
                           <Reply className="inline w-3 h-3 mr-1" /> Replying to{' '}
-                          <strong>{replyTo?.senderName}</strong>: {replyTo?.body}
+                          <strong>{replyTo?.senderName}</strong>:{' '}
+                          {replyTo?.messageType === 'deal_card' && replyTo.card
+                            ? `🎉 ${formatDealCurrency(replyTo.card.annualizedPremium)} AP deal card`
+                            : replyTo?.body}
                         </>
                       )}
                     </span>
@@ -2035,8 +2143,8 @@ export function ChatView({
         ) : null}
       </div>
 
-      {/* Mobile / Tablet Sheet for Members, Pins & Mod Log */}
-      <div className="lg:hidden">
+      {/* Mobile / Tablet Sheet for Members, Pins & Mod Log (never double-mounts on lg+ desktop) */}
+      {!isDesktop ? (
         <Sheet
           open={rightPanelOpen}
           onClose={() => setRightPanelOpen(false)}
@@ -2045,7 +2153,7 @@ export function ChatView({
         >
           <div className="h-[55vh] flex flex-col -mx-2">{renderRightDrawerContent()}</div>
         </Sheet>
-      </div>
+      ) : null}
 
       {/* Create Channel / Group Sheet */}
       <Sheet
@@ -2530,6 +2638,47 @@ export function ChatView({
           </div>
         </form>
       </Sheet>
+
+      {/* Deal Cards & Privacy Settings Sheet */}
+      <DealCardSettingsModal
+        open={dealSettingsOpen}
+        onClose={() => setDealSettingsOpen(false)}
+        agencyName={workspace.agencyName}
+        agentName={activeUser.name}
+        agentAvatar={activeUser.avatarData}
+        channels={channels}
+        settings={chatSettings}
+        canEdit={me.canModerate}
+        onSave={async (next) => {
+          if (isCloud) {
+            try {
+              const res = await chatApi.updateSettings(next);
+              setChatSettings(res.settings);
+              onToast?.(
+                'Deal card settings saved',
+                res.resolvedChannelName
+                  ? `Closed policies post to #${res.resolvedChannelName}`
+                  : undefined,
+                'success'
+              );
+            } catch (err) {
+              onToast?.(
+                'Could not save settings',
+                err instanceof Error ? err.message : undefined,
+                'danger'
+              );
+              throw err;
+            }
+          } else {
+            setChatSettings(next);
+            onToast?.(
+              'Preview updated',
+              'Connect your agency account to persist deal card privacy rules.',
+              'info'
+            );
+          }
+        }}
+      />
     </div>
   );
 }

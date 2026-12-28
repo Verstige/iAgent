@@ -200,6 +200,7 @@ export function AssistantSheet({
   context,
   hasCoachAccess = false,
   isCloud = false,
+  hideLauncher = false,
   onNavigate,
   onOpenClient,
   onOpenSettings,
@@ -208,6 +209,7 @@ export function AssistantSheet({
   context: AssistantContext;
   hasCoachAccess?: boolean;
   isCloud?: boolean;
+  hideLauncher?: boolean;
   onNavigate: (tab: AppTab) => void;
   onOpenClient: (clientId: string) => void;
   onOpenSettings?: () => void;
@@ -628,7 +630,7 @@ export function AssistantSheet({
   return (
     <>
       {/* Persistent Floating Liquid Glass Orb */}
-      {!open ? (
+      {!open && !hideLauncher ? (
         <button
           type="button"
           onClick={() => setOpen(true)}

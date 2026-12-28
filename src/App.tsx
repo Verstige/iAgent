@@ -1784,6 +1784,7 @@ export default function App() {
         }}
         hasCoachAccess={hasCoachAccess}
         isCloud={isCloud}
+        hideLauncher={tab === 'chat'}
         onNavigate={setTab}
         onOpenClient={handleOpenClient}
         onOpenSettings={() => setShowSettings(true)}
