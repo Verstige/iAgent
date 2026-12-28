@@ -1,3 +1,5 @@
+import { requireStarterAccess } from './billing.mjs';
+
 const PIPELINE_STAGES = [
   'new_lead',
   'ai_call_center',
@@ -1078,6 +1080,10 @@ function buildSubtreeCounts(rows, rootId) {
 
 export function mountDownline(app, pool, requireDb, requireAuth) {
   const guard = [requireDb, requireAuth];
+  const detailedViewGate = requireStarterAccess(pool, {
+    code: 'downline_upgrade_required',
+    error: 'Detailed member snapshots and CRM views require Starter ($49.99/month) or higher. Free includes basic downline monitoring.',
+  });
 
   // GET /api/downline — leader/owner scoped downline overview (no compensation levels)
   app.get('/api/downline', ...guard, async (req, res) => {
@@ -1257,7 +1263,7 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
   });
 
   // GET /api/downline/:memberId/snapshot — full individual profile snapshot (strictly authorized)
-  app.get('/api/downline/:memberId/snapshot', ...guard, async (req, res) => {
+  app.get('/api/downline/:memberId/snapshot', ...guard, detailedViewGate, async (req, res) => {
     if (!hasDownlineAccess(req.user)) {
       return res.status(403).json({ error: 'Leader or agency access required.' });
     }
@@ -1420,7 +1426,7 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
   });
 
   // GET /api/downline/:memberId/clients — full searchable/sortable CRM customer list (strictly authorized, privacy-safe)
-  app.get('/api/downline/:memberId/clients', ...guard, async (req, res) => {
+  app.get('/api/downline/:memberId/clients', ...guard, detailedViewGate, async (req, res) => {
     if (!hasDownlineAccess(req.user)) {
       return res.status(403).json({ error: 'Leader or agency access required.' });
     }

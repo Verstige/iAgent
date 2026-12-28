@@ -18,6 +18,13 @@ function createMockPresetPool(initial = []) {
     async query(sql, params = []) {
       const q = sql.replace(/\s+/g, ' ').trim();
 
+      if (q.startsWith('SELECT * FROM user_billing WHERE user_id = $1')) {
+        return {
+          rows: [{ user_id: params[0], plan_id: 'growth', status: 'active', stripe_subscription_id: 'sub_growth' }],
+          rowCount: 1,
+        };
+      }
+
       if (q.startsWith('SELECT * FROM campaign_presets WHERE id = $1')) {
         const found = rows.filter((r) => r.id === params[0]);
         return { rows: found, rowCount: found.length };

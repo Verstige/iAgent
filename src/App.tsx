@@ -243,6 +243,7 @@ export default function App() {
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [systemDark, setSystemDark] = useState<boolean>(() => getSystemPrefersDark());
+  const [freeCrmLimit, setFreeCrmLimit] = useState<number | null>(null);
 
   const isCloud = authMode === 'cloud';
 
@@ -326,6 +327,13 @@ export default function App() {
       .getKanbanColumns()
       .then((cols) => setKanbanColumnsState(cols))
       .catch(() => setKanbanColumnsState(createDefaultColumnsState(ws.user)));
+    fetch('/api/billing/me', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const limit = data?.billing?.isFree ? Number(data?.billing?.limits?.crmContacts || 50) : null;
+        setFreeCrmLimit(limit);
+      })
+      .catch(() => setFreeCrmLimit(null));
   }, []);
 
   useEffect(() => {
@@ -414,13 +422,23 @@ export default function App() {
 
   // Sync helpers (optimistic UI + live Postgres API when signed in)
   const upsertClient = (client: CrmClient) => {
+    const previous = clients.find((c) => c.id === client.id);
     setClients((prev) => {
       const exists = prev.some((c) => c.id === client.id);
       return exists ? prev.map((c) => (c.id === client.id ? client : c)) : [client, ...prev];
     });
     if (isCloud) {
       api.upsertClient(client).catch((err) => {
-        pushToast('Sync Error', err instanceof Error ? err.message : 'Could not save client.', 'danger');
+        setClients((prev) =>
+          previous ? prev.map((c) => (c.id === client.id ? previous : c)) : prev.filter((c) => c.id !== client.id)
+        );
+        const msg = err instanceof Error ? err.message : 'Could not save client.';
+        const isLimit = /free crm supports up to|free_crm_limit_reached/i.test(msg);
+        pushToast(
+          isLimit ? 'Free CRM Limit Reached' : 'Sync Error',
+          isLimit ? `${msg} Open Billing to upgrade.` : msg,
+          isLimit ? 'warning' : 'danger'
+        );
       });
     }
   };
@@ -1622,6 +1640,8 @@ export default function App() {
               onResetColumns={handleResetKanbanColumns}
               onOpenWalkthroughForClient={handleOpenWalkthroughForClient}
               onToast={pushToast}
+              freeCrmLimit={freeCrmLimit}
+              onUpgrade={() => setTab('billing')}
             />
           ) : null}
 

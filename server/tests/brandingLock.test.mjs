@@ -10,6 +10,12 @@ function makeBrandingPool(usersMap) {
     users: byId,
     async query(sql, params = []) {
       const q = sql.replace(/\s+/g, ' ').trim();
+      if (q.startsWith('SELECT * FROM user_billing WHERE user_id = $1')) {
+        return {
+          rows: [{ user_id: params[0], plan_id: 'starter', status: 'active', stripe_subscription_id: 'sub_test' }],
+          rowCount: 1,
+        };
+      }
       if (q.includes('WITH RECURSIVE chain AS')) {
         const startId = params[0];
         const visited = new Set();

@@ -247,6 +247,8 @@ interface BillingState {
   planName: string;
   priceMonthly: number;
   status: string;
+  isFree?: boolean;
+  tierOverride?: string | null;
   unlimited: boolean;
   monthlyCredits: number;
   creditsUsed: number;
@@ -255,6 +257,7 @@ interface BillingState {
   totalRemaining: number;
   cycleEndsAt: string;
   limitReached: boolean;
+  limits?: { crmContacts: number; kanbanContacts: number } | null;
   subscriptionProvider?: 'stripe' | 'whop';
   topUpProvider?: 'stripe';
   affiliateOptedIn?: boolean;
@@ -1583,15 +1586,17 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                   <div className="mt-1 text-xs opacity-65">
                     {billing.unlimited
                       ? 'Owner Unlimited — usage is tracked for analytics only.'
-                      : `${billing.totalRemaining.toLocaleString()} credits remaining · Resets ${new Date(billing.cycleEndsAt).toLocaleDateString()}`}
+                      : billing.isFree
+                        ? `Up to ${billing.limits?.crmContacts ?? 50} CRM & Kanban contacts · Upgrade to unlock Gmail, Calendar booking, Copilot, AI Outreach, and campaigns.`
+                        : `${billing.totalRemaining.toLocaleString()} credits remaining · Resets ${new Date(billing.cycleEndsAt).toLocaleDateString()}`}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <GlassBadge tone={isAffiliateBilling ? 'green' : 'blue'}>
                     {isAffiliateBilling ? 'Affiliate · Subscriptions via Whop' : 'Subscriptions via Stripe'}
                   </GlassBadge>
-                  <GlassBadge tone={billing.unlimited ? 'violet' : billing.limitReached ? 'red' : 'green'}>
-                    {billing.unlimited ? 'Owner Unlimited' : billing.limitReached ? 'Limit Reached' : 'Active'}
+                  <GlassBadge tone={billing.unlimited ? 'violet' : billing.isFree ? 'blue' : billing.limitReached ? 'red' : 'green'}>
+                    {billing.unlimited ? 'Owner Unlimited' : billing.isFree ? 'Free' : billing.limitReached ? 'Limit Reached' : 'Active'}
                   </GlassBadge>
                 </div>
               </div>
@@ -1640,9 +1645,12 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
             </GlassCard>
           )}
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
             {plans.map((p) => {
-              const isCurrent = billing?.planId === p.id && billing?.status === 'active';
+              const isFreePlan = p.id === 'free';
+              const isCurrent = isFreePlan
+                ? billing?.isFree || (!billing?.tierOverride && billing?.status !== 'active')
+                : billing?.planId === p.id && billing?.status === 'active';
               const isCurrentOnStripe = isCurrent && billing?.hasActiveStripeSubscription && !billing?.hasActiveWhopMembership;
               return (
                 <GlassCard key={p.id} className={`flex flex-col justify-between p-6 ${isCurrent ? 'ring-1 ring-[var(--accent)]' : ''}`}>
@@ -1653,10 +1661,12 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                     </div>
                     <div className="mt-3 flex items-baseline gap-1">
                       <span className="text-[32px] font-bold tracking-tight tabular-nums">${p.priceMonthly}</span>
-                      <span className="text-[13px] text-[var(--text-muted)]">/mo</span>
+                      <span className="text-[13px] text-[var(--text-muted)]">{isFreePlan ? 'forever' : '/mo'}</span>
                     </div>
                     <div className="mt-1 text-[12.5px] font-medium text-[var(--text-secondary)] tabular-nums">
-                      {p.monthlyCredits.toLocaleString()} credits · ~{p.estimatedCallMinutes} call mins
+                      {isFreePlan
+                        ? 'Up to 50 CRM & Kanban contacts'
+                        : `${p.monthlyCredits.toLocaleString()} credits · ~${p.estimatedCallMinutes} call mins`}
                     </div>
                     <ul className="mt-4 space-y-2 text-[13px] text-[var(--text-secondary)]">
                       {p.features.map((f) => (
@@ -1668,7 +1678,15 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                     </ul>
                   </div>
                   <div className="mt-5 flex flex-col gap-2">
-                    {isAffiliateBilling ? (
+                    {isFreePlan ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex w-full items-center justify-center rounded-full bg-[var(--bg-fill)] px-4 h-9 text-[13px] font-medium text-[var(--text-secondary)] opacity-80 cursor-default"
+                      >
+                        {isCurrent ? 'Current plan' : 'Included free'}
+                      </button>
+                    ) : isAffiliateBilling ? (
                       p.checkoutUrl ? (
                         <GlassButton
                           className="w-full"

@@ -1,6 +1,7 @@
 import { getAppUrl } from './appUrl.mjs';
 import { randomBytes } from 'node:crypto';
 import { emitNotificationSafely } from './notifications.mjs';
+import { requireStarterAccess } from './billing.mjs';
 import {
   COMPOSIO_TOOLKITS,
   completeComposioOAuthCallback,
@@ -854,9 +855,13 @@ export function buildGmailSetupGuide(_appOrigin) {
 
 export function mountMail(app, pool, requireDb, requireAuth, { composioClient = createComposioClient() } = {}) {
   const guard = [requireDb, requireAuth];
+  const starterGuard = [...guard, requireStarterAccess(pool, {
+    code: 'gmail_upgrade_required',
+    error: 'Gmail access and email sending require Starter ($49.99/month) or higher.',
+  })];
 
   // --- Connection & Gmail Status ---
-  app.get('/api/mail/status', ...guard, async (req, res) => {
+  app.get('/api/mail/status', ...starterGuard, async (req, res) => {
     try {
       const row = await getStoredComposioConnection(pool, req.user.id, 'gmail').catch(() => null);
       const summary = publicConnectionSummary(row, 'gmail');
@@ -873,7 +878,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     }
   });
 
-  app.post('/api/mail/gmail/connect', ...guard, async (req, res) =>
+  app.post('/api/mail/gmail/connect', ...starterGuard, async (req, res) =>
     initiateComposioOAuth(pool, req, res, {
       toolkitSlug: 'gmail',
       callbackPath: '/api/mail/gmail/callback',
@@ -881,7 +886,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     })
   );
 
-  app.get('/api/mail/gmail/callback', ...guard, async (req, res) =>
+  app.get('/api/mail/gmail/callback', ...starterGuard, async (req, res) =>
     completeComposioOAuthCallback(pool, req, res, {
       toolkitSlug: 'gmail',
       redirectBase: '/?tab=inbox&gmail',
@@ -889,7 +894,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     })
   );
 
-  app.delete('/api/mail/gmail/connection', ...guard, async (req, res) => {
+  app.delete('/api/mail/gmail/connection', ...starterGuard, async (req, res) => {
     try {
       const out = await disconnectComposioToolkit(pool, req.user.id, 'gmail', { client: composioClient });
       return res.json(out);
@@ -900,7 +905,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
   });
 
   // --- Campaign email readiness & own-inbox test-send endpoints ---
-  app.get('/api/mail/gmail/readiness', ...guard, async (req, res) => {
+  app.get('/api/mail/gmail/readiness', ...starterGuard, async (req, res) => {
     try {
       const readiness = await getUserGmailReadiness(pool, req.user.id);
       return res.json(readiness);
@@ -910,7 +915,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     }
   });
 
-  app.post('/api/mail/gmail/test-send', ...guard, async (req, res) => {
+  app.post('/api/mail/gmail/test-send', ...starterGuard, async (req, res) => {
     try {
       const b = req.body || {};
       const readiness = await getCampaignEmailReadiness(pool, req.user.id);
@@ -954,7 +959,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
   });
 
   // --- Unified Inbox Thread List (Gmail + SMS + Calls + Sent + Drafts) ---
-  app.get('/api/mail/threads', ...guard, async (req, res) => {
+  app.get('/api/mail/threads', ...starterGuard, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
       const folder = VALID_FOLDERS.has(String(req.query.folder || 'inbox'))
@@ -1327,7 +1332,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
   });
 
   // --- Thread Detail ---
-  app.get('/api/mail/threads/:threadKey', ...guard, async (req, res) => {
+  app.get('/api/mail/threads/:threadKey', ...starterGuard, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
       const threadKey = decodeURIComponent(String(req.params.threadKey || ''));
@@ -1434,7 +1439,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
   });
 
   // --- Update Triage State (Read/Unread, Star, Archive, Trash, Snooze, Category, Labels) ---
-  app.patch('/api/mail/threads/:threadKey/state', ...guard, async (req, res) => {
+  app.patch('/api/mail/threads/:threadKey/state', ...starterGuard, async (req, res) => {
     try {
       const threadKey = decodeURIComponent(String(req.params.threadKey || '')).slice(0, 200);
       const b = req.body || {};
@@ -1540,7 +1545,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
   });
 
   // --- Send or Reply to Email via Composio Gmail (reuses strict per-user adapter) ---
-  app.post('/api/mail/send', ...guard, async (req, res) => {
+  app.post('/api/mail/send', ...starterGuard, async (req, res) => {
     try {
       const b = req.body || {};
       const out = await sendUserGmailEmail(
@@ -1578,14 +1583,14 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
   });
 
   // --- Drafts CRUD ---
-  app.get('/api/mail/drafts', ...guard, async (req, res) => {
+  app.get('/api/mail/drafts', ...starterGuard, async (req, res) => {
     const q = await pool.query(`SELECT * FROM mail_drafts WHERE owner_id = $1 ORDER BY updated_at DESC`, [
       req.user.id,
     ]);
     return res.json({ drafts: q.rows });
   });
 
-  app.post('/api/mail/drafts', ...guard, async (req, res) => {
+  app.post('/api/mail/drafts', ...starterGuard, async (req, res) => {
     const b = req.body || {};
     const id = String(b.id || makeId('draft'));
     const to = cleanEmails(b.to);
@@ -1610,20 +1615,20 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     return res.json({ ok: true, id });
   });
 
-  app.delete('/api/mail/drafts/:id', ...guard, async (req, res) => {
+  app.delete('/api/mail/drafts/:id', ...starterGuard, async (req, res) => {
     await pool.query(`DELETE FROM mail_drafts WHERE id = $1 AND owner_id = $2`, [req.params.id, req.user.id]);
     return res.json({ ok: true });
   });
 
   // --- Rules CRUD ---
-  app.get('/api/mail/rules', ...guard, async (req, res) => {
+  app.get('/api/mail/rules', ...starterGuard, async (req, res) => {
     const q = await pool.query(`SELECT * FROM mail_rules WHERE owner_id = $1 ORDER BY created_at DESC`, [
       req.user.id,
     ]);
     return res.json({ rules: q.rows });
   });
 
-  app.post('/api/mail/rules', ...guard, async (req, res) => {
+  app.post('/api/mail/rules', ...starterGuard, async (req, res) => {
     const b = req.body || {};
     const matchType = b.matchType === 'domain' ? 'domain' : 'sender';
     const matchValue = String(b.matchValue || '').trim().toLowerCase().slice(0, 160);
@@ -1638,7 +1643,7 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
     return res.json({ ok: true, rule: { id, match_type: matchType, match_value: matchValue, action } });
   });
 
-  app.delete('/api/mail/rules/:id', ...guard, async (req, res) => {
+  app.delete('/api/mail/rules/:id', ...starterGuard, async (req, res) => {
     await pool.query(`DELETE FROM mail_rules WHERE id = $1 AND owner_id = $2`, [req.params.id, req.user.id]);
     return res.json({ ok: true });
   });

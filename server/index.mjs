@@ -21,7 +21,8 @@ import {
   initAffiliateSchema,
   mountAffiliates,
 } from './affiliates.mjs';
-import { activeTierOverride, createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
+import { activeTierOverride, createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling, requireStarterAccess, userHasStarterAccess } from './billing.mjs';
+import { FREE_CRM_CONTACT_LIMIT, freeCrmCapacityReached, freeCrmLimitResponse } from './freeTier.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
 import { initCampaignPresetsSchema, mountCampaignPresets } from './campaignPresets.mjs';
 import {
@@ -729,15 +730,34 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
     }
 
     const cleanData = { ...payload, id: clientId, ownerId };
-    await pool.query(
-      `
-      INSERT INTO clients (id, owner_id, data, updated_at)
-      VALUES ($1, $2, $3::jsonb, NOW())
-      ON CONFLICT (id) DO UPDATE
-      SET data = EXCLUDED.data, updated_at = NOW()
-      `,
-      [clientId, ownerId, JSON.stringify(cleanData)]
-    );
+    const clientDb = await pool.connect();
+    try {
+      await clientDb.query('BEGIN');
+      await clientDb.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [ownerId]);
+      if (isNew && !(await userHasStarterAccess(pool, ownerId === req.user.id ? req.user : { id: ownerId }))) {
+        if (await freeCrmCapacityReached(clientDb, ownerId)) {
+          const limitError = new Error(freeCrmLimitResponse().error);
+          limitError.code = 'free_crm_limit_reached';
+          throw limitError;
+        }
+      }
+      await clientDb.query(
+        `INSERT INTO clients (id, owner_id, data, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE
+         SET data = EXCLUDED.data, updated_at = NOW()`,
+        [clientId, ownerId, JSON.stringify(cleanData)]
+      );
+      await clientDb.query('COMMIT');
+    } catch (writeErr) {
+      await clientDb.query('ROLLBACK').catch(() => {});
+      if (writeErr?.code === 'free_crm_limit_reached') {
+        return res.status(402).json({ ...freeCrmLimitResponse(), error: writeErr.message });
+      }
+      throw writeErr;
+    } finally {
+      clientDb.release();
+    }
 
     const clientName = String(cleanData.name || 'Client').trim();
     const prevStage = String(prevData?.stage || '');
@@ -959,8 +979,11 @@ app.delete('/api/tasks/:id', requireDb, requireAuth, async (req, res) => {
   }
 });
 
-// Update downline member comp level / role (upline only)
-app.patch('/api/team/:id', requireDb, requireAuth, async (req, res) => {
+// Update downline member comp level / role (upline only, paid plan required for hierarchy controls)
+app.patch('/api/team/:id', requireDb, requireAuth, requireStarterAccess(pool, {
+  code: 'hierarchy_upgrade_required',
+  error: 'Hierarchy and comp-level controls require Starter ($49.99/month) or higher.',
+}), async (req, res) => {
   const targetId = String(req.params.id || '').trim();
   try {
     const downlineIds = await getDownlineIds(pool, req.user.id);

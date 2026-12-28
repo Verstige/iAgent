@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { requireStarterAccess } from './billing.mjs';
+import { campaignWriteGate } from './campaignAccess.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -185,8 +187,13 @@ export async function initCampaignPresetsSchema(pool) {
 }
 
 export function mountCampaignPresets(app, pool, requireDb, requireAuth) {
+  const paidView = requireStarterAccess(pool, {
+    code: 'campaign_upgrade_required',
+    error: 'Campaign presets require Starter ($49.99/month) or higher. Growth unlocks editing and automations.',
+  });
+  const growthWrite = campaignWriteGate(pool);
   // List presets accessible to the user (personal + same-agency shared)
-  app.get('/api/campaigns/presets', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/campaigns/presets', requireDb, requireAuth, paidView, async (req, res) => {
     try {
       const agencyKey = normalizeAgencyKey(req.user.agencyName);
       const params = [req.user.id, agencyKey];
@@ -231,7 +238,7 @@ export function mountCampaignPresets(app, pool, requireDb, requireAuth) {
   });
 
   // Create custom preset (personal or agency-shared)
-  app.post('/api/campaigns/presets', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/presets', requireDb, requireAuth, growthWrite, async (req, res) => {
     try {
       const parsed = sanitizePresetPayload(req.body);
       if (parsed.error) return res.status(400).json({ error: parsed.error });
@@ -283,7 +290,7 @@ export function mountCampaignPresets(app, pool, requireDb, requireAuth) {
   });
 
   // Update existing preset
-  app.put('/api/campaigns/presets/:id', requireDb, requireAuth, async (req, res) => {
+  app.put('/api/campaigns/presets/:id', requireDb, requireAuth, growthWrite, async (req, res) => {
     try {
       const existing = await pool.query(`SELECT * FROM campaign_presets WHERE id = $1 LIMIT 1`, [
         req.params.id,
@@ -353,7 +360,7 @@ export function mountCampaignPresets(app, pool, requireDb, requireAuth) {
   });
 
   // Delete preset
-  app.delete('/api/campaigns/presets/:id', requireDb, requireAuth, async (req, res) => {
+  app.delete('/api/campaigns/presets/:id', requireDb, requireAuth, growthWrite, async (req, res) => {
     try {
       const existing = await pool.query(`SELECT * FROM campaign_presets WHERE id = $1 LIMIT 1`, [
         req.params.id,
@@ -373,7 +380,7 @@ export function mountCampaignPresets(app, pool, requireDb, requireAuth) {
   });
 
   // Duplicate preset into caller's personal library
-  app.post('/api/campaigns/presets/:id/duplicate', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/presets/:id/duplicate', requireDb, requireAuth, growthWrite, async (req, res) => {
     try {
       const existing = await pool.query(`SELECT * FROM campaign_presets WHERE id = $1 LIMIT 1`, [
         req.params.id,
@@ -429,7 +436,7 @@ export function mountCampaignPresets(app, pool, requireDb, requireAuth) {
   });
 
   // Track usage count when dropped onto canvas
-  app.post('/api/campaigns/presets/:id/use', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/presets/:id/use', requireDb, requireAuth, growthWrite, async (req, res) => {
     try {
       const existing = await pool.query(`SELECT * FROM campaign_presets WHERE id = $1 LIMIT 1`, [
         req.params.id,

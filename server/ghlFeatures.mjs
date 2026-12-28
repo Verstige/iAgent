@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { emitNotificationSafely } from './notifications.mjs';
 import { syncBookingToGoogleCalendar } from './calendar.mjs';
 import { triggerAutomationsSafely } from './campaigns.mjs';
+import { requireStarterAccess, userHasStarterAccess } from './billing.mjs';
+import { campaignWriteGate } from './campaignAccess.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -48,8 +50,22 @@ export async function initGhlSchema(pool) {
 }
 
 export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
+  const starterCampaignView = requireStarterAccess(pool, {
+    code: 'campaign_upgrade_required',
+    error: 'Workflows and campaigns require Starter ($49.99/month) or higher. Growth unlocks building and automations.',
+  });
+  const starterBookingGate = requireStarterAccess(pool, {
+    code: 'booking_upgrade_required',
+    error: 'Calendar bookings require Starter ($49.99/month) or higher.',
+  });
+  const starterInboxGate = requireStarterAccess(pool, {
+    code: 'inbox_upgrade_required',
+    error: 'Call, SMS, and email inbox features require Starter ($49.99/month) or higher.',
+  });
+  const growthCampaignWrite = campaignWriteGate(pool);
+
   // 1. Drip Campaigns CRUD
-  app.get('/api/workflows/campaigns', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/workflows/campaigns', requireDb, requireAuth, starterCampaignView, async (req, res) => {
     try {
       const q = await pool.query(
         `SELECT * FROM drip_campaigns WHERE owner_id = $1 ORDER BY updated_at DESC`,
@@ -62,7 +78,7 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/workflows/campaigns', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/workflows/campaigns', requireDb, requireAuth, growthCampaignWrite, async (req, res) => {
     try {
       const b = req.body || {};
       const id = b.id || makeId('drip');
@@ -111,7 +127,7 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.delete('/api/workflows/campaigns/:id', requireDb, requireAuth, async (req, res) => {
+  app.delete('/api/workflows/campaigns/:id', requireDb, requireAuth, growthCampaignWrite, async (req, res) => {
     try {
       await pool.query(`DELETE FROM drip_campaigns WHERE id = $1 AND owner_id = $2`, [
         req.params.id,
@@ -157,6 +173,13 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
       const agent = await resolvePublicAgent(req.params.agentId);
       if (!agent) return res.status(404).json({ error: 'Advisor booking link not found.' });
       const agentId = agent.id;
+      if (!(await userHasStarterAccess(pool, { id: agentId }))) {
+        return res.status(403).json({
+          code: 'booking_upgrade_required',
+          requiredPlan: 'starter',
+          error: 'Online booking is not enabled on this free advisor profile.',
+        });
+      }
       const b = req.body || {};
       const clientName = String(b.name || '').trim();
       const clientPhone = String(b.phone || '').trim();
@@ -222,7 +245,7 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.get('/api/bookings', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/bookings', requireDb, requireAuth, starterBookingGate, async (req, res) => {
     try {
       const q = await pool.query(
         `SELECT * FROM public_bookings WHERE agent_id = $1 ORDER BY created_at DESC LIMIT 100`,
@@ -255,6 +278,13 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
       const agent = await resolvePublicAgent(req.params.agentId);
       if (!agent) return res.status(404).json({ error: 'Advisor lead endpoint not found.' });
       const agentId = agent.id;
+      if (!(await userHasStarterAccess(pool, { id: agentId }))) {
+        return res.status(403).json({
+          code: 'automation_upgrade_required',
+          requiredPlan: 'starter',
+          error: 'Lead webhook automations require Starter ($49.99/month) or higher.',
+        });
+      }
       const b = req.body || {};
       const clientName = String(b.name || b.full_name || `${b.first_name || ''} ${b.last_name || ''}`).trim();
       const clientPhone = String(b.phone || b.phone_number || '').trim();
@@ -309,7 +339,7 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
   });
 
   // 4. Unified Conversation Inbox (Calls + Transcripts + SMS merged chronologically per contact)
-  app.get('/api/inbox/threads', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/inbox/threads', requireDb, requireAuth, starterInboxGate, async (req, res) => {
     try {
       const [callsQ, smsQ] = await Promise.all([
         pool.query(

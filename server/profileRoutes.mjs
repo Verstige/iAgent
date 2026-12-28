@@ -6,6 +6,7 @@
 // user-management route in index.mjs. Keeping them out of this module makes
 // the "self-service routes never 500" invariant structurally obvious.
 import { resolveEffectiveBranding, rowToUser } from './db.mjs';
+import { userHasStarterAccess } from './billing.mjs';
 
 async function withEffectiveBranding(pool, userRow) {
   const user = rowToUser(userRow);
@@ -44,6 +45,13 @@ export function mountProfileRoutes(app, pool, requireDb, requireAuth) {
         return res.status(403).json({
           code: 'branding_locked_by_upline',
           error: `Agency branding is locked by ${branding.brandingLockedByName || 'your upline agency'}.`,
+        });
+      }
+      if (!(await userHasStarterAccess(pool, req.user)) && requestedAgencyName !== req.user.agencyName) {
+        return res.status(403).json({
+          code: 'branding_upgrade_required',
+          requiredPlan: 'starter',
+          error: 'Agency branding controls require Starter ($49.99/month) or higher.',
         });
       }
     }
@@ -120,6 +128,19 @@ export function mountProfileRoutes(app, pool, requireDb, requireAuth) {
       return res.status(403).json({
         code: 'branding_locked_by_upline',
         error: `Agency branding is locked by ${currentBranding.brandingLockedByName || 'your upline agency'}.`,
+      });
+    }
+    if (req.body?.brandingLocked !== undefined && !isAgencyLeaderUser(req.user)) {
+      return res.status(403).json({
+        code: 'leader_required',
+        error: 'Only agency owners and leaders can lock branding for downline agents.',
+      });
+    }
+    if (!(await userHasStarterAccess(pool, req.user))) {
+      return res.status(403).json({
+        code: 'branding_upgrade_required',
+        requiredPlan: 'starter',
+        error: 'Agency branding controls require Starter ($49.99/month) or higher.',
       });
     }
 
@@ -268,6 +289,13 @@ export function mountProfileRoutes(app, pool, requireDb, requireAuth) {
         return res.status(403).json({
           code: 'branding_locked_by_upline',
           error: `Agency branding is locked by ${branding.brandingLockedByName || 'your upline agency'}.`,
+        });
+      }
+      if (!(await userHasStarterAccess(pool, req.user)) && req.body.agencyLogo !== agencyLogo) {
+        return res.status(403).json({
+          code: 'branding_upgrade_required',
+          requiredPlan: 'starter',
+          error: 'Agency branding controls require Starter ($49.99/month) or higher.',
         });
       }
       if (req.body.agencyLogo === '' || req.body.agencyLogo.startsWith('data:image/')) {

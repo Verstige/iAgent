@@ -13,6 +13,12 @@ function makePool(user) {
     calls,
     async query(sql, params) {
       calls.push({ sql, params });
+      if (/FROM user_billing WHERE user_id = \$1/i.test(sql)) {
+        return {
+          rows: [{ user_id: params[0], plan_id: 'starter', status: 'active', stripe_subscription_id: 'sub_test' }],
+          rowCount: 1,
+        };
+      }
       if (/SELECT id FROM users WHERE UPPER\(invite_code\)/i.test(sql)) {
         return { rows: [], rowCount: 0 };
       }

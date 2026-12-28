@@ -404,7 +404,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
   const toolExecutor = deps.toolExecutor || executeAiReadTool;
 
   // --- Connection management ---
-  app.get('/api/ai-chat/connection', requireDb, requireAuth, async (req, res, next) => {
+  app.get('/api/ai-chat/connection', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       const row = await getStoredChatConnection(pool, req.user.id);
       res.json({ connection: publicConnectionSummary(row) });
@@ -413,7 +413,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.post('/api/ai-chat/oauth/begin', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/ai-chat/oauth/begin', requireDb, requireAuth, requireBasicCopilot, async (req, res) => {
     try {
       const started = await oauthLogins.begin(req.user.id);
       res.json(started);
@@ -423,7 +423,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.get('/api/ai-chat/oauth/status/:loginId', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/ai-chat/oauth/status/:loginId', requireDb, requireAuth, requireBasicCopilot, async (req, res) => {
     const loginId = String(req.params.loginId || '').trim();
     const state = oauthLogins.getStatus(loginId, req.user.id);
     if (state.status === 'pending') {
@@ -455,14 +455,14 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     return res.json({ status: 'error', error: 'Unknown sign-in status.' });
   });
 
-  app.post('/api/ai-chat/oauth/cancel', requireDb, requireAuth, (req, res) => {
+  app.post('/api/ai-chat/oauth/cancel', requireDb, requireAuth, requireBasicCopilot, (req, res) => {
     const loginId = String(req.body?.loginId || '').trim();
     if (loginId) oauthLogins.cancel(loginId, req.user.id);
     else oauthLogins.cancelForUser(req.user.id);
     res.json({ ok: true });
   });
 
-  app.post('/api/ai-chat/api-key', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/ai-chat/api-key', requireDb, requireAuth, requireBasicCopilot, async (req, res) => {
     try {
       const saved = await saveOpenAiApiKeyConnection(pool, req.user.id, req.body?.apiKey, {
         defaultModel: req.body?.defaultModel || DEFAULT_OPENAI_API_MODEL,
@@ -474,7 +474,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.patch('/api/ai-chat/connection/model', requireDb, requireAuth, async (req, res) => {
+  app.patch('/api/ai-chat/connection/model', requireDb, requireAuth, requireBasicCopilot, async (req, res) => {
     try {
       const updated = await updateChatConnectionModel(pool, req.user.id, req.body?.model);
       if (!updated) return res.status(404).json({ error: 'No AI connection found.' });
@@ -484,7 +484,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.delete('/api/ai-chat/connection', requireDb, requireAuth, async (req, res, next) => {
+  app.delete('/api/ai-chat/connection', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       oauthLogins.cancelForUser(req.user.id);
       await deleteChatConnection(pool, req.user.id);
@@ -539,7 +539,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
   });
 
   // --- Threads ---
-  app.get('/api/ai-chat/threads', requireDb, requireAuth, async (req, res, next) => {
+  app.get('/api/ai-chat/threads', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       const q = await pool.query(
         'SELECT * FROM ai_chat_threads WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 50',
@@ -551,7 +551,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.post('/api/ai-chat/threads', requireDb, requireAuth, async (req, res, next) => {
+  app.post('/api/ai-chat/threads', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       const id = makeId('aithr');
       const title = titleFromMessage(req.body?.title || 'New chat');
@@ -567,7 +567,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.get('/api/ai-chat/threads/:id', requireDb, requireAuth, async (req, res, next) => {
+  app.get('/api/ai-chat/threads/:id', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       const threadId = String(req.params.id || '').trim();
       const t = await pool.query(
@@ -585,7 +585,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.delete('/api/ai-chat/threads/:id', requireDb, requireAuth, async (req, res, next) => {
+  app.delete('/api/ai-chat/threads/:id', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       const threadId = String(req.params.id || '').trim();
       const del = await pool.query(

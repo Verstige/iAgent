@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { userHasProAccess } from './billing.mjs';
+import { basicCopilotGate } from './copilotAccess.mjs';
 import { audit } from './aiPermissions.mjs';
 import { sendDripProvider } from './dripProviders.mjs';
 
@@ -103,7 +104,8 @@ export async function confirmAiAction(pool,user,id,{hasAccess=userHasProAccess,s
 }
 export const AI_WRITE_TOOLS=Object.entries(kinds).map(([kind])=>({type:'function',function:{name:`propose_my_${kind}`,description:`Prepare ${kind} for the signed-in account. Does not execute. User must review and confirm the returned card.`,parameters:{type:'object',properties:{payload:{type:'object',properties:Object.fromEntries(({create_task:['title','dueDate','dueTime','priority'],edit_client:['clientId','name','phone','email','notes'],reschedule_meeting:['meetingId','date','time'],text_customer:['clientId','body'],email_customer:['clientId','subject','body']}[kind]).map(field=>[field,{type:'string'}])),additionalProperties:false,description:'Action fields: create_task title,dueDate,dueTime,priority; edit_client clientId,name,phone,email,notes; reschedule_meeting meetingId,date,time; text_customer clientId,body; email_customer clientId,subject,body.'}},required:['payload'],additionalProperties:false}}}));
 export function mountAiWriteActions(app,pool,requireDb,requireAuth) {
-  const route=(method,path,fn)=>app[method](path,requireDb,requireAuth,async(req,res,next)=>{try {res.json(await fn(req));}catch(e){if(e.status)res.status(e.status).json({error:e.message});else next(e);}});
+  const requireBasicCopilot = basicCopilotGate(pool);
+  const route=(method,path,fn)=>app[method](path,requireDb,requireAuth,requireBasicCopilot,async(req,res,next)=>{try {res.json(await fn(req));}catch(e){if(e.status)res.status(e.status).json({error:e.message});else next(e);}});
   route('get','/api/ai-chat/write-permissions',async req=>({growthAccess:await userHasProAccess(pool,req.user),permissions:(await pool.query('SELECT permissions FROM ai_write_permissions WHERE owner_id=$1',[req.user.id])).rows[0]?.permissions || {}}));
   route('put','/api/ai-chat/write-permissions',async req=>{
     const p=req.body?.permissions;

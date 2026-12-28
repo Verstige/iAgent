@@ -290,6 +290,7 @@ export async function resolveChatContext(pool, user) {
   // solo signup is created with role='owner' and rowToUser() derives user.isLeader
   // from that role — using it here made every solo signup eligible for agency chat.
   const isAgencyLeader = Boolean(selfRow.is_leader || selfRow.role === 'leader');
+  const isAgencyWorkspaceOwner = selfRow.role === 'owner' && !selfRow.upline_id;
 
   // Affiliate-only accounts do not join agency team chat unless explicitly promoted leader/admin.
   if (selfRow.affiliate_only && !user.isAdmin && !selfRow.is_admin && !isAgencyLeader) {
@@ -335,12 +336,12 @@ export async function resolveChatContext(pool, user) {
 
   // Eligibility:
   // 1. Agent under an agency owner/upline (hasValidUpline)
-  // 2. Agency leader/admin/platform owner
+  // 2. Agency leader/admin/platform owner, including a free workspace owner
   // 3. Account owner with at least 1 downline agent
   // 4. Active agency billing plan/override
   // Solo signups with no upline, no downline, no leader/admin flag, and no agency plan are NOT eligible.
   const eligible =
-    hasValidUpline || isPlatformOwner || isAdmin || isAgencyLeader || hasDownline || hasAgencyTier;
+    hasValidUpline || isPlatformOwner || isAdmin || isAgencyLeader || isAgencyWorkspaceOwner || hasDownline || hasAgencyTier;
 
   if (!eligible) {
     return {

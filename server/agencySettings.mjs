@@ -1,3 +1,5 @@
+import { requireStarterAccess, userHasStarterAccess } from './billing.mjs';
+
 const clampNum = (val, min, max, fallback) => {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
@@ -185,7 +187,8 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
         [agencyKey]
       );
       const row = q.rows[0];
-      const canEdit = Boolean(
+      const paidAccess = await userHasStarterAccess(pool, req.user);
+      const canEdit = paidAccess && Boolean(
         req.user?.isLeader ||
           req.user?.isAdmin ||
           req.user?.role === 'owner' ||
@@ -220,7 +223,10 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
     }
   });
 
-  app.put('/api/agency-settings', requireDb, requireAuth, requireLeader, async (req, res) => {
+  app.put('/api/agency-settings', requireDb, requireAuth, requireLeader, requireStarterAccess(pool, {
+    code: 'branding_upgrade_required',
+    error: 'Agency branding and hierarchy controls require Starter ($49.99/month) or higher.',
+  }), async (req, res) => {
     try {
       const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
       const agencyKey = getAgencyKey(agencyName);
@@ -266,7 +272,10 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
     }
   });
 
-  app.post('/api/agency-settings/test-discord', requireDb, requireAuth, requireLeader, async (req, res) => {
+  app.post('/api/agency-settings/test-discord', requireDb, requireAuth, requireLeader, requireStarterAccess(pool, {
+    code: 'branding_upgrade_required',
+    error: 'Agency branding controls require Starter ($49.99/month) or higher.',
+  }), async (req, res) => {
     try {
       const webhookUrl = cleanDiscordWebhook(req.body?.webhookUrl);
       if (!webhookUrl) {
@@ -367,7 +376,10 @@ export function registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth
     }
   });
 
-  app.post('/api/agency-settings/reset', requireDb, requireAuth, requireLeader, async (req, res) => {
+  app.post('/api/agency-settings/reset', requireDb, requireAuth, requireLeader, requireStarterAccess(pool, {
+    code: 'branding_upgrade_required',
+    error: 'Agency branding and hierarchy controls require Starter ($49.99/month) or higher.',
+  }), async (req, res) => {
     try {
       const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
       const agencyKey = getAgencyKey(agencyName);

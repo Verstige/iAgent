@@ -10,6 +10,7 @@ import {
   resolveBillingProvider,
 } from './affiliates.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
+import { FREE_CRM_CONTACT_LIMIT } from './freeTier.mjs';
 
 export { resolveBillingProvider };
 
@@ -197,12 +198,35 @@ export const CREDIT_PACKS = [
   { id: 'pack_3000', name: '3,000 Credits', credits: 3000, price: 149, whopUrlEnv: 'WHOP_PACK_3000_URL', whopPlanIdEnv: 'WHOP_PACK_3000_ID' },
 ];
 
+export const FREE_PLAN = Object.freeze({
+  id: 'free',
+  name: 'Free',
+  priceMonthly: 0,
+  monthlyCredits: 0,
+  estimatedCallMinutes: 0,
+  badge: 'Start here',
+  features: [
+    'Recruit and invite agents with basic downline monitoring',
+    'Agency chat, tasks, profile and personal affiliate link',
+    `CRM and Kanban for up to ${FREE_CRM_CONTACT_LIMIT} contacts`,
+    'No Gmail or Google Calendar booking, Copilot, AI Outreach, campaigns, or automations',
+    'Phone, SMS and email sending volume requires a paid plan and paid credits',
+    'Branding and hierarchy controls require a paid plan',
+  ],
+  limits: { crmContacts: FREE_CRM_CONTACT_LIMIT, kanbanContacts: FREE_CRM_CONTACT_LIMIT },
+});
+
 export function getPlanById(planId) {
+  if (planId === 'free') return FREE_PLAN;
   return BILLING_PLANS.find((p) => p.id === planId) || BILLING_PLANS[0];
 }
 
 export function publicPlans({ includeWhopUrls = false } = {}) {
-  return BILLING_PLANS.map((p) => ({
+  const freePlan = {
+    ...FREE_PLAN,
+    checkoutUrl: '',
+  };
+  return [freePlan, ...BILLING_PLANS.map((p) => ({
     id: p.id,
     name: p.name,
     priceMonthly: p.priceMonthly,
@@ -211,7 +235,7 @@ export function publicPlans({ includeWhopUrls = false } = {}) {
     badge: p.badge,
     features: p.features,
     checkoutUrl: includeWhopUrls ? (process.env[p.whopUrlEnv] || '') : '',
-  }));
+  }))];
 }
 
 export function publicPacks() {
@@ -511,7 +535,7 @@ function isOwnerUser(user) {
 
 export async function ensureBillingRow(pool, user) {
   const isOwner = isOwnerUser(user);
-  const defaultPlan = isOwner ? getPlanById('agency') : getPlanById('starter');
+  const defaultPlan = isOwner ? getPlanById('agency') : FREE_PLAN;
   await pool.query(
     `
     INSERT INTO user_billing (user_id, plan_id, status, monthly_credits, credits_used, addon_credits, cycle_started_at, cycle_ends_at)
@@ -571,6 +595,40 @@ export async function userHasProAccess(pool, user) {
   }
 }
 
+const PAID_TIER_RANK = Object.freeze({ starter: 1, growth: 2, pro: 3, agency: 4 });
+
+export async function userHasStarterAccess(pool, user) {
+  if (isOwnerUser(user)) return true;
+  if (!pool || !user?.id) return false;
+  try {
+    const row = (await pool.query('SELECT * FROM user_billing WHERE user_id = $1 LIMIT 1', [user.id])).rows[0];
+    if (!row) return false;
+    const override = activeTierOverride(row);
+    if (override) return (PAID_TIER_RANK[override] || 0) >= PAID_TIER_RANK.starter;
+    return Boolean(
+      row.status === 'active' &&
+      (String(row.stripe_subscription_id || '').trim() || String(row.whop_membership_id || '').trim()) &&
+      (PAID_TIER_RANK[row.plan_id] || 0) >= PAID_TIER_RANK.starter
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function requireStarterAccess(pool, {
+  code = 'starter_upgrade_required',
+  error = 'This feature requires Starter ($49.99/month) or higher.',
+} = {}) {
+  return async (req, res, next) => {
+    try {
+      if (await userHasStarterAccess(pool, req.user)) return next();
+      return res.status(403).json({ code, requiredPlan: 'starter', error });
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 /**
  * Strict paid-subscription check for per-use-cost features (AI Outreach sending/provisioning,
  * HD voice, campaign sending, SMS/email volume beyond trial).
@@ -617,27 +675,41 @@ export function formatBilling(row, user, affiliateState = null) {
   const subscriptionProvider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn });
   const topUpProvider = resolveBillingProvider({ kind: 'credit_pack', affiliateOptedIn });
   const override = activeTierOverride(row);
+  const effectivePlanId = isOwner
+    ? (override || row.plan_id)
+    : (override || (isPaid ? row.plan_id : 'free'));
+  const hasStarterAccess = isOwner || Boolean(override && (PAID_TIER_RANK[override] || 0) >= PAID_TIER_RANK.starter) || (isPaid && (PAID_TIER_RANK[row.plan_id] || 0) >= PAID_TIER_RANK.starter);
+  const isFree = !isOwner && !hasStarterAccess;
   const effectiveCredits = row.status === 'active' ? Number(row.monthly_credits) || 0 : 0;
   const monthlyRemaining = Math.max(0, effectiveCredits - row.credits_used);
   const totalRemaining = isOwner ? 999999 : monthlyRemaining + row.addon_credits;
-  const plan = getPlanById(row.plan_id);
+  const plan = getPlanById(effectivePlanId);
   return {
-    planId: override || row.plan_id,
+    planId: effectivePlanId,
     paidPlanId: row.plan_id,
     tierOverride: override,
     tierOverrideReason: row.tier_override_reason || '',
     tierOverrideExpiresAt: row.tier_override_expires_at || null,
-    planName: getPlanById(override || row.plan_id).name,
+    planName: plan.name,
     priceMonthly: plan.priceMonthly,
     status: row.status,
+    isFree,
     isPaid,
     hasPaidSubscription: isOwner || isPaid,
+    hasStarterAccess,
+    hasBasicCopilotAccess: hasStarterAccess,
+    hasCalendarAccess: hasStarterAccess,
+    hasGmailAccess: hasStarterAccess,
+    hasCampaignViewAccess: hasStarterAccess,
+    hasBrandingAccess: hasStarterAccess,
+    hasHierarchyAccess: hasStarterAccess,
     hasHdVoiceAccess: isOwner || isPaid,
     hasPhoneProvisioningAccess: isOwner || isPaid,
     hasCampaignSendAccess: isOwner || isPaid,
     hasProAccess: isOwner || isPaid || Boolean(override),
     hasOutreachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
     hasCoachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
+    limits: isFree ? { crmContacts: FREE_CRM_CONTACT_LIMIT, kanbanContacts: FREE_CRM_CONTACT_LIMIT } : null,
     unlimited: isOwner,
     monthlyCredits: effectiveCredits,
     creditsUsed: row.credits_used,
@@ -1024,6 +1096,9 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
         return res.status(400).json({ error: 'planId or packId is required.' });
       }
 
+      if (!packId && planId === 'free') {
+        return res.status(400).json({ error: 'The Free tier does not require checkout.' });
+      }
       // Server-side routing enforcement BEFORE calling Stripe
       if (!packId && planId) {
         const affState = await getAffiliateRoutingState(pool, req.user.id);
@@ -1174,6 +1249,9 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
           code: 'topups_stripe_only',
           topUpProvider: 'stripe',
         });
+      }
+      if (planId === 'free') {
+        return res.status(400).json({ error: 'The Free tier does not require checkout.' });
       }
       if (!planId) {
         return res.status(400).json({ error: 'planId is required.' });

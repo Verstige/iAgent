@@ -67,6 +67,8 @@ export function CrmView({
   onResetColumns,
   onOpenWalkthroughForClient,
   onToast,
+  freeCrmLimit = null,
+  onUpgrade,
 }: {
   clients: CrmClient[];
   tasks: CrmTask[];
@@ -87,7 +89,10 @@ export function CrmView({
   onResetColumns?: (scope: KanbanColumnScope) => Promise<void>;
   onOpenWalkthroughForClient: (client: CrmClient) => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
+  freeCrmLimit?: number | null;
+  onUpgrade?: () => void;
 }) {
+  const freeCapReached = typeof freeCrmLimit === 'number' && freeCrmLimit > 0 && clients.length >= freeCrmLimit;
   const effectiveColumnsState = useMemo(
     () => columnsState || createDefaultColumnsState(),
     [columnsState]
@@ -447,13 +452,46 @@ export function CrmView({
           </button>
           <button
             type="button"
-            onClick={() => setShowNewModal(true)}
+            onClick={() => {
+              if (freeCapReached) {
+                onToast(
+                  'Free CRM Limit Reached',
+                  `Free supports up to ${freeCrmLimit} contacts. Upgrade to Starter ($49.99/mo) to add more.`,
+                  'warning'
+                );
+                onUpgrade?.();
+                return;
+              }
+              setShowNewModal(true);
+            }}
             className="primary-glass-btn rounded-full px-4 h-11 sm:h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <UserPlus className="w-4 h-4" /> New client
+            <UserPlus className="w-4 h-4" /> {freeCapReached ? 'Upgrade to add' : 'New client'}
           </button>
         </div>
       </div>
+
+      {typeof freeCrmLimit === 'number' && freeCrmLimit > 0 ? (
+        <GlassCard className={`px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${freeCapReached ? 'border border-[var(--status-warn-border,rgba(245,158,11,0.45))]' : ''}`}>
+          <div className="min-w-0 text-[13px] text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+              Free plan: {clients.length} / {freeCrmLimit} contacts used
+            </span>
+            {freeCapReached
+              ? ' — contact limit reached. Upgrade to Starter ($49.99/mo) to add unlimited CRM and Kanban contacts.'
+              : ' — CRM and Kanban include up to 50 contacts on Free.'}
+          </div>
+          {onUpgrade ? (
+            <button
+              type="button"
+              onClick={onUpgrade}
+              className="glass-btn rounded-full px-3.5 h-8 text-[12.5px] font-medium cursor-pointer"
+            >
+              {freeCapReached ? 'Upgrade to Starter' : 'View plans'}
+            </button>
+          ) : null}
+        </GlassCard>
+      ) : null}
 
       {/* Filters Bar */}
       <GlassCard className="p-3 flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">

@@ -356,18 +356,26 @@ export function LandingView({
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="type-large-title">Simple, transparent pricing</h2>
             <p className="mt-2 text-[15px] text-[var(--text-secondary)]">
-              Gmail + Calendar included from $49.99. Cancel anytime.
+              Start with a free workspace, then add paid tools when you need them. Cancel paid plans anytime.
             </p>
           </div>
-          <p className="text-center text-sm">Starter includes Gmail, Calendar and basic Copilot. Growth unlocks AI Outreach, Campaigns, full Live Coach and confirmed Copilot actions. Pro and Agency increase your monthly credit allowance.</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <p className="text-center text-sm">Free includes a team workspace, basic downline monitoring, capped CRM, tasks and agency chat. Starter adds Gmail, Google Calendar booking and basic Copilot. Growth adds full Copilot, Live Coach, AI Outreach and Campaigns.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             {[
+              {
+                name: 'Free',
+                price: '$0',
+                credits: 'No payment required',
+                sub: 'Start here',
+                features: ['Recruit and invite agents', 'Basic downline monitoring & agency chat', 'CRM and Kanban for up to 50 contacts', 'Tasks, profile & personal affiliate link', 'No Gmail/Calendar booking, Copilot, Outreach, campaigns or automations'],
+                featured: false,
+              },
               {
                 name: 'Starter',
                 price: '$49.99',
                 credits: '300 credits / mo',
                 sub: 'New agents',
-                features: ['Core CRM, script & Rx engine', 'Gmail + Calendar integration', 'Basic Copilot chat, reads & insights', '300 monthly credits; Outreach requires Growth', 'Campaign viewing; upgrade to build & automate'],
+                features: ['Full CRM, script & Rx engine', 'Gmail + Google Calendar booking', 'Basic Copilot chat, reads & insights', '300 monthly credits; Outreach requires Growth', 'Campaign viewing; upgrade to build & automate'],
                 featured: false,
               },
               {
@@ -442,32 +450,32 @@ export function LandingView({
           <div className="overflow-x-auto rounded-2xl border border-[var(--divider)]">
             <table className="w-full text-sm text-left">
               <caption className="p-4 text-left font-semibold">Compare monthly plans</caption>
-              <thead><tr>{['Feature', 'Starter · $49.99', 'Growth · $99', 'Pro · $179', 'Agency · $299.99'].map(label => <th key={label} scope="col" className="p-4 border-b border-[var(--divider)]">{label}</th>)}</tr></thead>
+              <thead><tr>{['Feature', 'Free · $0', 'Starter · $49.99', 'Growth · $99', 'Pro · $179', 'Agency · $299.99'].map(label => <th key={label} scope="col" className="p-4 border-b border-[var(--divider)]">{label}</th>)}</tr></thead>
               <tbody>{[
-                ['CRM, script & Rx engine', 'Included', 'Included', 'Included', 'Included'],
-                ['Gmail + Calendar', 'Included', 'Included', 'Included', 'Included'],
-                ['Full Live Coach, including voice', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
-                ['Basic Copilot: chat, reads & insights', 'Included', 'Included', 'Included', 'Included'],
-                ['Copilot confirmed edits & sends', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
-                ['AI Outreach calls & messaging', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
-                ['Campaign builder & automations', 'View existing only', 'Included', 'Included', 'Included'],
-                ['Outreach recordings, transcripts & downloads', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
-                ['Standard AI call minutes (approximate)', 'Outreach unavailable', '180', '400', '900'],
-                ['CRM custom columns, tasks & analytics', 'Included', 'Included', 'Included', 'Included'],
-                ['Agency chat, deal cards & social flyers', 'Included', 'Included', 'Included', 'Included'],
-                ['Push notifications & email preferences', 'Included', 'Included', 'Included', 'Included'],
-                ['Public booking & quote links', 'Included', 'Included', 'Included', 'Included'],
-                ['Whop package affiliate commission (opt-in)', '20%', '20%', '20%', '20%'],
-                ['Credits per account / 30 days', '300', '900', '2,000', '4,500'],
-                ['Business portal & downline snapshots', 'Leadership permission', 'Leadership permission', 'Leadership permission', 'Leadership permission'],
-                ['Leaderboards', 'Available', 'Available', 'Available', 'Available'],
-                ['Additional seats / shared credits', 'Not bundled', 'Not bundled', 'Not bundled', 'Not bundled'],
-                ['Affiliate administration', 'Admin permission', 'Admin permission', 'Admin permission', 'Admin permission'],
-                ['AI Outreach parallel lines', 'Unavailable', 'Unavailable', 'Unavailable', 'Unavailable'],
+                ['CRM contacts', 'Up to 50', 'Included', 'Included', 'Included', 'Included'],
+                ['Kanban contacts', 'Up to 50', 'Included', 'Included', 'Included', 'Included'],
+                ['Recruiting, invites & basic downline monitoring', 'Included', 'Included', 'Included', 'Included', 'Included'],
+                ['Tasks, agency chat, profile & affiliate link', 'Included', 'Included', 'Included', 'Included', 'Included'],
+                ['CRM, script & Rx engine', 'Included', 'Included', 'Included', 'Included', 'Included'],
+                ['Gmail + Google Calendar booking', 'Upgrade to Starter', 'Included', 'Included', 'Included', 'Included'],
+                ['Basic Copilot: chat, reads & insights', 'Upgrade to Starter', 'Included', 'Included', 'Included', 'Included'],
+                ['Full Live Coach, including voice', 'Upgrade to Growth', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['Copilot confirmed edits & sends', 'Upgrade to Growth', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['AI Outreach calls & messaging', 'Upgrade to Growth', 'Upgrade to Growth', 'Included', 'Included', 'Included'],
+                ['Campaigns & automations', 'Upgrade to Starter', 'View existing only', 'Included', 'Included', 'Included'],
+                ['Standard AI call minutes (approximate)', 'Unavailable', 'Outreach unavailable', '180', '400', '900'],
+                ['AI calling, SMS & outreach email volume', 'Upgrade to Growth', 'Upgrade to Growth', 'Included with paid credits', 'Included with paid credits', 'Included with paid credits'],
+                ['Branding controls', 'Upgrade to Starter', 'Included', 'Included', 'Included', 'Included'],
+                ['Hierarchy controls', 'Upgrade to Starter', 'Leadership permission', 'Leadership permission', 'Leadership permission', 'Leadership permission'],
+                ['Public booking & Google Calendar', 'Upgrade to Starter', 'Included', 'Included', 'Included', 'Included'],
+                ['Public quote link', 'Included', 'Included', 'Included', 'Included', 'Included'],
+                ['Credits per account / 30 days', 'None', '300', '900', '2,000', '4,500'],
+                ['Business portal & downline snapshots', 'Basic monitoring', 'Leadership permission', 'Leadership permission', 'Leadership permission', 'Leadership permission'],
+                ['AI Outreach parallel lines', 'Unavailable', 'Unavailable', 'Unavailable', 'Unavailable', 'Unavailable'],
               ].map(([feature, ...values]) => <tr key={feature}><th scope="row" className="p-4 font-medium border-b border-[var(--divider)]">{feature}</th>{values.map((value, index) => <td key={index} className="p-4 border-b border-[var(--divider)] text-[var(--text-secondary)]">{value}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="text-center text-sm text-[var(--text-secondary)]">Plans are per account. Leadership and administrator views require separate permissions. Call-minute estimates assume Standard AI calls; mixed usage changes the total. Connected Gmail and Calendar accounts require authorization. Copilot writes require confirmation. Parallel calling is unavailable and is not included in any package. Affiliate participation is optional: earn 20% on all Whop subscription packages; credit top-ups are excluded.</p>
+          <p className="text-center text-sm text-[var(--text-secondary)]">Plans are per account. Free CRM and Kanban support up to 50 contacts; upgrade to add more. Leadership and administrator views require separate permissions. Call-minute estimates assume Standard AI calls; mixed usage changes the total. Connected Gmail and Calendar accounts require authorization. Copilot writes require confirmation. Parallel calling is unavailable and is not included in any package. Affiliate participation is optional: earn 20% on all Whop subscription packages; credit top-ups are excluded.</p>
           <p className="text-center text-[13px] text-[var(--text-muted)]">
             Need extra volume mid-month? Non-expiring credit packs: 250 for $19 · 1,000 for $59 · 3,000 for $149.
           </p>
@@ -488,7 +496,7 @@ export function LandingView({
               },
               {
                 q: 'What features are included for free?',
-                a: 'Your CRM, new contract walkthrough, split-screen call script, 5-carrier Rx engine, calendar, tasks, analytics, and leaderboard are all included.',
+                a: 'Free includes account signup with no payment required, recruiting and inviting agents, basic downline monitoring, CRM and Kanban for up to 50 contacts, tasks, agency chat, your profile, and your personal affiliate link. Gmail, Google Calendar booking, Copilot, AI Outreach, campaigns, automations, sending volume, branding controls, and hierarchy controls require a paid plan.',
               },
               {
                 q: 'What happens if I use all my monthly credits?',

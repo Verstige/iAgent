@@ -1,4 +1,5 @@
 import { campaignWriteGate } from './campaignAccess.mjs';
+import { requireStarterAccess } from './billing.mjs';
 import crypto from 'node:crypto';
 import { getAgencyKey } from './agencySettings.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
@@ -1484,8 +1485,12 @@ export function triggerAutomationsSafely(pool, event) {
 // ---------------------------------------------------------------------------
 
 export function mountCampaigns(app, pool, requireDb, requireAuth) {
+  const paidCampaignView = requireStarterAccess(pool, {
+    code: 'campaign_upgrade_required',
+    error: 'Campaigns require Starter ($49.99/month) or higher. Growth and above unlock campaign building and automations.',
+  });
   // 1. Unified Overview & Analytics
-  app.get('/api/campaigns/overview', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/campaigns/overview', requireDb, requireAuth, paidCampaignView, async (req, res) => {
     try {
       const agencyKey = getUserAgencyKey(req.user);
       const isLeader = isLeaderOrAdmin(req.user);
@@ -1630,12 +1635,12 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
   });
 
   // 2. Templates Library
-  app.get('/api/campaigns/templates', requireDb, requireAuth, (_req, res) => {
+  app.get('/api/campaigns/templates', requireDb, requireAuth, paidCampaignView, (_req, res) => {
     return res.json({ templates: CURATED_TEMPLATES });
   });
 
   // 3. Drip Campaigns (unified + agency scoped + cloning + A/B + scheduling + segmentation)
-  app.get('/api/campaigns/drips', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/campaigns/drips', requireDb, requireAuth, paidCampaignView, async (req, res) => {
     try {
       const agencyKey = getUserAgencyKey(req.user);
       const q = req.user.isAdmin
@@ -1798,7 +1803,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
   });
 
   // 4. Custom Automations CRUD + Clone + Toggle + Test/Preview Mode
-  app.get('/api/campaigns/automations', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/campaigns/automations', requireDb, requireAuth, paidCampaignView, async (req, res) => {
     try {
       const agencyKey = getUserAgencyKey(req.user);
       const q = req.user.isAdmin
@@ -2119,7 +2124,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
   });
 
   // 5. Run History / Audit Logs
-  app.get('/api/campaigns/runs', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/campaigns/runs', requireDb, requireAuth, paidCampaignView, async (req, res) => {
     try {
       const agencyKey = getUserAgencyKey(req.user);
       const isLeader = isLeaderOrAdmin(req.user);

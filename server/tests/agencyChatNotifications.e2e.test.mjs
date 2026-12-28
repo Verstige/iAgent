@@ -595,18 +595,18 @@ const users = [
   },
 ];
 
-test('solo signups are NOT eligible for agency chat even though rowToUser derives isLeader from role=owner', async () => {
+test('free workspace owners get an isolated agency chat workspace', async () => {
   const pool = createMockPool({ users, billing: [] });
   const app = makeTestApp(pool);
   const server = app.listen(0);
   try {
     const access = await reqJson(server, 'GET', '/api/chat/access', 'solo');
     assert.equal(access.status, 200);
-    assert.equal(access.data.eligible, false, 'a solo signup must not get an agency chat workspace');
-    assert.equal(access.data.reason, 'solo_account');
+    assert.equal(access.data.eligible, true, 'a free workspace owner gets their own agency chat workspace');
 
     const boot = await reqJson(server, 'GET', '/api/chat/bootstrap', 'solo');
-    assert.equal(boot.status, 403, 'agency chat routes must stay closed to solo signups');
+    assert.equal(boot.status, 200);
+    assert.deepEqual(boot.data.members.map((m) => m.id), ['solo']);
   } finally {
     server.close();
   }

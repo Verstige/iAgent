@@ -37,10 +37,13 @@ test('publicPlans and publicPacks never leak Whop choice by default or on credit
   process.env.WHOP_PACK_250_URL = 'https://whop.com/checkout/pack_250';
   try {
     const defaultPlans = publicPlans();
-    assert.equal(defaultPlans[0].checkoutUrl, '');
+    const defaultStarter = defaultPlans.find((p) => p.id === 'starter');
+    assert.equal(defaultPlans[0].id, 'free');
+    assert.equal(defaultStarter.checkoutUrl, '');
 
     const affiliatePlans = publicPlans({ includeWhopUrls: true });
-    assert.equal(affiliatePlans[0].checkoutUrl, 'https://whop.com/checkout/plan_starter');
+    const affiliateStarter = affiliatePlans.find((p) => p.id === 'starter');
+    assert.equal(affiliateStarter.checkoutUrl, 'https://whop.com/checkout/plan_starter');
 
     const packs = publicPacks();
     assert.ok(packs.every((p) => p.checkoutUrl === '' && p.provider === 'stripe'));

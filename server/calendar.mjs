@@ -10,6 +10,7 @@ import {
   publicConnectionSummary,
   sanitizeComposioError,
 } from './composio.mjs';
+import { requireStarterAccess } from './billing.mjs';
 
 const DEFAULT_SLOT_TIMES = ['09:00', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'];
 
@@ -291,9 +292,13 @@ export async function getAgentAvailability(pool, agentId, dateStr, durationMin =
 
 export function mountCalendar(app, pool, requireDb, requireAuth, { composioClient = createComposioClient() } = {}) {
   const guard = [requireDb, requireAuth];
+  const starterGuard = [...guard, requireStarterAccess(pool, {
+    code: 'calendar_upgrade_required',
+    error: 'Gmail and Google Calendar booking require Starter ($49.99/month) or higher.',
+  })];
 
   // Unified status endpoint — never exposes tokens or API keys
-  app.get('/api/calendar/status', ...guard, async (req, res) => {
+  app.get('/api/calendar/status', ...starterGuard, async (req, res) => {
     try {
       const composioRow = await getStoredComposioConnection(pool, req.user.id, 'googlecalendar').catch(() => null);
       const directQ = await pool.query('SELECT 1 FROM calendar_connections WHERE user_id=$1', [req.user.id]);
@@ -322,7 +327,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
   });
 
   // --- Composio Google Calendar OAuth routes ---
-  app.post('/api/calendar/composio/connect', ...guard, async (req, res) =>
+  app.post('/api/calendar/composio/connect', ...starterGuard, async (req, res) =>
     initiateComposioOAuth(pool, req, res, {
       toolkitSlug: 'googlecalendar',
       callbackPath: '/api/calendar/composio/callback',
@@ -330,7 +335,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     })
   );
 
-  app.get('/api/calendar/composio/callback', ...guard, async (req, res) =>
+  app.get('/api/calendar/composio/callback', ...starterGuard, async (req, res) =>
     completeComposioOAuthCallback(pool, req, res, {
       toolkitSlug: 'googlecalendar',
       redirectBase: '/?tab=calendar&calendar',
@@ -338,7 +343,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     })
   );
 
-  app.delete('/api/calendar/composio/connection', ...guard, async (req, res) => {
+  app.delete('/api/calendar/composio/connection', ...starterGuard, async (req, res) => {
     try {
       const out = await disconnectComposioToolkit(pool, req.user.id, 'googlecalendar', { client: composioClient });
       return res.json(out);
@@ -349,7 +354,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
   });
 
   // --- Direct Google Calendar OAuth routes (preserved for backwards compatibility) ---
-  app.post('/api/calendar/connect', ...guard, async (req, res) => {
+  app.post('/api/calendar/connect', ...starterGuard, async (req, res) => {
     if (!isDirectGoogleConfigured()) {
       return res.status(503).json({
         error: 'Google Calendar connection is awaiting app administrator setup.',
@@ -375,7 +380,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     res.json({ url: url.toString() });
   });
 
-  app.get('/api/calendar/callback', ...guard, async (req, res) => {
+  app.get('/api/calendar/callback', ...starterGuard, async (req, res) => {
     if (!isDirectGoogleConfigured()) return res.redirect('/?calendar=unavailable');
     const q = await pool.query(
       'DELETE FROM calendar_oauth_states WHERE state=$1 AND user_id=$2 AND session_hash=$3 AND expires_at>NOW() RETURNING *',
@@ -408,7 +413,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     }
   });
 
-  app.delete('/api/calendar/connection', ...guard, async (req, res) => {
+  app.delete('/api/calendar/connection', ...starterGuard, async (req, res) => {
     const q = await pool.query('DELETE FROM calendar_connections WHERE user_id=$1 RETURNING tokens', [req.user.id]);
     if (q.rowCount && isDirectGoogleConfigured()) {
       try {
@@ -426,7 +431,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
   });
 
   // --- Read synced events (Composio preferred, direct Google fallback) ---
-  app.get('/api/calendar/events', ...guard, async (req, res) => {
+  app.get('/api/calendar/events', ...starterGuard, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
       const composioEvents = await listComposioCalendarEvents(pool, req.user.id, { client: composioClient });
@@ -527,7 +532,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
   });
 
   // --- Two-way appointment create (mirrors to public_bookings + pushes to Google Calendar via Composio) ---
-  app.post('/api/calendar/events', ...guard, async (req, res) => {
+  app.post('/api/calendar/events', ...starterGuard, async (req, res) => {
     try {
       const b = req.body || {};
       const clientName = String(b.clientName || b.title || '').trim().slice(0, 120);
@@ -593,7 +598,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
   });
 
   // --- Two-way delete/cancel appointment ---
-  app.delete('/api/calendar/events/:id', ...guard, async (req, res) => {
+  app.delete('/api/calendar/events/:id', ...starterGuard, async (req, res) => {
     try {
       const targetId = String(req.params.id || '').trim();
       const q = await pool.query(
@@ -644,7 +649,7 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
   });
 
   // --- Authenticated availability check ---
-  app.get('/api/calendar/availability', ...guard, async (req, res) => {
+  app.get('/api/calendar/availability', ...starterGuard, async (req, res) => {
     try {
       const date = String(req.query.date || new Date().toISOString().slice(0, 10));
       const duration = Number(req.query.duration) || 30;

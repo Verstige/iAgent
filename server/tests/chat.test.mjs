@@ -526,10 +526,11 @@ test('chat eligibility gates solo signups & affiliate-only accounts while allowi
   assert.equal(agentCtx.workspaceOwnerId, 'ownerA');
   assert.equal(agentCtx.isWorkspaceOwner, false);
 
-  // Even though Solo spoofed agency_name = 'Alpha Agency', they have no upline/downline/leader/tier!
+  // Free workspace owner gets their own isolated agency chat workspace (cannot join Alpha Agency even with spoofed agency_name!)
   const soloCtx = await resolveChatContext(pool, { id: 'solo', email: 'solo@x.com' });
-  assert.equal(soloCtx.eligible, false);
-  assert.equal(soloCtx.reason, 'solo_account');
+  assert.equal(soloCtx.eligible, true);
+  assert.equal(soloCtx.workspaceOwnerId, 'solo');
+  assert.deepEqual(Array.from(soloCtx.memberIds), ['solo']);
 
   const affCtx = await resolveChatContext(pool, { id: 'aff', email: 'aff@x.com', affiliateOnly: true });
   assert.equal(affCtx.eligible, false);
@@ -569,12 +570,13 @@ test('end-to-end agency isolation, channels, private groups, DMs, moderation, re
   const server = app.listen(0);
 
   try {
-    // 1. Solo user gets eligible=false on /access and 403 on /bootstrap
+    // 1. Free workspace owner gets eligible=true with their own isolated workspace
     const soloAccess = await reqJson(server, 'GET', '/api/chat/access', 'solo');
     assert.equal(soloAccess.status, 200);
-    assert.equal(soloAccess.data.eligible, false);
+    assert.equal(soloAccess.data.eligible, true);
     const soloBoot = await reqJson(server, 'GET', '/api/chat/bootstrap', 'solo');
-    assert.equal(soloBoot.status, 403);
+    assert.equal(soloBoot.status, 200);
+    assert.deepEqual(soloBoot.data.members.map((m) => m.id), ['solo']);
 
     // 2. Owner A bootstraps default channels (#announcements, #general, #wins)
     const bootA = await reqJson(server, 'GET', '/api/chat/bootstrap', 'ownerA');
