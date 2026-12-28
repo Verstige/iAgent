@@ -1692,6 +1692,7 @@ export default function App() {
       ) : null}
 
       <AssistantSheet
+        key={activeUser.id}
         context={{
           settings,
           clients,
