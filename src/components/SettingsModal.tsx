@@ -5,6 +5,7 @@ import type { AgentSettings, ThemeId } from '../types';
 import { THEME_OPTIONS, normalizeAppearance, resolveTheme } from '../utils/theme';
 import { GlassCard } from './GlassUI';
 import { PushPermissionPrompt } from './PushPermissionPrompt';
+import { NotificationPreferencesPanel } from './NotificationPreferencesPanel';
 
 function resizeAvatar(file: File, maxSize = 280): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -45,6 +46,8 @@ export function SettingsModal({
   onSaveInviteCode,
   onSaveAvatar,
   onLogout,
+  initialSection = 'general',
+  onToast,
 }: {
   settings: AgentSettings;
   isCloud?: boolean;
@@ -61,9 +64,21 @@ export function SettingsModal({
   onSaveInviteCode?: (newCode: string) => Promise<{ ok: boolean; error?: string }>;
   onSaveAvatar?: (dataUrl: string) => Promise<void> | void;
   onLogout?: () => void;
+  initialSection?: 'general' | 'notifications';
+  onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const notifSectionRef = useRef<HTMLDivElement>(null);
+  const [activeSection, setActiveSection] = useState<'general' | 'notifications'>(initialSection);
   const [draftCode, setDraftCode] = useState(inviteCode || '');
+
+  useEffect(() => {
+    if (initialSection === 'notifications' && notifSectionRef.current) {
+      window.setTimeout(() => {
+        notifSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }, [initialSection]);
   const [savingCode, setSavingCode] = useState(false);
   const [emailPrefs, setEmailPrefs] = useState({
     onboardingEnabled: true,
@@ -503,20 +518,60 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 pt-2 border-t border-[var(--divider)]">
-          <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
-            Push Alerts &amp; Backup
-          </p>
+        <div
+          ref={notifSectionRef}
+          id="settings-notifications"
+          data-settings-section="notifications"
+          className="flex flex-col gap-3 pt-3 border-t border-[var(--divider)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-muted)] flex items-center gap-1.5">
+                <Bell className="w-3.5 h-3.5 text-[var(--accent)]" />
+                Notifications
+              </p>
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Manage push alerts, email digests, mute switches, and per-category delivery channels.
+              </p>
+            </div>
+            <div className="hidden sm:flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSection('general');
+                  notifSectionRef.current?.closest('[role="dialog"]')?.querySelector('.overflow-y-auto')?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                  activeSection === 'general' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-fill)] text-[var(--text-muted)]'
+                }`}
+              >
+                General
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSection('notifications');
+                  notifSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                  activeSection === 'notifications' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-fill)] text-[var(--text-muted)]'
+                }`}
+              >
+                Notifications
+              </button>
+            </div>
+          </div>
+
           <PushPermissionPrompt isCloud={Boolean(isCloud)} variant="card" />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={onRequestBrowserAlerts}
-              className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Bell className="w-3.5 h-3.5 text-[var(--accent)]" />
-              {settings.browserAlertsEnabled ? 'In-Tab Alerts Enabled' : 'Enable In-Tab Alerts'}
-            </button>
+
+          <NotificationPreferencesPanel
+            isCloud={Boolean(isCloud)}
+            browserAlertsEnabled={settings.browserAlertsEnabled}
+            onEnableAlerts={onRequestBrowserAlerts}
+            onToast={onToast}
+          />
+
+          <div className="flex flex-wrap gap-2 pt-1">
             <button
               type="button"
               onClick={onExportJson}
@@ -558,7 +613,7 @@ export function SettingsModal({
               </div>
               {emailPrefs.loaded && !emailPrefs.providerConfigured ? (
                 <p className="text-[11.5px] text-[var(--text-muted)]">
-                  Email delivery activates once your sender domain and API key are configured on the server.
+                  Your preferences are saved and will apply as soon as email delivery is enabled.
                 </p>
               ) : null}
             </div>

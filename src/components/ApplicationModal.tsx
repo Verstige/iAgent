@@ -137,7 +137,7 @@ export function ApplicationModal({
             {!cloudAvailable ? (
               <div className="rounded-2xl p-3.5 bg-[var(--accent-soft)] border border-[var(--accent)]/35 text-[12px] flex flex-col gap-2">
                 <p>
-                  This is the static preview. Submit your application on the live Railway app to
+                  This is the static preview. Submit your application on the live app to
                   save it straight to the Admin Console:
                 </p>
                 <a

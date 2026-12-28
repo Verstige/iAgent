@@ -679,7 +679,7 @@ function AuthModal({
     e.preventDefault();
     setError('');
     if (!cloudAvailable) {
-      setError('Cloud database is unavailable on this static host. Use the Railway app URL or click Explore Demo.');
+      setError('Cloud workspace is unavailable on this static host. Sign in on the live app or click Explore Demo.');
       return;
     }
     setLoading(true);

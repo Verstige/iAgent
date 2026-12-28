@@ -190,7 +190,7 @@ export function InboxView({
     } else if (gmailParam === 'denied') {
       onToast?.('Gmail connection cancelled', 'You can connect anytime from Setup Gmail.', 'warning');
     } else if (gmailParam === 'error' || gmailParam === 'unavailable') {
-      onToast?.('Could not connect Gmail', 'Verify Composio configuration and try again.', 'danger');
+      onToast?.('Could not connect Gmail', 'Please try again or contact support.', 'danger');
     }
     if (gmailParam) {
       params.delete('gmail');
@@ -538,7 +538,7 @@ export function InboxView({
               ]);
             }
             if (!status?.connected) {
-              onToast?.('Saved locally (connect Gmail to deliver)', 'Open Setup Gmail to enable live sending via Composio.', 'warning');
+              onToast?.('Saved locally (connect Gmail to deliver)', 'Open Connect Gmail to enable live sending.', 'warning');
             }
             return;
           }
@@ -660,7 +660,7 @@ export function InboxView({
     if (!isCloud) return;
     try {
       await fetch('/api/mail/gmail/connection', { method: 'DELETE', credentials: 'include' });
-      onToast?.('Gmail disconnected', 'OAuth connection removed and revoked at Composio.', 'info');
+      onToast?.('Gmail disconnected', 'Gmail access has been disconnected.', 'info');
       await loadStatus();
       await loadThreads();
     } catch {

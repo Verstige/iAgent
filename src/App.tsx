@@ -238,6 +238,7 @@ export default function App() {
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [gateView, setGateView] = useState<'onboarding' | 'affiliates'>('onboarding');
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsInitialSection, setSettingsInitialSection] = useState<'general' | 'notifications'>('general');
   const [walkthrough, setWalkthrough] = useState<WalkthroughState>(() =>
     createInitialWalkthrough(loadSettings().defaultMode)
   );
@@ -1524,6 +1525,10 @@ export default function App() {
                 onOpenClient={handleOpenClient}
                 onNavigate={setTab}
                 onDeepLink={handleNotificationDeepLink}
+                onOpenPreferences={() => {
+                  setSettingsInitialSection('notifications');
+                  setShowSettings(true);
+                }}
                 onToast={pushToast}
               />
             </div>
@@ -1565,6 +1570,10 @@ export default function App() {
                 onOpenClient={handleOpenClient}
                 onNavigate={setTab}
                 onDeepLink={handleNotificationDeepLink}
+                onOpenPreferences={() => {
+                  setSettingsInitialSection('notifications');
+                  setShowSettings(true);
+                }}
                 onToast={pushToast}
               />
               <button
@@ -2098,7 +2107,12 @@ export default function App() {
             pushToast(avatarData ? 'Profile Photo Updated' : 'Photo Removed', undefined, 'success');
           }}
           onChange={handleUpdateSettings}
-          onClose={() => setShowSettings(false)}
+          initialSection={settingsInitialSection}
+          onToast={pushToast}
+          onClose={() => {
+            setShowSettings(false);
+            setSettingsInitialSection('general');
+          }}
           onExportJson={() => {
             exportJsonBackup(clients, tasks, settings, team);
             pushToast('Backup Exported', 'JSON snapshot downloaded.', 'success');

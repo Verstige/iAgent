@@ -127,7 +127,7 @@ export function CalendarView({
     } else if (calParam === 'denied') {
       onToast?.('Calendar connection cancelled', 'You can connect anytime from the Calendar bar.', 'warning');
     } else if (calParam === 'error' || calParam === 'unavailable') {
-      onToast?.('Could not connect Google Calendar', 'Check Composio configuration and try again.', 'danger');
+      onToast?.('Could not connect Google Calendar', 'Please try again or contact support.', 'danger');
     }
     if (calParam) {
       params.delete('calendar');
@@ -406,7 +406,7 @@ export function CalendarView({
         <div>
           <h1 className="type-title-1">Calendar</h1>
           <p className="mt-1 text-[13.5px] text-[var(--text-muted)]">
-            Two-way Google Calendar sync via Composio, real availability checks, and public bookings.
+            Two-way Google Calendar sync, real availability checks, and public bookings.
           </p>
         </div>
         <button
@@ -448,7 +448,7 @@ export function CalendarView({
               >
                 {calStatus?.connected
                   ? calStatus.provider === 'composio'
-                    ? 'Connected via Composio (Two-Way)'
+                    ? 'Connected (Two-Way Sync)'
                     : 'Connected via Google (Read-Only)'
                   : !isCloud
                     ? 'Demo Mode'
@@ -460,7 +460,7 @@ export function CalendarView({
             <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
               {calStatus?.connected
                 ? `${calStatus.composio?.accountEmail ? `${calStatus.composio.accountEmail} · ` : ''}${googleEvents.length} synced event${googleEvents.length === 1 ? '' : 's'} · Booking sync & availability active.`
-                : 'Connect your personal Google Calendar with per-user OAuth via Composio — tokens stay server-side.'}
+                : 'Connect your personal Google Calendar to sync bookings and availability automatically.'}
             </p>
           </div>
         </div>
@@ -880,7 +880,7 @@ export function CalendarView({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="h-5 w-5 text-[var(--status-ok)]" />
-                <h3 className="text-base font-bold">Connect Google Calendar via Composio</h3>
+                <h3 className="text-base font-bold">Connect Google Calendar</h3>
               </div>
               <button
                 type="button"

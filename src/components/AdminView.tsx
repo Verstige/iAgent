@@ -248,7 +248,7 @@ export function AdminView({
         <Shield className="w-8 h-8 text-[var(--accent)]" />
         <h2 className="text-xl font-bold">Admin Console Requires Cloud Login</h2>
         <p className="text-[13.5px] text-[var(--text-secondary)] max-w-md">
-          Log in on the Railway app with your Admin account to review submitted applications, track
+          Log in on the live app with your Admin account to review submitted applications, track
           every agent’s onboarding lifecycle, and unlock portals.
         </p>
       </GlassCard>

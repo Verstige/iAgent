@@ -242,7 +242,7 @@ export function GmailConnectModal({
             </div>
             <div>
               <h2 className="text-[16px] font-semibold leading-tight">{status.setupGuide.title}</h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Per-user OAuth &amp; Gmail via Composio</p>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Connect your Gmail account</p>
             </div>
           </div>
           <button
@@ -280,7 +280,7 @@ export function GmailConnectModal({
                       ? `Connected${status.accountEmail ? `: ${status.accountEmail}` : ''}`
                       : status.configured
                         ? 'Ready to connect your Gmail'
-                        : 'Awaiting Composio API configuration'}
+                        : 'Gmail connection is temporarily unavailable'}
                   </p>
                   <p className="text-[12px] text-[var(--text-secondary)]">
                     {status.connected
@@ -290,8 +290,8 @@ export function GmailConnectModal({
                       : !isCloud
                         ? 'Sign into your cloud iAgent account to authorize a live Gmail mailbox.'
                         : status.missingEnv.length
-                          ? 'Awaiting workspace administrator setup'
-                          : 'Click Connect Gmail below to complete Google OAuth via Composio.'}
+                          ? 'Please contact support if you need help connecting Gmail.'
+                          : 'Click Connect Gmail below to sign in with Google.'}
                   </p>
                 </div>
               </div>
@@ -390,7 +390,7 @@ export function GmailConnectModal({
               ))}
             </div>
             <p className="mt-2 text-[11.5px] text-[var(--text-muted)]">
-              OAuth tokens are managed exclusively server-side via Composio, never exposed to client JS or logs, and revoked on disconnect.
+              Your email access stays encrypted, is never exposed in your browser, and is revoked immediately when you disconnect.
             </p>
           </div>
         </div>

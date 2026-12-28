@@ -1412,7 +1412,7 @@ export function mountNotifications(app, pool, requireDb, requireAuth) {
         return res.status(200).json({
           ok: false,
           configured: false,
-          error: 'Email delivery requires RESEND_API_KEY and RESEND_FROM_EMAIL on the server.',
+          error: 'Email delivery is not set up yet — please contact support.',
         });
       }
       const appUrl = getAppUrl();
@@ -1443,7 +1443,7 @@ export function mountNotifications(app, pool, requireDb, requireAuth) {
         return res.status(200).json({
           ok: false,
           configured: false,
-          error: 'Email delivery requires RESEND_API_KEY and RESEND_FROM_EMAIL on the server.',
+          error: 'Email delivery is not set up yet — please contact support.',
         });
       }
       const result = await processDigestForUser(pool, {

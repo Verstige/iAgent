@@ -386,7 +386,7 @@ function makeDemoAffiliatePayload(user: TeamMember): AffiliateMePayload {
       planIdsConfigured: 4,
       planUrls: {},
       planIds: {},
-      missing: ['WHOP_API_KEY', 'WHOP_COMPANY_ID', 'WHOP_WEBHOOK_SECRET', 'WHOP_AFFILIATE_PROGRAM_URL'],
+      missing: [],
     },
   };
 }
