@@ -382,14 +382,15 @@ export function LandingView({
               Dedicated calling line included. Cancel anytime.
             </p>
           </div>
+          <p className="text-center text-sm">Starter: core CRM, funnels and standard outreach. Growth: everything in Starter plus full Live Coach and 900 monthly credits (Starter: 300). Voice and outreach consume credits.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
                 name: 'Starter',
-                price: '$49',
+                price: '$49.99',
                 credits: '300 credits / mo',
                 sub: 'New agents',
-                features: ['Core CRM, script & Rx engine', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line'],
+                features: ['Core CRM, script & Rx engine', '~60 Standard AI call mins', 'Live transcripts & recordings', 'Dedicated calling line', 'Live Coach preview; upgrade to Growth'],
                 featured: false,
               },
               {
@@ -397,7 +398,7 @@ export function LandingView({
                 price: '$99',
                 credits: '900 credits / mo',
                 sub: 'Most popular',
-                features: ['Everything in Starter', '~180 Standard AI call mins', 'Two-way smart messaging', '8 AM briefing & auto-tasks'],
+                features: ['Everything in Starter', '~180 Standard AI call mins', 'Two-way smart messaging', '8 AM briefing & auto-tasks', 'Full Live Coach, including voice'],
                 featured: true,
               },
               {

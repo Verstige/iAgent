@@ -130,7 +130,7 @@ export const BILLING_PLANS = [
   {
     id: 'starter',
     name: 'Starter',
-    priceMonthly: 49,
+    priceMonthly: 49.99,
     monthlyCredits: 300,
     estimatedCallMinutes: 60,
     badge: 'New Agents',
@@ -154,6 +154,7 @@ export const BILLING_PLANS = [
     whopPlanIdEnv: 'WHOP_PLAN_GROWTH_ID',
     features: [
       'Everything in Starter',
+      'Full Live Coach, including voice',
       '900 AI Outreach credits / 30 days',
       '~180 AI call mins or mix of calls & SMS',
       'Pipeline-column auto-dialing & auto-reply SMS',

@@ -1,3 +1,4 @@
+import { liveCoachGate } from './coachAccess.mjs';
 import { initCoachSchema, mountCoach } from './coach.mjs';
 import { initAiPermissions, mountAiPermissions } from './aiPermissions.mjs';
 import { initDripDelivery, startDripDelivery } from './dripDelivery.mjs';
@@ -1478,6 +1479,7 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
   }
 });
 
+app.use('/api/coach', requireDb, requireAuth, liveCoachGate(pool));
 mountCoach(app, pool, requireDb, requireAuth);
 registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader });
 
