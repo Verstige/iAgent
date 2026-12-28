@@ -2009,7 +2009,7 @@ export default function App() {
         }}
         hasCoachAccess={hasCoachAccess}
         isCloud={isCloud}
-        hideLauncher={tab !== 'home'}
+        hideLauncher={tab === 'ai_chat'}
         pipelineColumns={kanbanColumnsState.columns}
         onClientUpsert={(client) => {
           setClients((prev) => {

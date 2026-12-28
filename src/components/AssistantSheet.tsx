@@ -273,7 +273,10 @@ export function AssistantSheet({
 
   // Allow other screens (like LiveCoach or Home) to open the unified sheet
   useEffect(() => {
-    const onOpen = () => setOpen(true);
+    const onOpen = (event: Event) => {
+      if ((event as CustomEvent).detail?.full) { onNavigate('ai_chat'); return; }
+      setOpen(true);
+    };
     window.addEventListener('open-assistant', onOpen);
     return () => window.removeEventListener('open-assistant', onOpen);
   }, []);
@@ -946,7 +949,7 @@ export function AssistantSheet({
       {!open && !hideLauncher ? (
         <button
           type="button"
-          onClick={() => onNavigate('ai_chat')}
+          onClick={() => setOpen(true)}
           className={`fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+68px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-12 h-12 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group ${isCoach ? 'coach-orb-glow' : 'shadow-[var(--shadow-md)]'}`}
           aria-label={isCoach ? 'Open Copilot' : 'Open Assistant'}
           title={isCoach ? 'Copilot' : 'iAgent Assistant'}
@@ -1018,6 +1021,11 @@ export function AssistantSheet({
                 ) : null}
                 <button
                   type="button"
+                  onClick={() => { setOpen(false); onNavigate('ai_chat'); }}
+                  className="glass-btn rounded-full px-3 py-2 text-xs cursor-pointer"
+                  aria-label="Expand Copilot"
+                >Expand</button>
+                <button type="button"
                   onClick={resetChat}
                   className="glass-btn rounded-full p-2 cursor-pointer"
                   title="New chat"
