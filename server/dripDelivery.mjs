@@ -75,7 +75,7 @@ export async function tickDripDelivery(pool, provider) {
       job.client=fresh.rows[0]?.data ? {...fresh.rows[0].data,id:job.client_id} : null;
       let result;
       try { result = guard.rows[0]?.status!=='active' || !guard.rows[0]?.active || !guard.rows[0]?.delivery_enabled || !job.client || !job.client.timezone || job.client.consentToContact !== true ? {status:'cancelled'} : await dispatchDrip(provider,job,job.client); }
-      catch (err) { result={status:err.outcome==='opted_out' ? 'cancelled' : err.outcome==='setup_required' ? 'setup_required' : err.safeToRetry && job.attempts<4 ? 'pending' : err.safeToRetry ? 'failed' : 'unknown',error:String(err.message).slice(0,300)}; }
+      catch (err) { if(err.outcome==='opted_out')await db.query(`UPDATE clients SET data=data || '{"dnc":true,"consentToContact":false}'::jsonb WHERE id=$1 AND owner_id=$2`,[job.client_id,job.owner_id]); result={status:err.outcome==='opted_out' ? 'cancelled' : err.outcome==='setup_required' ? 'setup_required' : err.safeToRetry && job.attempts<4 ? 'pending' : err.safeToRetry ? 'failed' : 'unknown',error:String(err.message).slice(0,300)}; }
       await db.query(`UPDATE drip_deliveries SET status=$2,provider_id=$3,error=$4,updated_at=NOW(),due_at=CASE WHEN $2='pending' THEN NOW()+make_interval(secs=>$5) ELSE due_at END WHERE id=$1`,[job.id,result.status,result.providerId || null,result.error || null,Math.min(3600,30*2**job.attempts)]);
       await db.query('COMMIT');
       await pool.query(`UPDATE drip_worker_health SET heartbeat=NOW() WHERE id=1`);

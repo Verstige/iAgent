@@ -22,7 +22,6 @@ export async function sendDripProvider(pool,{ownerId,step,client,idempotencyKey,
  if(!testOnly){
   const inbound=await twilio(a,`Messages.json?From=${encodeURIComponent(client.phone)}&To=${encodeURIComponent(a.from_number)}&PageSize=1000`);
   if(inbound.messages?.some(m=>m.direction==='inbound' && /^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(m.body || ''))){
-   await pool.query(`UPDATE clients SET data=data || '{"dnc":true,"consentToContact":false}'::jsonb WHERE id=$1 AND owner_id=$2`,[client.id,ownerId]);
    throw Object.assign(new Error('Recipient opted out'),{outcome:'opted_out'});
   }
  }
