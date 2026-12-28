@@ -391,7 +391,7 @@ export function ComparisonSection({
                         active ? 'opacity-80' : 'text-[var(--text-muted)]'
                       }`}
                     >
-                      {tier.credits.toLocaleString()} credits · ~{tier.estStandardMins} Std min
+                      {tier.credits.toLocaleString()} credits · {tier.id === 'starter' ? 'Outreach requires Growth' : `~${tier.estStandardMins} Std min`}
                     </p>
                   </button>
                 );

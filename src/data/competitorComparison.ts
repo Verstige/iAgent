@@ -703,7 +703,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     category: 'AI, Voice & Follow-Up',
     feature: 'AI voice calling & dedicated line',
     sublabel: 'Standard/HD voice, recordings & transcripts (metered)',
-    iagent: COND('Credit-metered', '300–4,500 credits/mo'),
+    iagent: COND('Growth+ ($99)', '900–4,500 credits/mo'),
     competitors: {
       calendly: NO('None'),
       pipedrive: NO('3rd-party'),
@@ -775,7 +775,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     category: 'AI, Voice & Follow-Up',
     feature: 'Call recording & transcript sync to CRM',
     sublabel: 'Owner-scoped HD playback & notes',
-    iagent: YES('Built-in', 'All plans'),
+    iagent: COND('Growth+ ($99)', 'Owner-scoped playback'),
     competitors: {
       calendly: ADD('AI Notetaker', 'Plus $24/seat'),
       pipedrive: ADD('3rd-party'),
