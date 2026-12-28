@@ -1,4 +1,5 @@
 import { PublicSlugEditor } from './PublicSlugEditor';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import { APP_URL } from '../utils/appUrl';
 import { CampaignDeliveryPanel } from './CampaignDeliveryPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -181,6 +182,7 @@ export function CampaignsView({
     [pipelineStages]
   );
   const [sub, setSub] = useState<CampaignsSubTab>(initialSubTab);
+  useScrollResetOnChange(sub);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 

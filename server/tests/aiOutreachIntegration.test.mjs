@@ -685,3 +685,16 @@ test('concurrent same-key credit reservations and refunds apply exactly once', a
   assert.equal(pool.state.user_billing.get(user.id).credits_used, 0);
   assert.equal(pool.state.user_billing.get(user.id).addon_credits, 0);
 });
+
+test('agency override unlocks tier but never mints monthly call credits', async () => {
+  const pool = createTransactionalMockPool();
+  pool.seedUser({ id: 'override_only', planId: 'starter', monthlyCredits: 0 });
+  Object.assign(pool.state.user_billing.get('override_only'), { status: 'inactive', tier_override: 'agency', tier_override_expires_at: null });
+  const user = { id: 'override_only', role: 'owner' };
+  assert.equal((await consumeCredits(pool, user, { action: 'ai_call', amount: 5 })).allowed, false);
+  pool.state.user_billing.get('override_only').addon_credits = 5;
+  const paidPack = await consumeCredits(pool, user, { action: 'ai_call', amount: 5 });
+  assert.equal(paidPack.allowed, true);
+  assert.equal(paidPack.fromMonthly, 0);
+  assert.equal(paidPack.fromAddon, 5);
+});

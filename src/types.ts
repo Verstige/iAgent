@@ -44,6 +44,41 @@ export type AppTab =
   | 'admin'
   | 'ai_outreach';
 
+/** Every tab the shell can navigate to — used to validate history entries. */
+export const APP_TABS = [
+  'billing',
+  'social',
+  'workspace',
+  'home',
+  'walkthrough',
+  'crm',
+  'inbox',
+  'chat',
+  'ai_chat',
+  'carriers',
+  'business',
+  'downline',
+  'payments',
+  'affiliates',
+  'rankings',
+  'leaderboard',
+  'demographics',
+  'onboarding',
+  'education',
+  'lookup',
+  'tasks',
+  'calendar',
+  'campaigns',
+  'funnels',
+  'admin',
+  'ai_outreach',
+] as const satisfies readonly AppTab[];
+
+/** Narrow an unknown value (history state, query param) to a real tab. */
+export function isAppTab(value: unknown): value is AppTab {
+  return typeof value === 'string' && (APP_TABS as readonly string[]).includes(value);
+}
+
 export type ThemeId = 'standard' | 'black' | 'white';
 
 export type AppearanceMode = ThemeId | 'system' | 'light' | 'dark';
@@ -424,6 +459,9 @@ export interface TeamMember {
   writingNumbers?: Record<string, string>;
   carrierConfig?: Record<string, CarrierContractEntry>;
   agencyLogo?: string;
+  brandingLocked?: boolean;
+  brandingLockedByUpline?: boolean;
+  brandingLockedByName?: string;
   studyProgress?: StudyProgress;
   avatarData?: string;
   carrierContacts?: CarrierContact[];

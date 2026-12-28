@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { rowToUser } from './db.mjs';
+import { resolveEffectiveBranding, rowToUser } from './db.mjs';
 
 const COOKIE_NAME = 'iagent_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
@@ -110,5 +110,17 @@ export async function resolveUser(pool, req) {
     [tokenHash]
   );
   if (res.rowCount === 0) return null;
-  return { user: rowToUser(res.rows[0]), tokenHash };
+  const user = rowToUser(res.rows[0]);
+  const branding = await resolveEffectiveBranding(pool, res.rows[0]);
+  return {
+    user: {
+      ...user,
+      agencyName: branding.agencyName,
+      agencyLogo: branding.agencyLogo,
+      brandingLocked: branding.brandingLocked,
+      brandingLockedByUpline: branding.brandingLockedByUpline,
+      brandingLockedByName: branding.brandingLockedByName || undefined,
+    },
+    tokenHash,
+  };
 }

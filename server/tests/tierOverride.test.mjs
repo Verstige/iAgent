@@ -5,7 +5,6 @@ import {
   formatAdminCustomerRow,
   formatBilling,
   formatTierOverrideAuditRow,
-  getPlanById,
 } from '../billing.mjs';
 
 const row = {
@@ -16,14 +15,14 @@ const row = {
   addon_credits: 0,
 };
 
-test('override grants access and credits without changing paid billing', () => {
+test('override grants tier access without minting paid credits', () => {
   const b = formatBilling({ ...row, tier_override: 'agency' }, {});
   assert.equal(b.hasProAccess, true);
   assert.equal(b.isPaid, false);
   assert.equal(b.paidPlanId, 'starter');
   assert.equal(b.planId, 'agency');
-  assert.equal(b.monthlyRemaining, getPlanById('agency').monthlyCredits - 10);
-  assert.equal(b.limitReached, false);
+  assert.equal(b.monthlyRemaining, 0);
+  assert.equal(b.limitReached, true);
 });
 
 test('clear and expiry restore paid access and invalid tiers fail closed', () => {
@@ -65,8 +64,8 @@ test('formatAdminCustomerRow preserves paid billing while exposing active and ex
   assert.equal(overriddenFree.tierOverride, 'agency');
   assert.equal(overriddenFree.effectivePlanId, 'agency');
   assert.equal(overriddenFree.effectivePlanName, 'Agency');
-  assert.equal(overriddenFree.monthlyCredits, 4500);
-  assert.equal(overriddenFree.remaining, 4475);
+  assert.equal(overriddenFree.monthlyCredits, 0);
+  assert.equal(overriddenFree.remaining, 25);
   assert.equal(overriddenFree.tierOverrideExpired, false);
 
   // Paid Starter user with active Pro override
@@ -95,8 +94,8 @@ test('formatAdminCustomerRow preserves paid billing while exposing active and ex
   assert.equal(overriddenPaid.monthlyPrice, 49.99);
   assert.equal(overriddenPaid.tierOverride, 'pro');
   assert.equal(overriddenPaid.effectivePlanName, 'Pro');
-  assert.equal(overriddenPaid.monthlyCredits, 2000);
-  assert.equal(overriddenPaid.remaining, 1900);
+  assert.equal(overriddenPaid.monthlyCredits, 300);
+  assert.equal(overriddenPaid.remaining, 200);
 
   // Expired override reverts to base credits and flags tierOverrideExpired
   const expired = formatAdminCustomerRow(

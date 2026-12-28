@@ -11,12 +11,19 @@ test('leaderboard response excludes compensation even when database rows contain
   const rows = [20, 40].map((premium, i) => ({
     id: String(i), name: `Agent ${i}`, agency_name: 'Agency', role: 'agent',
     comp_level: 95, compLevel: 95, commissionLevel: 95,
-    data_json: { clients: [{ policy: { status: 'issued', monthlyPremium: premium } }] },
+    client_data: { policy: { status: 'issued', monthlyPremium: premium } },
   }));
   vm.runInNewContext(route, {
     app: { get: (_path, _db, _auth, fn) => { handler = fn; } },
     requireDb() {}, requireAuth() {},
-    pool: { query: async (sql) => { assert.doesNotMatch(sql, /comp_level|SELECT\s+\*/i); return { rows }; } },
+    pool: {
+      query: async (sql) => {
+        assert.doesNotMatch(sql, /comp_level|SELECT\s+\*/i);
+        assert.doesNotMatch(sql, /\bFROM workspaces\b|\bJOIN workspaces\b/i, 'must query clients table, not removed workspaces table');
+        assert.match(sql, /LEFT JOIN clients\b/i);
+        return { rows };
+      },
+    },
     console,
   });
   await handler({}, { json: (value) => { result = JSON.parse(JSON.stringify(value)); } });

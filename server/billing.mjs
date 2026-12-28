@@ -265,7 +265,6 @@ export function formatTierOverrideAuditRow(a) {
 
 export function formatAdminCustomerRow(r, now = Date.now()) {
   const isOwner =
-    r.role === 'owner' ||
     String(r.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
   const hasBillingRow = r.plan_id !== null && r.plan_id !== undefined;
   const isPaid = Boolean(
@@ -300,18 +299,18 @@ export function formatAdminCustomerRow(r, now = Date.now()) {
       tierOverrideExpired,
       tierOverrideReason: r.tier_override_reason || '',
       tierOverrideExpiresAt: r.tier_override_expires_at || null,
-      monthlyCredits: overridePlan ? overridePlan.monthlyCredits : 0,
+      monthlyCredits: 0,
       baseMonthlyCredits: 0,
       creditsUsed: 0,
       addonCredits: 0,
-      remaining: isOwner ? 999999 : overridePlan ? overridePlan.monthlyCredits : 0,
+      remaining: isOwner ? 999999 : 0,
       cycleEndsAt: null,
     };
   }
 
   const plan = getPlanById(r.plan_id || 'starter');
   const baseMonthlyCredits = Number(r.monthly_credits ?? 0);
-  const monthlyCredits = overridePlan ? overridePlan.monthlyCredits : baseMonthlyCredits;
+  const monthlyCredits = r.status === 'active' ? baseMonthlyCredits : 0;
   const creditsUsed = Number(r.credits_used ?? 0);
   const addonCredits = Number(r.addon_credits ?? 0);
   return {
@@ -572,6 +571,41 @@ export async function userHasProAccess(pool, user) {
   }
 }
 
+/**
+ * Strict paid-subscription check for per-use-cost features (AI Outreach sending/provisioning,
+ * HD voice, campaign sending, SMS/email volume beyond trial).
+ * Overrides NEVER satisfy this check — only the platform owner or an active paid Stripe/Whop subscription.
+ */
+export async function userHasPaidSubscription(pool, user) {
+  if (isOwnerUser(user)) return true;
+  if (!pool || !user?.id) return false;
+  try {
+    const q = await pool.query(
+      `SELECT status, stripe_subscription_id, whop_membership_id FROM user_billing WHERE user_id = $1 LIMIT 1`,
+      [user.id]
+    );
+    const r = q.rows[0];
+    if (!r || r.status !== 'active') return false;
+    return (
+      String(r.stripe_subscription_id || '').trim().length > 0 ||
+      String(r.whop_membership_id || '').trim().length > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function requirePaidSubscription(pool, { code = 'paid_subscription_required', error = 'This feature requires an active paid subscription. Tier overrides unlock features without per-use costs.' } = {}) {
+  return async (req, res, next) => {
+    try {
+      if (await userHasPaidSubscription(pool, req.user)) return next();
+      return res.status(403).json({ code, error });
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 export function formatBilling(row, user, affiliateState = null) {
   const isOwner = isOwnerUser(user);
   const hasActiveStripeSubscription =
@@ -583,7 +617,7 @@ export function formatBilling(row, user, affiliateState = null) {
   const subscriptionProvider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn });
   const topUpProvider = resolveBillingProvider({ kind: 'credit_pack', affiliateOptedIn });
   const override = activeTierOverride(row);
-  const effectiveCredits = override ? getPlanById(override).monthlyCredits : row.monthly_credits;
+  const effectiveCredits = row.status === 'active' ? Number(row.monthly_credits) || 0 : 0;
   const monthlyRemaining = Math.max(0, effectiveCredits - row.credits_used);
   const totalRemaining = isOwner ? 999999 : monthlyRemaining + row.addon_credits;
   const plan = getPlanById(row.plan_id);
@@ -597,6 +631,10 @@ export function formatBilling(row, user, affiliateState = null) {
     priceMonthly: plan.priceMonthly,
     status: row.status,
     isPaid,
+    hasPaidSubscription: isOwner || isPaid,
+    hasHdVoiceAccess: isOwner || isPaid,
+    hasPhoneProvisioningAccess: isOwner || isPaid,
+    hasCampaignSendAccess: isOwner || isPaid,
     hasProAccess: isOwner || isPaid || Boolean(override),
     hasOutreachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
     hasCoachAccess: isOwner || ((isPaid || Boolean(override)) && ['growth', 'pro', 'agency'].includes(override || row.plan_id)),
@@ -723,8 +761,7 @@ export async function consumeCredits(pool, user, { action, amount, meta = {}, id
       };
     }
 
-    const override = activeTierOverride(row);
-    const effectiveCredits = override ? getPlanById(override).monthlyCredits : Number(row.monthly_credits) || 0;
+    const effectiveCredits = row.status === 'active' ? Number(row.monthly_credits) || 0 : 0;
     const creditsUsed = Number(row.credits_used) || 0;
     const addonCredits = Number(row.addon_credits) || 0;
     const monthlyRemaining = Math.max(0, effectiveCredits - creditsUsed);

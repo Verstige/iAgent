@@ -261,11 +261,6 @@ export async function resolveChatContext(pool, user) {
   }
   const userId = String(user.id);
 
-  // Affiliate-only accounts do not join agency team chat unless explicitly promoted leader/admin.
-  if (user.affiliateOnly && !user.isAdmin && !user.isLeader) {
-    return { eligible: false, reason: 'affiliate_only' };
-  }
-
   // Fetch user's upline chain in JavaScript after a bounded query so cycle protection is rock-solid
   // and mock pools in tests don't need recursive SQL CTE parsing.
   const usersQ = await pool.query(
@@ -288,6 +283,17 @@ export async function resolveChatContext(pool, user) {
   const selfRow = byId.get(userId);
   if (!selfRow) {
     return { eligible: false, reason: 'user_inactive' };
+  }
+
+  // "Agency leader" means the account was explicitly promoted (users.is_leader or
+  // role='leader'). It must NOT be inferred from the account role, because every
+  // solo signup is created with role='owner' and rowToUser() derives user.isLeader
+  // from that role — using it here made every solo signup eligible for agency chat.
+  const isAgencyLeader = Boolean(selfRow.is_leader || selfRow.role === 'leader');
+
+  // Affiliate-only accounts do not join agency team chat unless explicitly promoted leader/admin.
+  if (selfRow.affiliate_only && !user.isAdmin && !selfRow.is_admin && !isAgencyLeader) {
+    return { eligible: false, reason: 'affiliate_only' };
   }
 
   // Walk upline chain with cycle guard to find the root owner
@@ -313,7 +319,7 @@ export async function resolveChatContext(pool, user) {
 
   // Check if user has an active agency plan/override in billing
   let hasAgencyTier = false;
-  if (!hasValidUpline && !hasDownline && !isPlatformOwner && !isAdmin && !isLeaderFlag) {
+  if (!hasValidUpline && !hasDownline && !isPlatformOwner && !isAdmin && !isAgencyLeader) {
     const billQ = await safeQuery(
       pool,
       `SELECT plan_id, status, tier_override, tier_override_expires_at FROM user_billing WHERE user_id = $1 LIMIT 1`,
@@ -334,7 +340,7 @@ export async function resolveChatContext(pool, user) {
   // 4. Active agency billing plan/override
   // Solo signups with no upline, no downline, no leader/admin flag, and no agency plan are NOT eligible.
   const eligible =
-    hasValidUpline || isPlatformOwner || isAdmin || isLeaderFlag || hasDownline || hasAgencyTier;
+    hasValidUpline || isPlatformOwner || isAdmin || isAgencyLeader || hasDownline || hasAgencyTier;
 
   if (!eligible) {
     return {

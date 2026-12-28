@@ -100,8 +100,17 @@ test('SettingsModal exposes three-theme picker and System toggle', () => {
 });
 
 test('server validates and persists standard, black, white, and system appearances', () => {
-  const srv = readText('server/index.mjs');
+  // Appearance validation lives in the self-service profile routes module;
+  // legacy dark/light -> standard/white mapping lives in the DB row mapper.
+  const routes = readText('server/profileRoutes.mjs');
   for (const val of ["'standard'", "'black'", "'white'", "'system'"]) {
-    assert.ok(srv.includes(val), `server/index.mjs missing ${val}`);
+    assert.ok(routes.includes(val), `server/profileRoutes.mjs missing ${val}`);
   }
+  assert.match(routes, /SET name = \$1, agency_name = \$2, phone = \$3, npn = \$4, appearance = \$5/);
+  assert.match(routes, /rawAppearance === 'dark'\s*\?\s*'standard'/);
+  assert.match(routes, /rawAppearance === 'light'\s*\?\s*'white'/);
+
+  const db = readText('server/db.mjs');
+  assert.match(db, /row\.appearance === 'dark'\s*\?\s*'standard'/);
+  assert.match(db, /row\.appearance === 'light'\s*\?\s*'white'/);
 });

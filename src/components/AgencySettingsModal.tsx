@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import { Award, Gift, MessageSquare, Plus, RotateCcw, Save, Send, SlidersHorizontal, Target, Trash2, X } from 'lucide-react';
 import {
   COMPENSATION_GRID,
@@ -21,6 +22,7 @@ export function AgencySettingsModal({
   onSaved: (config: AgencySettingsConfig, isCustomized: boolean) => void;
 }) {
   const [tab, setTab] = useState<'goals' | 'commissions' | 'bonuses' | 'discord'>('goals');
+  useScrollResetOnChange(tab);
   const [draft, setDraft] = useState<AgencySettingsConfig>(initialConfig);
   const [gridRows, setGridRows] = useState<CompRankTier[]>(
     initialConfig.customGrid && initialConfig.customGrid.length > 0

@@ -8,14 +8,14 @@ import {
   GraduationCap,
   LayoutDashboard,
   PlayCircle,
+  Send,
   Target,
 } from 'lucide-react';
 import { CARRIER_DIRECTORY, CORE_AGENT_PORTALS } from '../data/portals';
 import type { CarrierContractEntry } from '../types';
-import { ListGroup } from './GlassUI';
 
-function PortalIcon({ id }: { id: string }) {
-  const props = { className: 'w-4 h-4 text-[var(--text-secondary)]', strokeWidth: 1.75 };
+function PortalIcon({ id, accent }: { id: string; accent: string }) {
+  const props = { className: 'w-5 h-5 sm:w-4 sm:h-4', strokeWidth: 1.85, style: { color: accent } };
   switch (id) {
     case 'gateway_hcms':
       return <LayoutDashboard {...props} />;
@@ -25,6 +25,8 @@ function PortalIcon({ id }: { id: string }) {
       return <Target {...props} />;
     case 'diligence':
       return <GraduationCap {...props} />;
+    case 'diligence_submit':
+      return <Send {...props} />;
     case 'americo_demo':
       return <PlayCircle {...props} />;
     default:
@@ -67,34 +69,50 @@ export function QuickPortalsStrip({
         </div>
       </div>
 
-      {/* Single clean hairline-divided grid instead of 5 competing boxed cards */}
-      <ListGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[var(--divider)]">
+      {/* Liquid Glass 2x3 widget button grid on mobile, 3x2 / 6x1 on wider screens */}
+      <div
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3"
+        role="list"
+        aria-label="Agent portals"
+      >
         {CORE_AGENT_PORTALS.map((portal) => (
           <a
             key={portal.id}
             href={portal.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-4 flex items-center sm:flex-col sm:items-start justify-between gap-3 hover:bg-[var(--bg-fill)] transition-colors group border-t-0"
+            role="listitem"
+            className="group relative overflow-hidden rounded-[22px] p-3.5 sm:p-4 min-h-[108px] flex flex-col justify-between gap-3 bg-[var(--glass)] backdrop-blur-xl border border-[var(--divider)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.12)] hover:bg-[var(--bg-fill-hover)] active:scale-[0.97] transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
-            <div className="flex items-center gap-3 sm:w-full sm:justify-between min-w-0">
-              <div className="w-9 h-9 rounded-[11px] bg-[var(--bg-fill)] flex items-center justify-center shrink-0">
-                <PortalIcon id={portal.id} />
+            {/* Subtle Liquid Glass specular corner tint */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-8 -right-8 w-20 h-20 rounded-full opacity-[0.14] blur-xl transition-opacity group-hover:opacity-[0.24]"
+              style={{ backgroundColor: portal.accent }}
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <div
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-[14px] flex items-center justify-center shrink-0 border border-[var(--divider)] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                style={{ backgroundColor: `${portal.accent}1f` }}
+              >
+                <PortalIcon id={portal.id} accent={portal.accent} />
               </div>
-              <ExternalLink className="w-3.5 h-3.5 text-[var(--text-muted)] opacity-0 sm:opacity-60 group-hover:opacity-100 shrink-0 transition-opacity hidden sm:block" />
+              <ExternalLink
+                aria-hidden="true"
+                className="w-3.5 h-3.5 text-[var(--text-muted)] opacity-65 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 transition-all"
+              />
             </div>
-            <div className="min-w-0 flex-1 sm:flex-initial">
-              <p className="text-[13.5px] font-semibold text-[var(--text-primary)] leading-snug truncate">
+            <div className="relative min-w-0">
+              <p className="text-[13.5px] sm:text-[13px] font-semibold text-[var(--text-primary)] leading-tight line-clamp-2">
                 {portal.label}
               </p>
-              <p className="text-[12px] text-[var(--text-muted)] truncate mt-0.5">
+              <p className="text-[11.5px] text-[var(--text-muted)] truncate mt-1">
                 {portal.hint || portal.subtitle}
               </p>
             </div>
-            <ExternalLink className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 sm:hidden" />
           </a>
         ))}
-      </ListGroup>
+      </div>
 
       {showCarriers ? (
         <div className="animate-in pt-1">

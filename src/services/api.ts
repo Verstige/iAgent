@@ -418,6 +418,13 @@ export const api = {
   ): Promise<{ user: AuthUser }> {
     return request('/api/me', { method: 'PATCH', body: JSON.stringify(patch) });
   },
+  async updateAgencyBranding(patch: {
+    agencyName?: string;
+    agencyLogo?: string;
+    brandingLocked?: boolean;
+  }): Promise<{ user: AuthUser }> {
+    return request('/api/agency/branding', { method: 'PATCH', body: JSON.stringify(patch) });
+  },
   async saveOnboarding(payload: {
     checkedIds: string[];
     alreadyLicensed?: boolean;

@@ -1,4 +1,5 @@
 import { APP_URL } from '../utils/appUrl';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import {
   AdminTierOverride,
   TierOverrideInlineCell,
@@ -60,6 +61,7 @@ export function AdminView({
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates' | 'security'>('overview');
+  useScrollResetOnChange(subTab);
   const [openSecurityFlags, setOpenSecurityFlags] = useState(0);
   const [applications, setApplications] = useState<AgentApplication[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);

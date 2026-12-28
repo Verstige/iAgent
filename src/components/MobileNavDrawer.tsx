@@ -12,6 +12,15 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { AppTab, AppearanceMode, TeamMember } from '../types';
 import { cycleTheme, getThemeLabel, resolveTheme } from '../utils/theme';
+import {
+  BACK_GESTURE_EVENT,
+  currentHistoryState,
+  OVERLAY_HISTORY_KEY,
+  pushHistoryState,
+  readHistoryOverlay,
+  replaceHistoryState,
+  TAB_HISTORY_KEY,
+} from '../utils/appNavigation';
 
 export interface MobileNavItem {
   id: AppTab;
@@ -47,6 +56,29 @@ export function MobileNavDrawer({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const lastScrollY = useRef(0);
+  const overlayPushedRef = useRef(false);
+
+  // Opening the sheet pushes a history entry, so the browser/Android back
+  // button closes the menu instead of leaving the app.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    pushHistoryState({ ...currentHistoryState(), [OVERLAY_HISTORY_KEY]: 'nav' });
+    overlayPushedRef.current = true;
+    const onBack = () => {
+      // The entry was already popped by the browser — do not pop it again.
+      overlayPushedRef.current = false;
+      setDrawerOpen(false);
+    };
+    window.addEventListener(BACK_GESTURE_EVENT, onBack);
+    return () => {
+      window.removeEventListener(BACK_GESTURE_EVENT, onBack);
+      if (overlayPushedRef.current) {
+        overlayPushedRef.current = false;
+        // Drop the entry we pushed so the back button keeps working normally.
+        if (readHistoryOverlay(currentHistoryState()) === 'nav') window.history.back();
+      }
+    };
+  }, [drawerOpen]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -91,6 +123,14 @@ export function MobileNavDrawer({
     .slice(0, 2);
 
   const handleSelect = (id: AppTab) => {
+    // Reuse the sheet's history entry for the page we navigate to, so back
+    // returns to the previous page instead of to the closed sheet.
+    overlayPushedRef.current = false;
+    replaceHistoryState({
+      ...currentHistoryState(),
+      [TAB_HISTORY_KEY]: id,
+      [OVERLAY_HISTORY_KEY]: undefined,
+    });
     setDrawerOpen(false);
     setMinimized(false);
     onNavigate(id);

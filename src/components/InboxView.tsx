@@ -4,6 +4,7 @@
  * styled to iAgent's Quiet Liquid Glass design system.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import {
   Archive,
   ArrowLeft,
@@ -136,6 +137,7 @@ export function InboxView({
   const [rules, setRules] = useState<MailRule[]>([]);
 
   const [folder, setFolder] = useState<MailFolder>('inbox');
+  useScrollResetOnChange(folder);
   const [channel, setChannel] = useState<MailChannel>('all');
   const [split, setSplit] = useState<MailSplit>('all');
   const [readFilter, setReadFilter] = useState<MailReadFilter>('all');

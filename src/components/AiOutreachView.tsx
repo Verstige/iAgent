@@ -1,4 +1,5 @@
 import { AiPermissions } from './AiPermissions';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
@@ -297,6 +298,7 @@ interface AdminCustomerRow {
 
 export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = false, clients, onOpenAffiliates, onSyncCallToCrm, onAddCalendarCallback }) => {
   const [subTab, setSubTab] = useState<SubTab>('queue');
+  useScrollResetOnChange(subTab);
   const [providers, setProviders] = useState<ProviderStatus>({
     openai: false,
     elevenlabs: false,

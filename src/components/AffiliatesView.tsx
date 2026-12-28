@@ -1,4 +1,5 @@
 import { APP_URL } from '../utils/appUrl';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -405,6 +406,7 @@ export function AffiliatesView({
   const [loading, setLoading] = useState(isCloud);
   const [error, setError] = useState('');
   const [subTab, setSubTab] = useState<'referrals' | 'payouts' | 'ledger' | 'terms'>('referrals');
+  useScrollResetOnChange(subTab);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
@@ -98,6 +99,7 @@ export function CrmView({
   );
 
   const [viewMode, setViewMode] = useState<'pipeline' | 'list'>('pipeline');
+  useScrollResetOnChange(viewMode);
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [carrierFilter, setCarrierFilter] = useState<string>('all');
@@ -883,6 +885,7 @@ function ClientDetailDrawer({
 }) {
   const stageMeta = (stage: PipelineStage) => getStageMeta(stage, columns);
   const [tab, setTab] = useState<DrawerTab>('overview');
+  useScrollResetOnChange(tab);
   const [noteInput, setNoteInput] = useState('');
   const [noteType, setNoteType] = useState<'note' | 'call' | 'sms' | 'email'>('call');
   const [quickTaskTitle, setQuickTaskTitle] = useState('');

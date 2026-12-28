@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import {
   AlertCircle,
   ArrowLeft,
@@ -90,6 +91,7 @@ export function DownlineSnapshotView({
   onSelectSubMember?: (memberId: string) => void;
 }) {
   const [section, setSection] = useState<SnapshotTab>('overview');
+  useScrollResetOnChange(section);
   const [periodMode, setPeriodMode] = useState<'weekly' | 'monthly'>('weekly');
   const [showDataNotes, setShowDataNotes] = useState(false);
 

@@ -6,7 +6,6 @@ import {
   hasDownlineAccess,
   isSameAgency,
   mountDownline,
-  normalizeAgency,
 } from '../downline.mjs';
 
 function makeMockApp() {
@@ -48,7 +47,7 @@ function makeFakePool({ users, clients = [], tasks = [], bookings = [], calUsers
     assert.doesNotMatch(sql, /SELECT\s+\*/i, 'SQL must use explicit columns');
 
     if (sql.includes('WITH RECURSIVE tree AS')) {
-      const [rootId, agencyKey] = params;
+      const [rootId] = params;
       const byId = new Map(users.map((u) => [u.id, u]));
       const root = byId.get(rootId);
       if (!root) return { rows: [], rowCount: 0 };
@@ -59,7 +58,6 @@ function makeFakePool({ users, clients = [], tasks = [], bookings = [], calUsers
         const cur = queue.shift();
         for (const u of users) {
           if (u.upline_id === cur.id && !visited.has(u.id)) {
-            if (normalizeAgency(u.agency_name) !== agencyKey) continue;
             visited.add(u.id);
             rows.push({ ...u, depth: cur.depth + 1 });
             queue.push({ id: u.id, depth: cur.depth + 1 });
@@ -384,7 +382,7 @@ test('plain agent receives 403 on overview and snapshot endpoints', async () => 
   assert.equal(pool.executedSql.length, 0);
 });
 
-test('owner gets transitive same-agency downline only, excluding cross-agency links and compensation', async () => {
+test('owner gets recursive downline across recruited agencies, excluding unrelated owners and compensation', async () => {
   const fixtures = makeFixtures();
   const pool = makeFakePool(fixtures);
   const app = makeMockApp();
@@ -396,9 +394,9 @@ test('owner gets transitive same-agency downline only, excluding cross-agency li
 
   assert.equal(res.code, 200);
   const ids = res.data.members.map((m) => m.id).sort();
-  assert.deepEqual(ids, ['agent-a2', 'leader-a-peer', 'leader-a1']);
-  assert.equal(ids.includes('cross-agency-child'), false);
-  assert.equal(ids.includes('owner-b'), false);
+  assert.deepEqual(ids, ['agent-a2', 'cross-agency-child', 'leader-a-peer', 'leader-a1']);
+  assert.equal(ids.includes('cross-agency-child'), true, 'recruited sub-agency owner under upline_id must be visible recursively');
+  assert.equal(ids.includes('owner-b'), false, 'unrelated agency owner must remain hidden');
 
   const bob = res.data.members.find((m) => m.id === 'leader-a1');
   assert.equal(bob.depth, 1);
@@ -418,7 +416,7 @@ test('owner gets transitive same-agency downline only, excluding cross-agency li
 
   const json = JSON.stringify(res.data);
   assert.doesNotMatch(json, /comp_level|compLevel|commissionLevel|overrideForActive|spreadFromActive/);
-  assert.doesNotMatch(json, /Beta Secret Client|Eve Cross Agency|Frank Beta Owner/);
+  assert.doesNotMatch(json, /Frank Beta Owner/);
 });
 
 test('leader cannot access peer leader, cross-agency user, or unrelated owner snapshot', async () => {

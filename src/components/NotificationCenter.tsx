@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { BACK_GESTURE_EVENT } from '../utils/appNavigation';
 import {
   Bell,
   BellOff,
@@ -313,6 +314,16 @@ export function NotificationCenter({
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [liveState, setLiveState] = useState<'live' | 'polling' | 'demo'>(isCloud ? 'polling' : 'demo');
+
+  // The back gesture closes the panel instead of leaving the page behind it.
+  useEffect(() => {
+    const onBack = () => {
+      setOpen(false);
+      setShowPrefs(false);
+    };
+    window.addEventListener(BACK_GESTURE_EVENT, onBack);
+    return () => window.removeEventListener(BACK_GESTURE_EVENT, onBack);
+  }, []);
 
   // Cloud state
   const [cloudItems, setCloudItems] = useState<AppNotification[]>([]);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useScrollResetOnChange } from '../hooks/useScrollReset';
 import {
   ArrowRight,
   Calculator,
@@ -121,6 +122,7 @@ export function EducationView({
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [subTab, setSubTab] = useState<SkillsTab>('rebuttals');
+  useScrollResetOnChange(subTab);
   const [rebGroup, setRebGroup] = useState<'All' | 'Intro' | 'Closing' | 'SSN' | 'Banking'>('All');
   const [monthlyPrem, setMonthlyPrem] = useState(100);
   const [compLevel, setCompLevel] = useState(90);

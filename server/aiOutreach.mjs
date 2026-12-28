@@ -1,6 +1,6 @@
 import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
-import { CREDIT_COSTS, consumeCredits, refundCredits, userHasProAccess } from './billing.mjs';
+import { CREDIT_COSTS, consumeCredits, refundCredits, userHasPaidSubscription, userHasProAccess } from './billing.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
 import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
 
@@ -1727,6 +1727,13 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
   app.put('/api/ai-outreach/settings', ...guard, async (req, res) => {
     try {
       const b = req.body || {};
+      const requestedHdVoice = b.voiceEngine === 'hd';
+      if (requestedHdVoice && !(await userHasPaidSubscription(pool, req.user))) {
+        return res.status(403).json({
+          code: 'hd_voice_paid_required',
+          error: 'HD voice requires an active paid subscription. Tier overrides unlock features without per-use costs.',
+        });
+      }
       await pool.query(
         `
         INSERT INTO ai_outreach_settings (
@@ -2577,8 +2584,11 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  // Live search available US Local Voice+SMS phone numbers by 3-digit area code (zero vendor names exposed)
+  // Live search available US Local Voice+SMS phone numbers by 3-digit area code (owner/admin only)
   app.get('/api/ai-outreach/phone-numbers/search', ...guard, async (req, res) => {
+    if (!isOwnerUser(req.user) && !req.user?.isAdmin) {
+      return res.status(403).json({ code: 'owner_only', error: 'Owner or admin access required to search phone inventory.' });
+    }
     try {
       const sid = process.env.TWILIO_ACCOUNT_SID;
       const token = process.env.TWILIO_AUTH_TOKEN;
@@ -2610,6 +2620,9 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
 
   // One-click provision & attach dedicated calling line (owner-only until paid Whop auto-provisioning opens)
   app.post('/api/ai-outreach/phone-numbers/provision', ...guard, async (req, res) => {
+    if (!isOwnerUser(req.user) && !req.user?.isAdmin) {
+      return res.status(403).json({ code: 'phone_provisioning_paid_required', error: 'Dedicated line provisioning is restricted until paid provisioning is enabled.' });
+    }
     try {
       const sid = process.env.TWILIO_ACCOUNT_SID;
       const token = process.env.TWILIO_AUTH_TOKEN;
@@ -2683,8 +2696,14 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  // Customer-facing: request a dedicated white-labeled calling number
+  // Customer-facing: request a dedicated white-labeled calling number (paid subscription required — never override-only)
   app.post('/api/ai-outreach/phone-request', requireDb, requireAuth, async (req, res) => {
+    if (!(await userHasPaidSubscription(pool, req.user))) {
+      return res.status(403).json({
+        code: 'paid_subscription_required',
+        error: 'Dedicated phone number provisioning requires an active paid subscription.',
+      });
+    }
     try {
       const b = req.body || {};
       const areaCode = String(b.preferredAreaCode || '').replace(/\D/g, '').slice(0, 3);
@@ -2716,7 +2735,10 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
   });
 
   // Owner-only: list all customer phone number provisioning requests
-  app.get('/api/ai-outreach/admin/phone-requests', ...guard, async (_req, res) => {
+  app.get('/api/ai-outreach/admin/phone-requests', ...guard, async (req, res) => {
+    if (!isOwnerUser(req.user) && !req.user?.isAdmin) {
+      return res.status(403).json({ code: 'owner_only', error: 'Owner or admin access required.' });
+    }
     try {
       const q = await pool.query(`SELECT * FROM phone_number_requests ORDER BY created_at DESC LIMIT 100`);
       return res.json({ requests: q.rows });
@@ -2728,6 +2750,9 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
 
   // Owner-only: assign a provisioned line directly to a customer's profile
   app.post('/api/ai-outreach/admin/assign-phone', ...guard, async (req, res) => {
+    if (!isOwnerUser(req.user) && !req.user?.isAdmin) {
+      return res.status(403).json({ code: 'owner_only', error: 'Owner or admin access required.' });
+    }
     try {
       const requestId = String(req.body?.requestId || '').trim();
       const userId = String(req.body?.userId || '').trim();

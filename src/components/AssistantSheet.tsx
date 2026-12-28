@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { ASSISTANT_QUICK_PROMPTS } from '../data/insuranceKnowledge';
+import { BACK_GESTURE_EVENT } from '../utils/appNavigation';
 import type { AppTab, CrmClient, PipelineColumn } from '../types';
 import {
   CoachContactCard,
@@ -250,6 +251,13 @@ export function AssistantSheet({
   const reqIdRef = useRef(0);
   const autoFollowRef = useRef(true);
   const historyLoadedRef = useRef(false);
+
+  // The back gesture closes the sheet instead of leaving the page behind it.
+  useEffect(() => {
+    const onBack = () => setOpen(false);
+    window.addEventListener(BACK_GESTURE_EVENT, onBack);
+    return () => window.removeEventListener(BACK_GESTURE_EVENT, onBack);
+  }, []);
 
   const clearTimers = useCallback(() => {
     for (const t of timersRef.current) {

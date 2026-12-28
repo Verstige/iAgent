@@ -59,6 +59,7 @@ export async function initSchema(pool) {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS carrier_contacts JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS carrier_config JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS agency_logo TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS branding_locked BOOLEAN NOT NULL DEFAULT FALSE;
 
     CREATE TABLE IF NOT EXISTS calendar_connections (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -218,6 +219,7 @@ export function rowToUser(row) {
     writingNumbers: row.writing_numbers || {},
     carrierConfig: row.carrier_config || {},
     agencyLogo: row.agency_logo || '',
+    brandingLocked: Boolean(row.branding_locked),
     studyProgress: row.study_progress || { attempts: [], mastery: {}, questionStats: {}, passTargetPct: 70 },
     avatarData: row.avatar_data || '',
     carrierContacts: Array.isArray(row.carrier_contacts) ? row.carrier_contacts : [],
@@ -253,14 +255,69 @@ export async function getDownlineIds(pool, rootUserId) {
   const res = await pool.query(
     `
     WITH RECURSIVE downline AS (
-      SELECT id FROM users WHERE id = $1
+      SELECT id, ARRAY[id] AS path FROM users WHERE id = $1
       UNION ALL
-      SELECT u.id FROM users u
+      SELECT u.id, d.path || u.id FROM users u
       INNER JOIN downline d ON u.upline_id = d.id
+      WHERE NOT (u.id = ANY(d.path))
     )
     SELECT id FROM downline;
     `,
     [rootUserId]
   );
   return res.rows.map((r) => r.id);
+}
+
+/**
+ * Resolves effective agency branding by walking up the upline chain (cycle-safe, max 32 hops).
+ * If any ancestor has `branding_locked = TRUE`, the HIGHEST locking ancestor controls
+ * agencyName & agencyLogo for every user beneath them.
+ */
+export async function resolveEffectiveBranding(pool, userRow) {
+  if (!userRow) return null;
+  const fallback = {
+    agencyName: userRow.agency_name || userRow.agencyName || 'Independent Agency',
+    agencyLogo: userRow.agency_logo ?? userRow.agencyLogo ?? '',
+    brandingLocked: Boolean(userRow.branding_locked ?? userRow.brandingLocked),
+    brandingLockedByUpline: false,
+    brandingLockedByUserId: null,
+    brandingLockedByName: null,
+  };
+  const startUplineId = userRow.upline_id ?? userRow.uplineId ?? null;
+  if (!pool || !startUplineId) return fallback;
+
+  try {
+    const chainRes = await pool.query(
+      `
+      WITH RECURSIVE chain AS (
+        SELECT id, name, agency_name, agency_logo, upline_id, branding_locked, 1 AS depth, ARRAY[id] AS path
+        FROM users
+        WHERE id = $1
+        UNION ALL
+        SELECT u.id, u.name, u.agency_name, u.agency_logo, u.upline_id, u.branding_locked, c.depth + 1, c.path || u.id
+        FROM users u
+        INNER JOIN chain c ON u.id = c.upline_id
+        WHERE NOT (u.id = ANY(c.path)) AND c.depth < 32
+      )
+      SELECT id, name, agency_name, agency_logo, branding_locked, depth
+      FROM chain
+      WHERE branding_locked = TRUE
+      ORDER BY depth DESC
+      LIMIT 1
+      `,
+      [startUplineId]
+    );
+    const locker = chainRes.rows[0];
+    if (!locker) return fallback;
+    return {
+      agencyName: locker.agency_name || 'Independent Agency',
+      agencyLogo: locker.agency_logo || '',
+      brandingLocked: fallback.brandingLocked,
+      brandingLockedByUpline: true,
+      brandingLockedByUserId: locker.id,
+      brandingLockedByName: locker.name || locker.agency_name || 'Upline Agency',
+    };
+  } catch {
+    return fallback;
+  }
 }

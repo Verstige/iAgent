@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -9,6 +9,7 @@ import {
   GitBranch,
   Info,
   Layers,
+  Lock,
   ShieldCheck,
   SlidersHorizontal,
   Target,
@@ -36,6 +37,29 @@ import { GlassCard, SegmentedControl } from './GlassUI';
 import { OverridesModal } from './OverridesModal';
 import { AgencySettingsModal } from './AgencySettingsModal';
 
+function resizeBrandingLogo(file: File, maxSize = 360): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas unavailable'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function BusinessView({
   clients,
   team,
@@ -45,6 +69,7 @@ export function BusinessView({
   onAddMember,
   onDeleteMember,
   onOpenClient,
+  onSaveAgencyBranding,
   onToast,
 }: {
   clients: CrmClient[];
@@ -56,6 +81,11 @@ export function BusinessView({
   onUpdateMember: (member: TeamMember) => void;
   onDeleteMember: (memberId: string) => void;
   onOpenClient: (clientId: string) => void;
+  onSaveAgencyBranding?: (patch: {
+    agencyName?: string;
+    agencyLogo?: string;
+    brandingLocked?: boolean;
+  }) => Promise<void> | void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const [scope, setScope] = useState<'team' | 'personal'>('team');
@@ -65,6 +95,11 @@ export function BusinessView({
   const [agencyConfig, setAgencyConfig] = useState<AgencySettingsConfig>(DEFAULT_AGENCY_SETTINGS);
   const [agencyCustomized, setAgencyCustomized] = useState(false);
   const [recruitedApps, setRecruitedApps] = useState<AgentApplication[]>([]);
+  const [brandNameDraft, setBrandNameDraft] = useState<string | null>(null);
+  const [savingBranding, setSavingBranding] = useState(false);
+  const brandLogoRef = useRef<HTMLInputElement>(null);
+  const brandingLockedByUpline = Boolean(activeUser.brandingLockedByUpline);
+  const effectiveBrandNameDraft = brandNameDraft ?? (activeUser.agencyName || '');
 
   const canEditAgency = Boolean(
     activeUser.isLeader ||
@@ -770,6 +805,155 @@ export function BusinessView({
           </p>
         </GlassCard>
       )}
+
+      {/* Agency Branding & Downline Lock */}
+      <GlassCard className="p-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-[15.5px] font-bold flex items-center gap-2">
+              {brandingLockedByUpline ? (
+                <Lock className="w-4 h-4 text-[var(--accent)]" />
+              ) : (
+                <Layers className="w-4 h-4 text-[var(--accent)]" />
+              )}
+              Agency Branding
+            </h2>
+            <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">
+              {brandingLockedByUpline
+                ? `Managed and locked by ${activeUser.brandingLockedByName || 'your upline agency'}. Updates from your top agency apply automatically.`
+                : 'Manage the agency name and logo shown in the navigation bar and shared links.'}
+            </p>
+          </div>
+          {brandingLockedByUpline ? (
+            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--divider)]">
+              <Lock className="w-3 h-3" /> Locked by upline
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--divider)]">
+            {activeUser.agencyLogo ? (
+              <img src={activeUser.agencyLogo} alt="Agency logo" className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-xl font-bold">
+                {(activeUser.agencyName || 'A').trim().slice(0, 1).toUpperCase()}
+              </span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0 space-y-2">
+            <label className="block text-[11.5px] font-bold uppercase text-[var(--text-muted)]">
+              Agency Name
+            </label>
+            {brandingLockedByUpline ? (
+              <p className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                {activeUser.agencyName || 'Independent Agency'}
+              </p>
+            ) : (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  className="glass-input flex-1"
+                  value={effectiveBrandNameDraft}
+                  placeholder="Your agency name"
+                  maxLength={80}
+                  onChange={(e) => setBrandNameDraft(e.target.value)}
+                />
+                <button
+                  type="button"
+                  disabled={savingBranding || !onSaveAgencyBranding}
+                  className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                  onClick={async () => {
+                    if (!onSaveAgencyBranding) return;
+                    setSavingBranding(true);
+                    try {
+                      await onSaveAgencyBranding({ agencyName: effectiveBrandNameDraft.trim() || 'Independent Agency' });
+                      setBrandNameDraft(null);
+                    } finally {
+                      setSavingBranding(false);
+                    }
+                  }}
+                >
+                  Save Name
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {!brandingLockedByUpline ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--divider)]">
+            <div className="flex items-center gap-2">
+              <input
+                ref={brandLogoRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file || !onSaveAgencyBranding) return;
+                  setSavingBranding(true);
+                  try {
+                    const dataUrl = await resizeBrandingLogo(file, 360);
+                    await onSaveAgencyBranding({ agencyLogo: dataUrl });
+                  } catch {
+                    onToast('Upload failed', 'Could not save that logo image.', 'danger');
+                  } finally {
+                    setSavingBranding(false);
+                    e.target.value = '';
+                  }
+                }}
+              />
+              <button
+                type="button"
+                disabled={savingBranding || !onSaveAgencyBranding}
+                className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                onClick={() => brandLogoRef.current?.click()}
+              >
+                Upload Logo
+              </button>
+              {activeUser.agencyLogo ? (
+                <button
+                  type="button"
+                  disabled={savingBranding || !onSaveAgencyBranding}
+                  className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                  onClick={async () => {
+                    if (!onSaveAgencyBranding) return;
+                    setSavingBranding(true);
+                    try {
+                      await onSaveAgencyBranding({ agencyLogo: '' });
+                    } finally {
+                      setSavingBranding(false);
+                    }
+                  }}
+                >
+                  Remove Logo
+                </button>
+              ) : null}
+            </div>
+
+            {canEditAgency ? (
+              <label className="inline-flex items-center gap-2.5 text-[12.5px] font-medium text-[var(--text-primary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeUser.brandingLocked)}
+                  disabled={savingBranding || !onSaveAgencyBranding}
+                  onChange={async (e) => {
+                    if (!onSaveAgencyBranding) return;
+                    setSavingBranding(true);
+                    try {
+                      await onSaveAgencyBranding({ brandingLocked: e.target.checked });
+                    } finally {
+                      setSavingBranding(false);
+                    }
+                  }}
+                  className="w-4 h-4 accent-[var(--accent)] rounded"
+                />
+                <span>Lock agency branding for downline</span>
+              </label>
+            ) : null}
+          </div>
+        ) : null}
+      </GlassCard>
 
       {/* Team Goals Progress Strip */}
       <GlassCard variant="subtle" className="p-4 flex flex-col gap-3">

@@ -31,6 +31,7 @@ import {
   triggerAutomationsSafely,
 } from './campaigns.mjs';
 import { initChatSchema, mountChat, publishPolicyIssuedDealCard } from './chat.mjs';
+import { mountProfileRoutes } from './profileRoutes.mjs';
 import { isPolicyClosedTransition } from './dealCards.mjs';
 import {
   emitNotificationSafely,
@@ -186,6 +187,7 @@ mountDripDeliveryRoutes(app, pool, requireDb, requireAuth);
 mountCampaignPresets(app, pool, requireDb, requireAuth);
 mountNotifications(app, pool, requireDb, requireAuth);
 mountChat(app, pool, requireDb, requireAuth);
+mountProfileRoutes(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
 app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) => {
@@ -249,47 +251,67 @@ app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) 
 app.get('/api/leaderboard', requireDb, requireAuth, async (_req, res) => {
   try {
     const q = await pool.query(`
-      SELECT u.id, u.name, u.agency_name, u.role, w.data_json
+      SELECT u.id, u.name, u.agency_name, u.role,
+             c.data AS client_data
       FROM users u
-      LEFT JOIN workspaces w ON w.user_id = u.id
+      LEFT JOIN clients c ON c.owner_id = u.id
       WHERE u.active = TRUE
     `);
-    const producers = [];
-    const agencyMap = new Map();
-
+    const userMap = new Map();
     for (const row of q.rows) {
-      const clients = Array.isArray(row.data_json?.clients) ? row.data_json.clients : [];
-      let policies = 0;
-      let monthly = 0;
-      for (const c of clients) {
+      let entry = userMap.get(row.id);
+      if (!entry) {
+        entry = {
+          id: row.id,
+          name: row.name,
+          agencyName: row.agency_name || 'Independent Agency',
+          role: row.role,
+          policies: 0,
+          monthly: 0,
+        };
+        userMap.set(row.id, entry);
+      }
+      const c = row.client_data;
+      if (c && typeof c === 'object') {
         const status = String(c?.policy?.status || '').toLowerCase();
         const stage = String(c?.stage || '').toLowerCase();
         if (status === 'issued' || stage === 'issued') {
           const prem = Number(c?.policy?.monthlyPremium || c?.monthlyBudget || 0);
           if (prem > 0) {
-            policies += 1;
-            monthly += prem;
+            entry.policies += 1;
+            entry.monthly += prem;
           }
         }
       }
-      const ap = monthly * 12;
-      const agencyName = row.agency_name || 'Vithena Financial';
+    }
+
+    const producers = [];
+    const agencyMap = new Map();
+
+    for (const entry of userMap.values()) {
+      const ap = entry.monthly * 12;
       producers.push({
-        id: row.id,
-        name: row.name,
-        agencyName,
-        role: row.role,
-        policies,
-        monthly: Number(monthly.toFixed(2)),
+        id: entry.id,
+        name: entry.name,
+        agencyName: entry.agencyName,
+        role: entry.role,
+        policies: entry.policies,
+        monthly: Number(entry.monthly.toFixed(2)),
         ap: Number(ap.toFixed(2)),
       });
 
-      const cur = agencyMap.get(agencyName) || { agencyName, agents: 0, policies: 0, monthly: 0, ap: 0 };
+      const cur = agencyMap.get(entry.agencyName) || {
+        agencyName: entry.agencyName,
+        agents: 0,
+        policies: 0,
+        monthly: 0,
+        ap: 0,
+      };
       cur.agents += 1;
-      cur.policies += policies;
-      cur.monthly += monthly;
+      cur.policies += entry.policies;
+      cur.monthly += entry.monthly;
       cur.ap += ap;
-      agencyMap.set(agencyName, cur);
+      agencyMap.set(entry.agencyName, cur);
     }
 
     producers.sort((a, b) => b.ap - a.ap || b.policies - a.policies || a.name.localeCompare(b.name));
@@ -648,96 +670,6 @@ app.post('/api/auth/logout', async (req, res) => {
   }
   clearSessionCookie(res);
   return res.json({ ok: true });
-});
-
-// Update own profile & settings
-app.patch('/api/me', requireDb, requireAuth, async (req, res) => {
-  const name = req.body?.name !== undefined ? String(req.body.name).trim() : req.user.name;
-  const agencyName =
-    req.body?.agencyName !== undefined ? String(req.body.agencyName).trim() : req.user.agencyName;
-  const phone = req.body?.phone !== undefined ? String(req.body.phone).trim() : req.user.phone;
-  const npn = req.body?.npn !== undefined ? String(req.body.npn).trim() : req.user.npn;
-  const rawAppearance = req.body?.appearance;
-  const appearance =
-    rawAppearance === 'standard' ||
-    rawAppearance === 'black' ||
-    rawAppearance === 'white' ||
-    rawAppearance === 'system'
-      ? rawAppearance
-      : rawAppearance === 'dark'
-      ? 'standard'
-      : rawAppearance === 'light'
-      ? 'white'
-      : req.user.appearance;
-  const defaultMode =
-    req.body?.defaultMode === 'agent' || req.body?.defaultMode === 'diy'
-      ? req.body.defaultMode
-      : req.user.defaultMode;
-  const rawInvite =
-    req.body?.inviteCode !== undefined
-      ? String(req.body.inviteCode).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '')
-      : req.user.inviteCode;
-
-  if (req.body?.inviteCode !== undefined) {
-    if (rawInvite.length < 4 || rawInvite.length > 24) {
-      return res.status(400).json({
-        error: 'Invite code must be 4–24 characters (letters, numbers, or hyphens).',
-      });
-    }
-    const dup = await pool.query(
-      'SELECT id FROM users WHERE UPPER(invite_code) = $1 AND id <> $2 LIMIT 1',
-      [rawInvite, req.user.id]
-    );
-    if (dup.rowCount > 0) {
-      return res.status(409).json({
-        error: 'That invite code is already taken by another user. Please pick another.',
-      });
-    }
-  }
-
-  try {
-    const updated = await pool.query(
-      `
-      UPDATE users
-      SET name = $1, agency_name = $2, phone = $3, npn = $4, appearance = $5, default_mode = $6, invite_code = $7
-      WHERE id = $8
-      RETURNING *
-      `,
-      [
-        name || req.user.name,
-        agencyName || 'Independent Agency',
-        phone,
-        npn,
-        appearance,
-        defaultMode,
-        rawInvite || req.user.inviteCode,
-        req.user.id,
-      ]
-    );
-    if (
-      lifecycleStage !== row.lifecycle_stage ||
-      role !== row.role ||
-      active !== row.active ||
-      isAdmin !== row.is_admin ||
-      isLeader !== row.is_leader
-    ) {
-      emitNotificationSafely(pool, {
-        userId: targetId,
-        category: 'agency',
-        eventType: 'agency.member_updated',
-        title: 'Your account status was updated',
-        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
-        deepLinkTab: 'home',
-        deepLinkEntityType: 'member',
-        deepLinkEntityId: targetId,
-        severity: active ? 'info' : 'warning',
-      });
-    }
-    return res.json({ user: rowToUser(updated.rows[0]) });
-  } catch (err) {
-    console.error('[patch me]', err);
-    return res.status(500).json({ error: 'Could not update profile.' });
-  }
 });
 
 // Fetch full scoped workspace (user + downline team + scoped clients + private tasks)
@@ -1132,210 +1064,8 @@ app.post('/api/applications', authRateLimit, requireDb, async (req, res) => {
   }
 });
 
-// Save agent onboarding progress & completion gate
-app.put('/api/onboarding', requireDb, requireAuth, async (req, res) => {
-  const checkedIds = Array.isArray(req.body?.checkedIds)
-    ? Array.from(new Set(req.body.checkedIds.map((x) => String(x))))
-    : req.user.onboardingProgress?.checkedIds || [];
-  const alreadyLicensed = Boolean(req.body?.alreadyLicensed);
-  const notes =
-    req.body?.notes && typeof req.body.notes === 'object' ? req.body.notes : req.user.onboardingProgress?.notes || {};
-  const npn = req.body?.npn !== undefined ? String(req.body.npn).trim() : req.user.npn;
-  const licenseState =
-    req.body?.licenseState !== undefined ? String(req.body.licenseState).trim().toUpperCase().slice(0, 2) : req.user.licenseState;
-  const licensedStatus = ['licensed', 'studying', 'unlicensed'].includes(req.body?.licensedStatus)
-    ? req.body.licensedStatus
-    : alreadyLicensed
-    ? 'licensed'
-    : req.user.licensedStatus;
-  const writingNumbers =
-    req.body?.writingNumbers && typeof req.body.writingNumbers === 'object'
-      ? req.body.writingNumbers
-      : req.user.writingNumbers || {};
-  const markComplete = Boolean(req.body?.complete);
-
-  const progress = {
-    checkedIds,
-    alreadyLicensed,
-    notes,
-    updatedAt: new Date().toISOString(),
-  };
-
-  // Derive lifecycle stage cleanly unless admin paused or user already active
-  let lifecycleStage = req.user.lifecycleStage || 'onboarding';
-  if (markComplete || req.user.onboardingCompleted) {
-    lifecycleStage = lifecycleStage === 'paused' ? 'paused' : 'active';
-  } else if (checkedIds.some((id) => id.startsWith('nlc_') || id.startsWith('car_'))) {
-    lifecycleStage = 'contracting';
-  } else {
-    lifecycleStage = 'onboarding';
-  }
-
-  try {
-    const updated = await pool.query(
-      `
-      UPDATE users
-      SET onboarding_progress = $1::jsonb,
-          onboarding_completed = CASE WHEN $2 THEN TRUE ELSE onboarding_completed END,
-          onboarding_completed_at = CASE WHEN $2 AND onboarding_completed_at IS NULL THEN NOW() ELSE onboarding_completed_at END,
-          npn = $3,
-          license_state = $4,
-          licensed_status = $5,
-          writing_numbers = $6::jsonb,
-          lifecycle_stage = $7
-      WHERE id = $8
-      RETURNING *
-      `,
-      [
-        JSON.stringify(progress),
-        markComplete,
-        npn,
-        licenseState,
-        licensedStatus,
-        JSON.stringify(writingNumbers),
-        lifecycleStage,
-        req.user.id,
-      ]
-    );
-    return res.json({ user: rowToUser(updated.rows[0]) });
-  } catch (err) {
-    console.error('[put onboarding]', err);
-    return res.status(500).json({ error: 'Could not save onboarding progress.' });
-  }
-});
-
-// Update own profile, passport photo, writing numbers, & carrier contacts
-app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
-  const npn = req.body?.npn !== undefined ? String(req.body.npn).trim() : req.user.npn;
-  const licenseState =
-    req.body?.licenseState !== undefined
-      ? String(req.body.licenseState).trim().toUpperCase().slice(0, 2)
-      : req.user.licenseState;
-  const writingNumbers =
-    req.body?.writingNumbers && typeof req.body.writingNumbers === 'object'
-      ? req.body.writingNumbers
-      : req.user.writingNumbers || {};
-  const carrierContacts = Array.isArray(req.body?.carrierContacts)
-    ? req.body.carrierContacts.slice(0, 50)
-    : req.user.carrierContacts || [];
-  const carrierConfig =
-    req.body?.carrierConfig && typeof req.body.carrierConfig === 'object'
-      ? req.body.carrierConfig
-      : req.user.carrierConfig || {};
-  let agencyLogo = req.user.agencyLogo || '';
-  if (typeof req.body?.agencyLogo === 'string') {
-    if (req.body.agencyLogo === '' || req.body.agencyLogo.startsWith('data:image/')) {
-      if (req.body.agencyLogo.length > 350_000) {
-        return res.status(400).json({ error: 'Agency logo is too large. Please pick a smaller image.' });
-      }
-      agencyLogo = req.body.agencyLogo;
-    }
-  }
-  let avatarData = req.user.avatarData || '';
-  if (typeof req.body?.avatarData === 'string') {
-    if (req.body.avatarData === '' || req.body.avatarData.startsWith('data:image/')) {
-      if (req.body.avatarData.length > 350_000) {
-        return res.status(400).json({ error: 'Profile image is too large. Please pick a smaller image.' });
-      }
-      avatarData = req.body.avatarData;
-    }
-  }
-
-  try {
-    const updated = await pool.query(
-      `
-      UPDATE users
-      SET npn = $1,
-          license_state = $2,
-          writing_numbers = $3::jsonb,
-          carrier_contacts = $4::jsonb,
-          avatar_data = $5,
-          carrier_config = $6::jsonb,
-          agency_logo = $7
-      WHERE id = $8
-      RETURNING *
-      `,
-      [
-        npn,
-        licenseState,
-        JSON.stringify(writingNumbers),
-        JSON.stringify(carrierContacts),
-        avatarData,
-        JSON.stringify(carrierConfig),
-        agencyLogo,
-        req.user.id,
-      ]
-    );
-    if (
-      lifecycleStage !== row.lifecycle_stage ||
-      role !== row.role ||
-      active !== row.active ||
-      isAdmin !== row.is_admin ||
-      isLeader !== row.is_leader
-    ) {
-      emitNotificationSafely(pool, {
-        userId: targetId,
-        category: 'agency',
-        eventType: 'agency.member_updated',
-        title: 'Your account status was updated',
-        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
-        deepLinkTab: 'home',
-        deepLinkEntityType: 'member',
-        deepLinkEntityId: targetId,
-        severity: active ? 'info' : 'warning',
-      });
-    }
-    return res.json({ user: rowToUser(updated.rows[0]) });
-  } catch (err) {
-    console.error('[put passport]', err);
-    return res.status(500).json({ error: 'Could not save agent passport.' });
-  }
-});
-
-// Save Education / Exam Prep progress (attempts, flashcard mastery, stats)
-app.put('/api/study', requireDb, requireAuth, async (req, res) => {
-  const payload = req.body;
-  if (!payload || typeof payload !== 'object') {
-    return res.status(400).json({ error: 'Invalid study payload' });
-  }
-  const clean = {
-    attempts: Array.isArray(payload.attempts) ? payload.attempts.slice(0, 100) : [],
-    mastery: payload.mastery && typeof payload.mastery === 'object' ? payload.mastery : {},
-    questionStats:
-      payload.questionStats && typeof payload.questionStats === 'object' ? payload.questionStats : {},
-    passTargetPct: Math.max(50, Math.min(100, Number(payload.passTargetPct) || 70)),
-  };
-  try {
-    const updated = await pool.query(
-      'UPDATE users SET study_progress = $1::jsonb WHERE id = $2 RETURNING *',
-      [JSON.stringify(clean), req.user.id]
-    );
-    if (
-      lifecycleStage !== row.lifecycle_stage ||
-      role !== row.role ||
-      active !== row.active ||
-      isAdmin !== row.is_admin ||
-      isLeader !== row.is_leader
-    ) {
-      emitNotificationSafely(pool, {
-        userId: targetId,
-        category: 'agency',
-        eventType: 'agency.member_updated',
-        title: 'Your account status was updated',
-        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
-        deepLinkTab: 'home',
-        deepLinkEntityType: 'member',
-        deepLinkEntityId: targetId,
-        severity: active ? 'info' : 'warning',
-      });
-    }
-    return res.json({ user: rowToUser(updated.rows[0]) });
-  } catch (err) {
-    console.error('[put study]', err);
-    return res.status(500).json({ error: 'Could not save study progress.' });
-  }
-});
-
+// Self-service profile, onboarding, passport and study routes.
+// (moved to server/profileRoutes.mjs)
 // Leader's Recruiting & Applicants Lifecycle feed (scoped to self + downline)
 app.get('/api/leader/applicants', requireDb, requireAuth, requireLeader, async (req, res) => {
   try {

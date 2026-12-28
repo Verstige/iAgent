@@ -1,7 +1,7 @@
 import { APP_URL } from './utils/appUrl';
 import { SocialMediaView } from './components/SocialMediaView';
 import { WorkspaceView } from './components/WorkspaceView';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Banknote,
@@ -68,6 +68,7 @@ import type { ClientProfilePreset } from './data/clientProfiles';
 import { CONDITION_MAP } from './data/conditions';
 import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from './data/seedData';
 import { api, type AuthUser } from './services/api';
+import { isAppTab } from './types';
 import type {
   AgentSettings,
   AppTab,
@@ -82,6 +83,17 @@ import type {
   ToastMessage,
   WalkthroughState,
 } from './types';
+import {
+  dispatchBackGesture,
+  pushTabHistory,
+  readHistoryTab,
+  rememberTab,
+} from './utils/appNavigation';
+import {
+  installManualScrollRestoration,
+  resetScrollForNavigation,
+  scrollWindowToTop,
+} from './utils/scrollRestoration';
 import {
   createDefaultColumnsState,
   getStageMeta,
@@ -172,10 +184,51 @@ export default function App() {
     return 'home';
   });
   const [chatThreadActive, setChatThreadActive] = useState(false);
+  const tabRef = useRef<AppTab>(tab);
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
   const setTab = useCallback((next: AppTab) => {
     const resolved = next === 'funnels' ? 'campaigns' : next;
     if (resolved !== 'chat') setChatThreadActive(false);
+    // Every navigation starts at the top: clear the document scroller plus the
+    // nested scroll containers of the view we are leaving before it unmounts.
+    resetScrollForNavigation();
+    tabRef.current = resolved;
     setTabState(resolved);
+    // Remember the page in the history stack so the back button returns here.
+    pushTabHistory(resolved);
+  }, []);
+
+  // A page always opens at the top — re-assert it after the new view mounts so
+  // browsers that restore offsets (or scroll-anchor on layout shifts) cannot
+  // drop the user halfway down the new page.
+  useEffect(() => {
+    scrollWindowToTop();
+    const frame = requestAnimationFrame(() => scrollWindowToTop());
+    return () => cancelAnimationFrame(frame);
+  }, [tab]);
+
+  // Back/forward handling: the browser must not restore stale scroll offsets
+  // and the back button has to walk back through the pages the user visited.
+  useEffect(() => {
+    const restoreScrollRestoration = installManualScrollRestoration();
+    rememberTab(tabRef.current);
+    const onPopState = (event: PopStateEvent) => {
+      // Let open overlays (mobile nav sheet, notification panel) close first.
+      dispatchBackGesture();
+      const next = readHistoryTab(event.state);
+      if (!next || !isAppTab(next) || next === tabRef.current) return;
+      resetScrollForNavigation();
+      tabRef.current = next;
+      setChatThreadActive(false);
+      setTabState(next);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      restoreScrollRestoration();
+    };
   }, []);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [chatTargetChannelId, setChatTargetChannelId] = useState<string | null>(null);
@@ -1632,6 +1685,67 @@ export default function App() {
               team={team}
               activeUser={activeUser}
               isCloud={isCloud}
+              onSaveAgencyBranding={async (patch) => {
+                if (isCloud) {
+                  try {
+                    const res = await api.updateAgencyBranding(patch);
+                    const updated = res.user;
+                    setTeam((prev) =>
+                      prev.map((m) =>
+                        m.id === updated.id
+                          ? {
+                              ...m,
+                              agencyName: updated.agencyName,
+                              agencyLogo: updated.agencyLogo,
+                              brandingLocked: updated.brandingLocked,
+                              brandingLockedByUpline: updated.brandingLockedByUpline,
+                              brandingLockedByName: updated.brandingLockedByName,
+                            }
+                          : m
+                      )
+                    );
+                    if (patch.agencyName !== undefined) {
+                      setSettings((s) => ({ ...s, agencyName: updated.agencyName }));
+                    }
+                    pushToast(
+                      patch.brandingLocked !== undefined
+                        ? updated.brandingLocked
+                          ? 'Branding Locked for Downline'
+                          : 'Branding Lock Disabled'
+                        : patch.agencyLogo !== undefined
+                        ? patch.agencyLogo
+                          ? 'Agency Logo Updated'
+                          : 'Agency Logo Removed'
+                        : 'Agency Name Updated',
+                      undefined,
+                      'success'
+                    );
+                  } catch (err) {
+                    pushToast(
+                      'Branding Update Blocked',
+                      err instanceof Error ? err.message : 'Could not update agency branding.',
+                      'danger'
+                    );
+                  }
+                  return;
+                }
+                setTeam((prev) =>
+                  prev.map((m) =>
+                    m.id === activeUser.id
+                      ? {
+                          ...m,
+                          agencyName: patch.agencyName ?? m.agencyName,
+                          agencyLogo: patch.agencyLogo ?? m.agencyLogo,
+                          brandingLocked: patch.brandingLocked ?? m.brandingLocked,
+                        }
+                      : m
+                  )
+                );
+                if (patch.agencyName !== undefined) {
+                  setSettings((s) => ({ ...s, agencyName: patch.agencyName || s.agencyName }));
+                }
+                pushToast('Agency Branding Updated', undefined, 'success');
+              }}
               onSwitchUser={(userId) => {
                 if (isCloud) {
                   pushToast(
@@ -1956,15 +2070,10 @@ export default function App() {
           isCloud={isCloud}
           isLeader={canSeeBusiness}
           avatarData={activeUser.avatarData}
-          agencyLogo={activeUser.agencyLogo}
           inviteCode={activeUser.inviteCode}
           onSaveAvatar={async (avatarData) => {
             await handleSavePassport({ avatarData });
             pushToast(avatarData ? 'Profile Photo Updated' : 'Photo Removed', undefined, 'success');
-          }}
-          onSaveAgencyLogo={async (agencyLogo) => {
-            await handleSavePassport({ agencyLogo });
-            pushToast(agencyLogo ? 'Agency Logo Updated' : 'Agency Logo Removed', undefined, 'success');
           }}
           onChange={handleUpdateSettings}
           onClose={() => setShowSettings(false)}

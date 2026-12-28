@@ -1,17 +1,21 @@
 import { optedOut } from './dripDelivery.mjs';
 import { campaignReadiness } from './dripProviders.mjs';
+import { userHasPaidSubscription } from './billing.mjs';
 export function mountDripDeliveryRoutes(app,pool,requireDb,requireAuth){const guard=[requireDb,requireAuth];
+ const paidSendMessage='Sending campaigns requires an active paid subscription. Tier overrides let you build campaigns, not send them.';
  const route=(fn)=>async(req,res)=>{try{await fn(req,res);}catch(e){console.error('[drip/api]',e.message);res.status(500).json({error:'Campaign delivery operation failed'});}};
  app.get('/api/campaigns/deliveries',...guard,route(async(req,res)=>{
  const q=await pool.query(`SELECT d.*,e.campaign_id,e.client_name,e.status AS enrollment_status FROM drip_deliveries d JOIN campaign_enrollments e ON e.id=d.enrollment_id WHERE e.owner_id=$1 ORDER BY d.updated_at DESC LIMIT 200`,[req.user.id]);res.json({deliveries:q.rows});}));
  app.get('/api/campaigns/delivery-health',...guard,route(async(req,res)=>{
  const q=await pool.query(`SELECT heartbeat, heartbeat > NOW()-INTERVAL '2 minutes' AS healthy FROM drip_worker_health WHERE id=1`);const healthy=q.rows[0]?.healthy===true;res.status(healthy?200:503).json({healthy,heartbeat:q.rows[0]?.heartbeat || null,alert:healthy?null:'Campaign scheduler heartbeat is stale'});}));
  app.post('/api/campaigns/drips/:id/live',...guard,route(async(req,res)=>{
+ if(req.body?.enabled===true && !(await userHasPaidSubscription(pool,req.user)))return res.status(403).json({code:'paid_subscription_required',error:paidSendMessage});
  const campaign=(await pool.query('SELECT * FROM drip_campaigns WHERE id=$1 AND owner_id=$2',[req.params.id,req.user.id])).rows[0];if(!campaign)return res.status(404).json({error:'Campaign not found'});
  const readiness=await campaignReadiness(pool,req.user.id);
  if(req.body?.enabled===true && (!campaign.steps.length || !campaign.steps.every(s=>readiness[s.channel]?.ready)))return res.status(409).json({status:'setup_required',readiness});
  await pool.query('UPDATE drip_campaigns SET delivery_enabled=$3 WHERE id=$1 AND owner_id=$2',[req.params.id,req.user.id,req.body?.enabled===true]);if(req.body?.enabled===true)await pool.query(`UPDATE drip_deliveries SET status='pending',due_at=NOW() WHERE status='setup_required' AND enrollment_id IN (SELECT id FROM campaign_enrollments WHERE campaign_id=$1 AND owner_id=$2)`,[req.params.id,req.user.id]);res.json({ok:true});}));
  app.post('/api/campaigns/drips/:id/enroll',...guard,route(async(req,res)=>{
+ if(!(await userHasPaidSubscription(pool,req.user)))return res.status(403).json({code:'paid_subscription_required',error:paidSendMessage});
  const campaign=(await pool.query('SELECT * FROM drip_campaigns WHERE id=$1 AND owner_id=$2',[req.params.id,req.user.id])).rows[0];if(!campaign)return res.status(404).json({error:'Campaign not found'});
  const readiness=await campaignReadiness(pool,req.user.id);
  if(!campaign.steps.every(s=>readiness[s.channel]?.ready))return res.status(409).json({error:'Complete channel setup and verified self-tests',status:'setup_required',readiness});

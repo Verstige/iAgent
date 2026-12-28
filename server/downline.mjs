@@ -67,7 +67,7 @@ const DATA_SOURCES = {
   issuedPolicies: 'clients.data.policy (status, monthlyPremium, issuedPaidDate, effectiveDate, submittedDate, draftDay)',
   passportStatus:
     'users table (lifecycle_stage, licensed_status, onboarding_completed, onboarding_progress, license_state, npn, carrier_config, writing_numbers)',
-  downlineCount: 'users table recursive upline_id hierarchy (cycle-safe, same agency only)',
+  downlineCount: 'users table recursive upline_id hierarchy (cycle-safe, recursive own-downline across recruited agencies)',
   tasks: 'tasks table (owner_id = user.id)',
   appointments:
     'public_bookings table (agent_id = user.id) + open call tasks from tasks table + boolean calendar_connections check',
@@ -994,11 +994,11 @@ export function buildMemberAnalytics({
 }
 
 /**
- * Cycle-safe recursive downline lookup scoped strictly to the requester's agency.
+ * Cycle-safe recursive downline lookup scoped strictly to the requester's own upline tree.
+ * Includes recruited agency owners and all descendants beneath them regardless of agency_name.
  * Returns ONLY explicit non-compensation columns.
  */
-export async function queryAuthorizedDownlineTree(pool, rootUserId, agencyName) {
-  const agencyKey = normalizeAgency(agencyName);
+export async function queryAuthorizedDownlineTree(pool, rootUserId) {
   const res = await pool.query(
     `
     WITH RECURSIVE tree AS (
@@ -1010,7 +1010,6 @@ export async function queryAuthorizedDownlineTree(pool, rootUserId, agencyName) 
       FROM users u
       INNER JOIN tree t ON u.upline_id = t.id
       WHERE NOT (u.id = ANY(t.path))
-        AND LOWER(COALESCE(NULLIF(TRIM(u.agency_name), ''), 'independent agency')) = $2
     )
     SELECT
       u.id,
@@ -1038,9 +1037,9 @@ export async function queryAuthorizedDownlineTree(pool, rootUserId, agencyName) 
     WHERE t.depth > 0
     ORDER BY t.depth ASC, u.name ASC
     `,
-    [rootUserId, agencyKey]
+    [rootUserId]
   );
-  return res.rows.filter((r) => isSameAgency(r.agency_name, agencyName));
+  return res.rows;
 }
 
 function buildSubtreeCounts(rows, rootId) {
@@ -1087,7 +1086,7 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
     }
     try {
       const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
-      const memberRows = await queryAuthorizedDownlineTree(pool, req.user.id, agencyName);
+      const memberRows = await queryAuthorizedDownlineTree(pool, req.user.id);
       const memberIds = memberRows.map((r) => r.id);
 
       const userNameMap = new Map([[req.user.id, req.user.name]]);
@@ -1267,8 +1266,7 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
       return res.status(400).json({ error: 'Member ID is required.' });
     }
     try {
-      const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
-      const authorizedRows = await queryAuthorizedDownlineTree(pool, req.user.id, agencyName);
+      const authorizedRows = await queryAuthorizedDownlineTree(pool, req.user.id);
 
       const isSelf = targetId === req.user.id;
       const targetRow = isSelf
@@ -1284,13 +1282,13 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
           ).rows[0]
         : authorizedRows.find((r) => r.id === targetId);
 
-      if (!targetRow || !isSameAgency(targetRow.agency_name, agencyName)) {
+      if (!targetRow) {
         return res.status(403).json({ error: 'Not authorized to view this user.' });
       }
 
       const subRows = isSelf
         ? authorizedRows
-        : await queryAuthorizedDownlineTree(pool, targetRow.id, agencyName);
+        : await queryAuthorizedDownlineTree(pool, targetRow.id);
 
       const userNameMap = new Map([[req.user.id, req.user.name]]);
       for (const r of authorizedRows) userNameMap.set(r.id, r.name);
@@ -1432,7 +1430,7 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
     }
     try {
       const agencyName = String(req.user.agencyName || 'Independent Agency').trim();
-      const authorizedRows = await queryAuthorizedDownlineTree(pool, req.user.id, agencyName);
+      const authorizedRows = await queryAuthorizedDownlineTree(pool, req.user.id);
 
       const isSelf = targetId === req.user.id;
       const targetRow = isSelf
@@ -1444,7 +1442,7 @@ export function mountDownline(app, pool, requireDb, requireAuth) {
           ).rows[0]
         : authorizedRows.find((r) => r.id === targetId);
 
-      if (!targetRow || !isSameAgency(targetRow.agency_name, agencyName)) {
+      if (!targetRow) {
         return res.status(403).json({ error: 'Not authorized to view this user.' });
       }
 

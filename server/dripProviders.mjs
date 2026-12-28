@@ -1,6 +1,7 @@
 import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
 import { getCampaignEmailReadiness, sendCampaignEmail } from './mail.mjs';
+import { userHasPaidSubscription } from './billing.mjs';
 const setup = message => Object.assign(new Error(message),{outcome:'setup_required'});
 function encryptionKey(){const key=process.env.CAMPAIGN_CREDENTIAL_KEY;if(!key || !/^[a-f0-9]{64}$/i.test(key))throw setup('Configure CAMPAIGN_CREDENTIAL_KEY (32-byte hex)');return Buffer.from(key,'hex');}
 function encrypt(value){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',encryptionKey(),iv);return [iv.toString('hex'),Buffer.concat([cipher.update(value,'utf8'),cipher.final()]).toString('hex'),cipher.getAuthTag().toString('hex')].join(':');}
@@ -54,6 +55,7 @@ export function mountDripProviderRoutes(app,pool,requireDb,requireAuth){const gu
  }catch{res.status(400).json({error:'Could not verify Twilio connection; check credentials and server encryption configuration'});}});
  app.delete('/api/campaigns/twilio',...guard,async(req,res)=>{await pool.query('DELETE FROM campaign_twilio_accounts WHERE owner_id=$1',[req.user.id]);res.json({ok:true});});
  app.post('/api/campaigns/test-send',...guard,async(req,res)=>{try{
+  if(!(await userHasPaidSubscription(pool,req.user)))return res.status(403).json({code:'paid_subscription_required',error:'Campaign sending and test sends require an active paid subscription. Tier overrides let you build campaigns, not send them.'});
   const channel=req.body?.channel;if(!['sms','call'].includes(channel))return res.status(400).json({error:'Choose SMS or AI call'});
   const a=await account(pool,req.user.id);
   const sent=await sendDripProvider(pool,{ownerId:req.user.id,step:{channel,message:'iAgent campaign connection self-test'},client:{phone:a.own_number,name:req.user.name},idempotencyKey:crypto.randomUUID(),testOnly:true});
