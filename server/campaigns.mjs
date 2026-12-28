@@ -1,3 +1,4 @@
+import { campaignWriteGate } from './campaignAccess.mjs';
 import crypto from 'node:crypto';
 import { getAgencyKey } from './agencySettings.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
@@ -1646,7 +1647,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/campaigns/drips', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/drips', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const b = req.body || {};
       const agencyKey = getUserAgencyKey(req.user);
@@ -1733,7 +1734,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/campaigns/drips/:id/clone', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/drips/:id/clone', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const ex = await pool.query('SELECT * FROM drip_campaigns WHERE id = $1 LIMIT 1', [req.params.id]);
       if (ex.rowCount === 0) return res.status(404).json({ error: 'Campaign not found.' });
@@ -1771,7 +1772,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.delete('/api/campaigns/drips/:id', requireDb, requireAuth, async (req, res) => {
+  app.delete('/api/campaigns/drips/:id', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const ex = await pool.query('SELECT * FROM drip_campaigns WHERE id = $1 LIMIT 1', [req.params.id]);
       if (ex.rowCount === 0) return res.json({ ok: true });
@@ -1809,7 +1810,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/campaigns/automations', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/automations', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const b = req.body || {};
       const agencyKey = getUserAgencyKey(req.user);
@@ -1919,7 +1920,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.patch('/api/campaigns/automations/:id/toggle', requireDb, requireAuth, async (req, res) => {
+  app.patch('/api/campaigns/automations/:id/toggle', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const ex = await pool.query('SELECT * FROM campaign_automations WHERE id = $1 LIMIT 1', [req.params.id]);
       if (ex.rowCount === 0) return res.status(404).json({ error: 'Automation not found.' });
@@ -1938,7 +1939,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.post('/api/campaigns/automations/:id/clone', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/automations/:id/clone', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const ex = await pool.query('SELECT * FROM campaign_automations WHERE id = $1 LIMIT 1', [req.params.id]);
       if (ex.rowCount === 0) return res.status(404).json({ error: 'Automation not found.' });
@@ -1978,7 +1979,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
     }
   });
 
-  app.delete('/api/campaigns/automations/:id', requireDb, requireAuth, async (req, res) => {
+  app.delete('/api/campaigns/automations/:id', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const ex = await pool.query('SELECT * FROM campaign_automations WHERE id = $1 LIMIT 1', [req.params.id]);
       if (ex.rowCount === 0) return res.json({ ok: true });
@@ -1994,7 +1995,7 @@ export function mountCampaigns(app, pool, requireDb, requireAuth) {
   });
 
   // Test / Preview Mode (works for unsaved draft OR saved automation — zero side effects!)
-  app.post('/api/campaigns/automations/test', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/campaigns/automations/test', requireDb, requireAuth, campaignWriteGate(pool), async (req, res) => {
     try {
       const b = req.body || {};
       let auto = null;
