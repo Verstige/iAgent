@@ -4,16 +4,16 @@
 [drip/delivery] {"id":"e:1","status":"cancelled"}
 [drip/delivery] {"id":"e:1","status":"pending"}
 [drip/delivery] {"id":"e:1","status":"unknown"}
-✔ recipient window accounts for DST and weekends (21.749756ms)
-✔ opt out blocks provider invocation (0.324573ms)
-✔ mocked SMS email and call preserve provider IDs and stable idempotency keys (0.916061ms)
-✔ simulation cannot count as acknowledged live delivery (0.51134ms)
-✔ worker materializes due steps, claims once, records acknowledgement and does not resend (1.982858ms)
-✔ worker paused lifecycle (0.972172ms)
-✔ worker cancelled lifecycle (0.770909ms)
-✔ worker optout lifecycle (0.723287ms)
-✔ worker retry lifecycle (0.850356ms)
-✔ worker uncertain lifecycle (1.679533ms)
+✔ recipient window accounts for DST and weekends (59.265813ms)
+✔ opt out blocks provider invocation (0.370496ms)
+✔ mocked SMS email and call preserve provider IDs and stable idempotency keys (1.411092ms)
+✔ simulation cannot count as acknowledged live delivery (0.588721ms)
+✔ worker materializes due steps, claims once, records acknowledgement and does not resend (2.284391ms)
+✔ worker paused lifecycle (0.936812ms)
+✔ worker cancelled lifecycle (0.748035ms)
+✔ worker optout lifecycle (0.750132ms)
+✔ worker retry lifecycle (0.817931ms)
+✔ worker uncertain lifecycle (1.668888ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -21,4 +21,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 136.298565
+ℹ duration_ms 176.71666

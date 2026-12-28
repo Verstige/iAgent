@@ -19,6 +19,13 @@ export async function sendDripProvider(pool,{ownerId,step,client,idempotencyKey,
  // Verify ownership at send time as well as setup, so deleted/transferred numbers stop sending.
  const numbers=await twilio(a,`IncomingPhoneNumbers.json?PhoneNumber=${encodeURIComponent(a.from_number)}`);
  if(!numbers.incoming_phone_numbers?.some(n=>n.phone_number===a.from_number && n.capabilities?.[channel==='sms'?'sms':'voice']))throw setup('Selected Twilio number is not owned or channel-capable');
+ if(!testOnly){
+  const inbound=await twilio(a,`Messages.json?From=${encodeURIComponent(client.phone)}&To=${encodeURIComponent(a.from_number)}&PageSize=1000`);
+  if(inbound.messages?.some(m=>m.direction==='inbound' && /^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(m.body || ''))){
+   await pool.query(`UPDATE clients SET data=data || '{"dnc":true,"consentToContact":false}'::jsonb WHERE id=$1 AND owner_id=$2`,[client.id,ownerId]);
+   throw Object.assign(new Error('Recipient opted out'),{outcome:'opted_out'});
+  }
+ }
  let data;
  if(channel==='sms')data=await twilio(a,'Messages.json',{From:a.from_number,To:client.phone,Body:step.message || step.body || ''});
  else {
