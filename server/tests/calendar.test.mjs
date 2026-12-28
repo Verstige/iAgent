@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mountCalendar } from '../calendar.mjs';
+import { createComposioCalendarEvent, mountCalendar } from '../calendar.mjs';
 function fixture(query) { const routes=new Map();const app={get:(p,...h)=>routes.set('GET '+p,h.at(-1)),post:(p,...h)=>routes.set('POST '+p,h.at(-1)),delete:(p,...h)=>routes.set('DELETE '+p,h.at(-1))};mountCalendar(app,{query},()=>{},()=>{});return routes; }
 function response(){return {code:200,status(n){this.code=n;return this;},set(){return this;},json(v){this.data=v;return this;},send(v){this.data=v;return this;}};}
 test('status reports current user connection without exposing tokens',async()=>{let args;const routes=fixture(async(sql,p)=>{args=p;return {rowCount:1};});const res=response();await routes.get('GET /api/calendar/status')({user:{id:'agent-1'}},res);assert.deepEqual(args,['agent-1']);assert.equal(res.data.connected,true);assert.equal('tokens' in res.data,false);});
@@ -103,5 +103,20 @@ test('POST /api/calendar/events creates local booking and syncs to Google Calend
   } finally {
     if (prev === undefined) delete process.env.COMPOSIO_API_KEY;
     else process.env.COMPOSIO_API_KEY = prev;
+  }
+});
+
+test('calendar creation requires a Google event ID before reporting sync success', async () => {
+  const previous = process.env.COMPOSIO_API_KEY;
+  process.env.COMPOSIO_API_KEY = 'test';
+  try {
+    const pool = { query: async () => ({ rows: [{ status: 'ACTIVE', connected_account_id: 'ca_test' }] }) };
+    for (const result of [{ successful: true, data: {} }, { successful: false, data: { id: 'event' } }]) {
+      const output = await createComposioCalendarEvent(pool, 'agent', { title: 'Test', date: '2026-12-30', time: '10:00' }, { client: { executeTool: async () => result } });
+      assert.equal(output.synced, false);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.COMPOSIO_API_KEY;
+    else process.env.COMPOSIO_API_KEY = previous;
   }
 });

@@ -1,22 +1,19 @@
 # Google Calendar setup
 
-Each agent connects their own Google account from Workspace → Calendar. Tokens are stored encrypted on the server and never returned to the browser or team members. The connection reads calendars and events for the upcoming 90 days. Disconnect deletes the stored connection and attempts to revoke it at Google.
+Agents open Workspace → Calendar → Connect Google Calendar, sign in to Google, and approve access. Each agent connects their own account. The connection bar shows status and supports disconnect.
 
-Configure a Google Cloud project with the Calendar API enabled, an OAuth consent screen, and a Web application OAuth client. Register this exact redirect URI:
+The server uses the Composio SDK connected accounts OAuth flow, not MCP. Composio manages Google credentials; API keys stay on the server.
 
-https://iagent-production-71267844.up.railway.app/api/calendar/callback
+Administrator setup:
 
-Set these Railway environment variables privately:
+1. Create an enabled Google Calendar OAuth auth config in Composio with calendar read/write access.
+2. Set `COMPOSIO_API_KEY` and `COMPOSIO_GCAL_AUTH_CONFIG_ID` privately in Railway.
+3. Set `APP_URL` to the canonical HTTPS application origin. Allow its `/api/calendar/composio/callback` callback in the OAuth configuration.
+4. Deploy, connect a test account, create an appointment, confirm it in Google, and confirm Google events and busy slots appear in iAgent. Disconnect and verify status clears.
 
-- GOOGLE_CLIENT_ID
-- GOOGLE_CLIENT_SECRET
-- GOOGLE_REDIRECT_URI (the URI above)
-- CALENDAR_TOKEN_KEY (a persistent 32-byte key encoded as 64 hexadecimal characters; generate with `openssl rand -hex 32`)
-- APP_URL (canonical public application origin for intake links)
+Bookings push to Google Calendar. Google events are read into the calendar view and Google busy times inform booking availability. This is not a background reconciliation service: Google edits are displayed on refresh and do not rewrite local booking records. Legacy direct Google OAuth connections remain read-only.
 
-Keep the encryption key stable across deployments. Configure Google test users while the OAuth app is in testing, or complete Google's publishing/verification requirements before opening Calendar connections to all agents.
-
-No credentials were available during implementation. Real Google consent, token refresh, and calendar reads require this setup and an account connection before end-to-end verification is possible.
+Live consent and calendar operations require administrator configuration and a real connected account; automated tests use injected SDK clients.
 
 # Workspace release scope
 

@@ -172,7 +172,7 @@ export async function createComposioCalendarEvent(
   const eventId = String(payload?.id || payload?.event?.id || '');
   const eventUrl = String(payload?.htmlLink || payload?.event?.htmlLink || '');
   return {
-    synced: Boolean(eventId || res?.successful !== false),
+    synced: Boolean(eventId) && res?.successful !== false,
     eventId,
     eventUrl,
   };
