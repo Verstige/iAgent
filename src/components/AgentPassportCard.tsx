@@ -281,7 +281,7 @@ export function AgentPassportCard({
               type="button"
               onClick={handleDownloadCard}
               disabled={downloadingCard}
-              className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="glass-btn rounded-full px-4 h-11 sm:h-9 sm:px-3.5 text-[13px] sm:text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               title="Download customer-safe producer card"
             >
               <Download className="w-3.5 h-3.5" />
@@ -290,7 +290,7 @@ export function AgentPassportCard({
             <button
               type="button"
               onClick={openEdit}
-              className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              className="glass-btn rounded-full px-4 h-11 sm:h-9 sm:px-3.5 text-[13px] sm:text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" /> Edit
             </button>
@@ -476,7 +476,7 @@ export function AgentPassportCard({
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="w-8 h-8 rounded-full bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                className="w-11 h-11 sm:w-8 sm:h-8 rounded-full bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

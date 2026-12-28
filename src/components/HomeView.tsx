@@ -128,7 +128,7 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onNavigate('lookup')}
-              className="glass-btn rounded-full px-4 h-10 text-[13.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              className="glass-btn rounded-full px-4 h-11 sm:h-10 text-[13.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Search className="w-4 h-4 text-[var(--text-secondary)]" />
               Rx lookup
@@ -136,7 +136,7 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onNavigate('walkthrough')}
-              className="primary-glass-btn rounded-full px-5 h-10 text-[13.5px] font-medium inline-flex items-center gap-2 cursor-pointer"
+              className="primary-glass-btn rounded-full px-5 h-11 sm:h-10 text-[13.5px] font-medium inline-flex items-center gap-2 cursor-pointer"
             >
               <Compass className="w-4 h-4" />
               New contract
@@ -225,12 +225,14 @@ export function HomeView({
                     <button
                       type="button"
                       onClick={() => onToggleTask(task.id)}
-                      className="mt-0.5 w-5 h-5 rounded-full border-[1.5px] border-[var(--text-muted)]/50 hover:border-[var(--status-ok)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                      className="w-11 h-11 -m-3 flex items-center justify-center shrink-0 cursor-pointer"
                       aria-label={`Complete ${task.title}`}
                     >
-                      {task.completed ? (
-                        <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)]" />
-                      ) : null}
+                      <span className="w-5 h-5 rounded-full border-[1.5px] border-[var(--text-muted)]/50 hover:border-[var(--status-ok)] flex items-center justify-center transition-colors">
+                        {task.completed ? (
+                          <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)]" />
+                        ) : null}
+                      </span>
                     </button>
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">

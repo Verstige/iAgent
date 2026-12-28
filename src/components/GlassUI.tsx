@@ -201,13 +201,13 @@ export function Sheet({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0 transition-colors"
+            className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0 transition-colors"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1">{children}</div>
+        <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1 overscroll-contain safe-pb">{children}</div>
         {footer ? (
           <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--divider)] flex items-center justify-end gap-2 shrink-0 safe-pb">
             {footer}
@@ -299,8 +299,8 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`inline-flex items-center gap-1.5 rounded-[9px] font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
-              size === 'sm' ? 'px-3 py-1.5 text-[12px]' : 'px-3.5 py-1.5 text-[13px]'
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[9px] font-medium transition-all duration-150 whitespace-nowrap cursor-pointer min-h-[40px] sm:min-h-0 ${
+              size === 'sm' ? 'px-3 py-1.5 text-[12.5px] sm:text-[12px]' : 'px-3.5 py-2 sm:py-1.5 text-[13px]'
             } ${
               active
                 ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
@@ -333,7 +333,7 @@ export function ToastHost({
 }) {
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[130] flex flex-col gap-2 max-w-[360px] w-[calc(100vw-2rem)] pointer-events-none">
+    <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[130] flex flex-col gap-2 max-w-[360px] w-[calc(100vw-2rem)] pointer-events-none">
       {toasts.map((t) => {
         const Icon =
           t.tone === 'success'

@@ -121,15 +121,16 @@ export function SettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm" onClick={onClose} />
       <GlassCard
         variant="elevated"
-        className="relative z-10 w-full max-w-[520px] p-6 flex flex-col gap-6 max-h-[90dvh] overflow-y-auto animate-sheet"
+        className="relative z-10 w-full max-w-[520px] !rounded-t-[24px] !rounded-b-none sm:!rounded-[24px] p-5 sm:p-6 flex flex-col gap-5 sm:gap-6 max-h-[92dvh] overflow-y-auto overscroll-contain animate-sheet safe-pb"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold flex items-center gap-2">
+        <div className="w-9 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto -mt-2 sm:hidden shrink-0" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold flex flex-wrap items-center gap-2">
               Agent Profile &amp; Settings
               {isLeader ? (
                 <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
@@ -144,7 +145,7 @@ export function SettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="glass-btn rounded-full p-2 cursor-pointer"
+            className="glass-btn rounded-full w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center shrink-0 cursor-pointer"
             aria-label="Close settings"
           >
             <X className="w-4 h-4" />
@@ -222,7 +223,7 @@ export function SettingsModal({
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <input
-              className="glass-input uppercase tracking-wider font-bold flex-1 !py-2"
+              className="glass-input uppercase tracking-wider font-bold flex-1 min-w-0 !py-2.5 sm:!py-2"
               value={draftCode}
               onChange={(e) => {
                 setDraftCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''));
@@ -234,7 +235,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={generateCode}
-              className="glass-btn rounded-xl p-2.5 cursor-pointer shrink-0"
+              className="glass-btn rounded-xl w-11 h-11 sm:w-auto sm:h-auto sm:p-2.5 flex items-center justify-center cursor-pointer shrink-0"
               title="Generate random invite code"
               aria-label="Generate random invite code"
             >
@@ -244,7 +245,7 @@ export function SettingsModal({
               type="button"
               onClick={handleSaveCode}
               disabled={savingCode}
-              className="primary-glass-btn rounded-xl px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+              className="primary-glass-btn rounded-xl px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
             >
               <Check className="w-3.5 h-3.5" /> {savingCode ? 'Saving...' : 'Save'}
             </button>
@@ -313,13 +314,15 @@ export function SettingsModal({
             <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">Agency name shown in app</label>
             <input className="glass-input" value={settings.agencyName} placeholder="Your agency name" maxLength={48} onChange={(e) => onChange({ ...settings, agencyName: e.target.value })} />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)]">
             {agencyLogo ? <img src={agencyLogo} alt="Agency logo" className="w-full h-full object-cover" /> : <span className="text-lg font-bold">{(settings.agencyName || 'A').trim().slice(0, 1).toUpperCase()}</span>}
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold">Agency logo</p>
             <p className="text-[12px] text-[var(--text-muted)]">Shown beside your agency name in the app menu.</p>
+          </div>
           </div>
           <input ref={agencyLogoRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
             const file = e.target.files?.[0];
@@ -328,8 +331,10 @@ export function SettingsModal({
             catch { setCodeMsg({ type: 'err', text: 'Could not save that logo image.' }); }
             e.target.value = '';
           }} />
-          <button type="button" className="glass-button px-3 py-2 text-xs font-semibold" onClick={() => agencyLogoRef.current?.click()}>Upload</button>
-          {agencyLogo ? <button type="button" className="glass-button px-3 py-2 text-xs font-semibold" onClick={() => void onSaveAgencyLogo?.('')}>Remove</button> : null}
+          <div className="flex items-center gap-2 shrink-0">
+            <button type="button" className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] sm:text-xs font-semibold cursor-pointer" onClick={() => agencyLogoRef.current?.click()}>Upload</button>
+            {agencyLogo ? <button type="button" className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] sm:text-xs font-semibold cursor-pointer" onClick={() => void onSaveAgencyLogo?.('')}>Remove</button> : null}
+          </div>
           </div>
         </section>
 
@@ -339,7 +344,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={() => onChange({ ...settings, appearance: 'light' })}
-              className={`rounded-2xl py-2.5 px-3 text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${
+              className={`rounded-2xl min-h-[44px] py-2.5 px-3 text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${
                 settings.appearance === 'light' ? 'primary-glass-btn' : 'glass-subtle'
               }`}
             >
@@ -348,7 +353,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={() => onChange({ ...settings, appearance: 'dark' })}
-              className={`rounded-2xl py-2.5 px-3 text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${
+              className={`rounded-2xl min-h-[44px] py-2.5 px-3 text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${
                 settings.appearance === 'dark' ? 'primary-glass-btn' : 'glass-subtle'
               }`}
             >
@@ -405,7 +410,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={onRequestBrowserAlerts}
-              className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5 text-[var(--accent)]" />
               {settings.browserAlertsEnabled ? 'Browser Alerts Enabled' : 'Enable Browser Alerts'}
@@ -413,7 +418,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={onExportJson}
-              className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Export JSON Backup
             </button>
@@ -443,7 +448,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={onLogout}
-              className="glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer ml-auto text-rose-500"
+              className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer ml-auto text-[var(--status-danger)]"
             >
               <LogOut className="w-3.5 h-3.5" /> {isCloud ? 'Log Out' : 'Exit Demo'}
             </button>

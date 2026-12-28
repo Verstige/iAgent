@@ -112,14 +112,14 @@ export function CrmView({
               exportClientsCsv(clients);
               onToast('Exported CSV', `${clients.length} clients downloaded.`);
             }}
-            className="glass-btn rounded-full px-4 h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="glass-btn rounded-full px-4 h-11 sm:h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Export
           </button>
           <button
             type="button"
             onClick={() => setShowNewModal(true)}
-            className="primary-glass-btn rounded-full px-4 h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="primary-glass-btn rounded-full px-4 h-11 sm:h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" /> New client
           </button>
@@ -176,11 +176,11 @@ export function CrmView({
 
       {/* Pipeline Kanban View */}
       {viewMode === 'pipeline' ? (
-        <div className="flex gap-3.5 overflow-x-auto pb-3 snap-x">
+        <div className="flex gap-3.5 overflow-x-auto pb-3 snap-x snap-mandatory -mx-1 px-1">
           {PIPELINE_STAGES.map((stage) => {
             const stageClients = filtered.filter((c) => c.stage === stage.id);
             return (
-              <div key={stage.id} className="min-w-[265px] w-[285px] shrink-0 snap-start flex flex-col gap-2.5">
+              <div key={stage.id} className="min-w-[82vw] sm:min-w-[265px] max-w-[300px] sm:w-[285px] shrink-0 snap-start flex flex-col gap-2.5">
                 <div className="glass-subtle rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: stage.color }} />
@@ -647,7 +647,7 @@ function ClientDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="glass-btn rounded-full p-2 cursor-pointer shrink-0"
+            className="glass-btn rounded-full w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center cursor-pointer shrink-0"
             aria-label="Close client drawer"
           >
             <X className="w-4 h-4" />

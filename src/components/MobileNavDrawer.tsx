@@ -28,6 +28,7 @@ export function MobileNavDrawer({
   onNavigate,
   onToggleAppearance,
   onOpenSettings,
+  hidden = false,
 }: {
   navItems: MobileNavItem[];
   activeTab: AppTab;
@@ -39,6 +40,7 @@ export function MobileNavDrawer({
   onNavigate: (tab: AppTab) => void;
   onToggleAppearance: () => void;
   onOpenSettings: () => void;
+  hidden?: boolean;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
@@ -69,11 +71,15 @@ export function MobileNavDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
 
-  const quickTabs = navItems.filter((item) =>
-    ['home', 'walkthrough', 'crm'].includes(item.id)
-  );
+  const hasChatTab = navItems.some((item) => item.id === 'chat');
+  const quickIds: AppTab[] = hasChatTab
+    ? ['home', 'chat', 'crm']
+    : ['home', 'walkthrough', 'crm'];
+  const quickTabs = quickIds
+    .map((id) => navItems.find((item) => item.id === id))
+    .filter((item): item is MobileNavItem => Boolean(item));
   const shortLabel = (id: AppTab, fallback: string) =>
-    id === 'walkthrough' ? 'Contract' : id === 'crm' ? 'CRM' : fallback;
+    id === 'walkthrough' ? 'Contract' : id === 'crm' ? 'CRM' : id === 'chat' ? 'Chat' : fallback;
 
   const initials = (activeUser.name || 'AG')
     .trim()
@@ -91,23 +97,24 @@ export function MobileNavDrawer({
   return (
     <>
       {/* Minimal Floating Mobile Dock — quiet frosted Liquid Glass */}
-      <div className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 safe-pb">
+      {!hidden ? (
+      <div className="md:hidden fixed bottom-0 left-1/2 -translate-x-1/2 z-50 safe-pb pt-1 pointer-events-none">
         {minimized ? (
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="tab-dock rounded-full px-4 h-11 flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)] cursor-pointer transition-transform active:scale-95"
+            className="tab-dock pointer-events-auto rounded-full px-4 h-11 min-w-[44px] flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)] cursor-pointer transition-transform active:scale-95"
             aria-label="Open app menu"
           >
             <Grid2x2 className="w-4 h-4 text-[var(--text-secondary)]" />
             <span>Menu</span>
-            {openDueCount > 0 ? (
+            {openDueCount > 0 || chatUnreadCount > 0 ? (
               <span className="w-2 h-2 rounded-full bg-[var(--status-danger)]" />
             ) : null}
           </button>
         ) : (
           <nav
-            className="tab-dock max-w-[calc(100vw-24px)] rounded-full p-1 flex items-center gap-0.5"
+            className="tab-dock pointer-events-auto max-w-[calc(100vw-20px)] rounded-full p-1 flex items-center gap-0.5"
             aria-label="Primary mobile navigation"
           >
             {quickTabs.map(({ id, label, Icon }) => {
@@ -117,14 +124,19 @@ export function MobileNavDrawer({
                   key={id}
                   type="button"
                   onClick={() => handleSelect(id)}
-                  className={`rounded-full h-10 px-2.5 flex items-center gap-1 text-[12.5px] whitespace-nowrap transition-colors cursor-pointer active:scale-95 ${
+                  className={`relative rounded-full h-11 min-w-[44px] px-3 flex items-center gap-1.5 text-[13px] whitespace-nowrap transition-colors cursor-pointer active:scale-95 ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
                       : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={active ? 2 : 1.75} />
+                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2 : 1.75} />
                   <span>{shortLabel(id, label)}</span>
+                  {id === 'chat' && chatUnreadCount > 0 && !active ? (
+                    <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[10.5px] font-bold flex items-center justify-center tabular-nums leading-none">
+                      {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -134,20 +146,20 @@ export function MobileNavDrawer({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="relative rounded-full h-10 px-2.5 flex items-center gap-1 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-fill)] transition-colors cursor-pointer active:scale-95"
+              className="relative rounded-full h-11 min-w-[44px] px-3 flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-fill)] transition-colors cursor-pointer active:scale-95"
               aria-label="Open all apps drawer"
             >
-              <Grid2x2 className="w-[17px] h-[17px] text-[var(--text-secondary)]" />
+              <Grid2x2 className="w-[18px] h-[18px] text-[var(--text-secondary)]" />
               <span>More</span>
               {openDueCount > 0 ? (
-                <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[var(--status-danger)]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--status-danger)] shrink-0" />
               ) : null}
             </button>
 
             <button
               type="button"
               onClick={() => setMinimized(true)}
-              className="rounded-full w-9 h-10 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="rounded-full w-11 h-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
               aria-label="Minimize navigation dock"
               title="Hide dock"
             >
@@ -156,6 +168,7 @@ export function MobileNavDrawer({
           </nav>
         )}
       </div>
+      ) : null}
 
       {/* Native-feeling App Sheet */}
       {drawerOpen ? (
@@ -208,7 +221,7 @@ export function MobileNavDrawer({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" />
@@ -216,12 +229,12 @@ export function MobileNavDrawer({
             </div>
 
             {/* Organized Category Sections */}
-            <div className="flex flex-col gap-5 max-h-[56vh] overflow-y-auto pr-0.5">
+            <div className="flex flex-col gap-5 max-h-[56dvh] overflow-y-auto overscroll-contain pr-0.5">
               {[
-                { heading: 'Core', ids: ['home', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                { heading: 'Core', ids: ['home', 'inbox', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                 { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                 { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
-                { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
+                { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },
               ].map((group) => {
                 const items = navItems.filter((item) => group.ids.includes(item.id));
                 if (items.length === 0) return null;

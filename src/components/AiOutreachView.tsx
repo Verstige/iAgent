@@ -364,9 +364,16 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
     setLoading(true);
     try {
       if (billingOnly) {
-        const result = await api<{ billing: BillingState; plans: BillingPlan[]; packs: CreditPack[] }>('/api/billing/me');
-        try { const history = await api<{ payments: typeof payments }>('/api/billing/history'); setPayments(history.payments); } catch (error) { setHistoryError(error instanceof Error ? error.message : 'Could not load payment history'); }
-        setBilling(result.billing); setPlans(result.plans); setPacks(result.packs);
+        const result = await api<{ billing?: BillingState; plans?: BillingPlan[]; packs?: CreditPack[] }>('/api/billing/me');
+        try {
+          const history = await api<{ payments?: typeof payments }>('/api/billing/history');
+          setPayments(Array.isArray(history?.payments) ? history.payments : []);
+        } catch (error) {
+          setHistoryError(error instanceof Error ? error.message : 'Could not load payment history');
+        }
+        setBilling(result?.billing ?? null);
+        setPlans(Array.isArray(result?.plans) ? result.plans : []);
+        setPacks(Array.isArray(result?.packs) ? result.packs : []);
         return;
       }
       const [statusRes, queueRes, callsRes, smsRes, billingRes, balRes, voicesRes, custRes, anaRes, brfRes, phoneReqRes] = await Promise.all([
@@ -710,7 +717,71 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
 
   return (
     <div className="space-y-5">
-      {billingOnly && <GlassCard className="p-5 space-y-3"><h2 className="font-bold">Payments, invoices & receipts</h2><p>Stripe subscriptions and credit top-ups appear below. Manage your Whop subscription and view Whop receipts in your Whop account.</p><div className="flex gap-4"><button onClick={async () => { try { const r = await api<{url: string}>('/api/billing/stripe/portal', {method: 'POST'}); window.location.assign(r.url); } catch (e) { setHistoryError(e instanceof Error ? e.message : 'Could not open billing'); } }}>Manage / cancel Stripe subscription</button><a href="https://whop.com/orders/" target="_blank" rel="noreferrer">Manage Whop & receipts ↗</a></div>{historyError && <p role="alert">{historyError}</p>}{payments.length === 0 && !historyError && <p>No Stripe payments found.</p>}{payments.map(p => <div key={p.id} className="flex flex-wrap gap-3 border-t pt-3"><span>{new Date(p.date * 1000).toLocaleDateString()}</span><span>{p.description}</span><span>{p.amount.toFixed(2)} {p.currency.toUpperCase()} · {p.status}</span>{p.url && <a href={p.url} target="_blank" rel="noreferrer">Invoice / receipt ↗</a>}</div>)}</GlassCard>}
+      {billingOnly && (
+        <GlassCard className="p-5 space-y-3.5">
+          <div>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">Payments, invoices &amp; receipts</h2>
+            <p className="text-[13px] text-[var(--text-secondary)] mt-1 leading-relaxed">
+              Stripe subscriptions and credit top-ups appear below. Manage your Whop subscription and view Whop receipts in your Whop account.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+            <button
+              type="button"
+              className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] font-medium cursor-pointer"
+              onClick={async () => {
+                try {
+                  const r = await api<{ url: string }>('/api/billing/stripe/portal', { method: 'POST' });
+                  window.location.assign(r.url);
+                } catch (e) {
+                  setHistoryError(e instanceof Error ? e.message : 'Could not open billing');
+                }
+              }}
+            >
+              Manage / cancel Stripe subscription
+            </button>
+            <a
+              href="https://whop.com/orders/"
+              target="_blank"
+              rel="noreferrer"
+              className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] font-medium inline-flex items-center justify-center gap-1"
+            >
+              Manage Whop &amp; receipts ↗
+            </a>
+          </div>
+          {historyError && (
+            <p role="alert" className="text-[13px] text-[var(--status-danger)]">
+              {historyError}
+            </p>
+          )}
+          {payments.length === 0 && !historyError && (
+            <p className="text-[13px] text-[var(--text-muted)]">No Stripe payments found yet.</p>
+          )}
+          {payments.map((p) => (
+            <div
+              key={p.id}
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--divider)] pt-3 text-[13px]"
+            >
+              <div className="min-w-0">
+                <p className="font-medium text-[var(--text-primary)]">{p.description}</p>
+                <p className="text-[12px] text-[var(--text-muted)] tabular-nums">
+                  {new Date(p.date * 1000).toLocaleDateString()} · {p.amount.toFixed(2)} {p.currency.toUpperCase()} · {p.status}
+                </p>
+              </div>
+              {p.url && (
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--accent)] font-medium hover:underline min-h-[44px] inline-flex items-center"
+                >
+                  Receipt ↗
+                </a>
+              )}
+            </div>
+          ))}
+        </GlassCard>
+      )}
 
       {!billingOnly && <>
       <div className="flex flex-wrap items-start justify-between gap-3">

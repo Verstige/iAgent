@@ -663,17 +663,17 @@ export function CampaignsView({
               type="button"
               onClick={() => void loadAll(true)}
               disabled={refreshing}
-              className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 w-9 sm:w-auto sm:px-3.5 text-[13px] font-medium cursor-pointer disabled:opacity-50"
+              className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-11 w-11 sm:h-9 sm:w-auto sm:px-3.5 text-[13px] font-medium cursor-pointer disabled:opacity-50"
               aria-label="Refresh campaigns"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
             {sub !== 'builder' && (
               <button
                 type="button"
                 onClick={() => openVisualBuilderForDrip()}
-                className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-3.5 text-[13px] font-medium cursor-pointer"
+                className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-11 sm:h-9 px-3.5 text-[13px] font-medium cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Visual builder</span>
@@ -683,7 +683,7 @@ export function CampaignsView({
             <button
               type="button"
               onClick={() => openNewDrip()}
-              className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-3.5 text-[13px] font-medium cursor-pointer"
+              className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-11 sm:h-9 px-3.5 text-[13px] font-medium cursor-pointer"
             >
               <Layers className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New drip</span>
@@ -694,19 +694,19 @@ export function CampaignsView({
               onClick={() => setSub(sub === 'settings' ? 'overview' : 'settings')}
               aria-pressed={sub === 'settings'}
               aria-label="Campaign settings"
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full h-9 w-9 sm:w-auto sm:px-3.5 text-[13px] font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full h-11 w-11 sm:h-9 sm:w-auto sm:px-3.5 text-[13px] font-medium cursor-pointer transition-colors ${
                 sub === 'settings'
                   ? 'bg-[var(--bg-fill-hover)] text-[var(--text-primary)] border border-[var(--text-primary)]/25 shadow-sm'
                   : 'glass-btn'
               }`}
             >
-              <Settings className="h-3.5 w-3.5" />
+              <Settings className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               <span className="hidden sm:inline">Settings</span>
             </button>
             <button
               type="button"
               onClick={() => setEditingAutomation(null)}
-              className="primary-glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-4 text-[13px] font-semibold cursor-pointer"
+              className="primary-glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-11 sm:h-9 px-4 text-[13px] font-semibold cursor-pointer"
             >
               <Zap className="h-3.5 w-3.5" />
               <span>New automation</span>
@@ -727,7 +727,7 @@ export function CampaignsView({
               role="tab"
               aria-selected={active}
               onClick={() => setSub(t.value)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                 active
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
                   : 'glass-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

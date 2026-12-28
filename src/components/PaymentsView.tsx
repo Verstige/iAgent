@@ -92,7 +92,7 @@ export function PaymentsView({
           <button
             type="button"
             onClick={onOpenRankings}
-            className="text-[13px] font-medium text-[var(--accent)] hover:opacity-75 inline-flex items-center gap-1 cursor-pointer self-start sm:self-end transition-opacity"
+            className="text-[13px] font-medium text-[var(--accent)] hover:opacity-75 inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 cursor-pointer self-start sm:self-end transition-opacity"
           >
             Ranking guide <ArrowRight className="w-3.5 h-3.5" />
           </button>

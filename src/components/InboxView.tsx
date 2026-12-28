@@ -982,14 +982,14 @@ export function InboxView({
             Unified Gmail, SMS &amp; AI Calls · Press <kbd className="rounded border border-[var(--divider)] bg-[var(--bg-fill)] px-1 font-mono text-[11px]">?</kbd> for shortcuts
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {canAccessChat && onOpenChat ? (
             <button
               type="button"
               onClick={onOpenChat}
-              className="glass-btn inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-medium cursor-pointer"
+              className="glass-btn inline-flex items-center justify-center gap-2 rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 sm:py-2 text-[13px] sm:text-[12.5px] font-medium cursor-pointer"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <MessageCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--accent)]" />
               <span>Team Chat</span>
               {chatUnreadCount > 0 ? (
                 <span className="rounded-full bg-[var(--accent)] px-1.5 min-w-[18px] h-[18px] text-[10.5px] font-semibold tabular-nums text-[var(--accent-fg)] flex items-center justify-center">
@@ -1001,21 +1001,23 @@ export function InboxView({
           <button
             type="button"
             onClick={() => setConnectOpen(true)}
-            className={`glass-btn inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-medium cursor-pointer ${
+            className={`glass-btn inline-flex items-center justify-center gap-2 rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 sm:py-2 text-[13px] sm:text-[12.5px] font-medium cursor-pointer ${
               status?.connected ? 'border-[var(--status-ok-border)] text-[var(--status-ok)]' : ''
             }`}
           >
-            <Mail className="h-3.5 w-3.5" />
-            {status?.connected
-              ? status.accountEmail || 'Gmail connected'
-              : 'Connect Gmail (Composio)'}
+            <Mail className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+            <span className="truncate max-w-[180px] sm:max-w-none">
+              {status?.connected
+                ? status.accountEmail || 'Gmail connected'
+                : 'Connect Gmail'}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setComposeOpen(true)}
-            className="primary-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer lg:hidden"
+            className="primary-glass-btn inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold cursor-pointer lg:hidden flex-1 sm:flex-initial"
           >
-            <PenSquare className="h-3.5 w-3.5" />
+            <PenSquare className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             Compose
           </button>
         </div>
@@ -1063,25 +1065,25 @@ export function InboxView({
           } glass-card min-w-0 flex-1 flex-col overflow-hidden rounded-[22px] lg:max-w-[410px]`}
         >
           {/* Mobile header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--divider)] px-3 py-2.5 lg:hidden">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--divider)] px-2.5 py-2 lg:hidden">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 aria-label="Open folders"
                 onClick={() => setMobileDrawerOpen(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[var(--bg-fill)] cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--bg-fill)] cursor-pointer"
               >
-                <Menu className="h-4 w-4" />
+                <Menu className="h-5 w-5" />
               </button>
-              <span className="text-[15px] font-semibold capitalize">{folder}</span>
+              <span className="text-[16px] font-semibold capitalize">{folder}</span>
             </div>
             <button
               type="button"
               aria-label="Refresh inbox"
               onClick={() => void loadThreads()}
-              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[var(--bg-fill)] cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--bg-fill)] cursor-pointer"
             >
-              <RefreshCw className={`h-4 w-4 ${loadingList ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-[18px] w-[18px] ${loadingList ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
@@ -1096,7 +1098,7 @@ export function InboxView({
                   placeholder="Search mail, SMS, labels…  (/)"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="glass-input h-9 rounded-xl pl-8 pr-8 text-[13px]"
+                  className="glass-input h-11 lg:h-9 rounded-xl pl-9 pr-9 text-[16px] lg:text-[13px]"
                 />
                 {searchInput && (
                   <button
@@ -1527,9 +1529,9 @@ export function InboxView({
                       type="button"
                       aria-label="Back to list"
                       onClick={() => setSelectedThreadId(null)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-[var(--bg-fill)] lg:hidden cursor-pointer"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-[var(--bg-fill)] lg:hidden cursor-pointer"
                     >
-                      <ArrowLeft className="h-4 w-4" />
+                      <ArrowLeft className="h-5 w-5" />
                     </button>
                     <h2 className="truncate text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">
                       {currentThread.subject}
@@ -1558,7 +1560,7 @@ export function InboxView({
                     type="button"
                     title={currentThread.unreadCount > 0 ? 'Mark read' : 'Mark unread'}
                     onClick={() => void updateThread(currentThread.id, { isRead: currentThread.unreadCount > 0 })}
-                    className="glass-btn flex h-8 w-8 items-center justify-center rounded-full cursor-pointer"
+                    className="glass-btn flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full cursor-pointer"
                   >
                     {currentThread.unreadCount > 0 ? <MailOpen className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
                   </button>
@@ -1566,7 +1568,7 @@ export function InboxView({
                     type="button"
                     title={currentThread.isStarred ? 'Unstar' : 'Star'}
                     onClick={() => void updateThread(currentThread.id, { isStarred: !currentThread.isStarred })}
-                    className="glass-btn flex h-8 w-8 items-center justify-center rounded-full cursor-pointer"
+                    className="glass-btn flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full cursor-pointer"
                   >
                     <Star className={`h-4 w-4 ${currentThread.isStarred ? 'fill-[var(--status-warn)] text-[var(--status-warn)]' : ''}`} />
                   </button>
@@ -1581,7 +1583,7 @@ export function InboxView({
                         setSnoozeMenuOpen(false);
                         setMoreMenuOpen(false);
                       }}
-                      className="glass-btn flex h-8 w-8 items-center justify-center rounded-full cursor-pointer"
+                      className="glass-btn flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full cursor-pointer"
                     >
                       <Tag className="h-4 w-4" />
                     </button>

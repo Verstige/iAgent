@@ -126,12 +126,14 @@ export function ChatView({
   team,
   isCloud,
   onUnreadChange,
+  onThreadOpenChange,
   onToast,
 }: {
   activeUser: TeamMember;
   team: TeamMember[];
   isCloud: boolean;
   onUnreadChange?: (count: number) => void;
+  onThreadOpenChange?: (open: boolean) => void;
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
   const demoSeed = useMemo(() => buildDemoChatState(activeUser, team), [activeUser, team]);
@@ -162,6 +164,45 @@ export function ChatView({
   );
   // On mobile, show channel list until user picks a channel
   const [mobileShowThread, setMobileShowThread] = useState(false);
+  const [activeTouchMsgId, setActiveTouchMsgId] = useState<string | null>(null);
+  const [viewportStyle, setViewportStyle] = useState<{ top: number; height: number; keyboardOpen: boolean } | null>(null);
+
+  useEffect(() => {
+    onThreadOpenChange?.(mobileShowThread);
+    return () => {
+      onThreadOpenChange?.(false);
+    };
+  }, [mobileShowThread, onThreadOpenChange]);
+
+  // Keep mobile chat thread pinned cleanly above the iOS/Android virtual keyboard
+  useEffect(() => {
+    if (!mobileShowThread || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => {
+      if (!mq.matches) {
+        setViewportStyle(null);
+        return;
+      }
+      const vv = window.visualViewport;
+      const height = Math.round(vv?.height || window.innerHeight);
+      const top = Math.round(vv?.offsetTop || 0);
+      const keyboardOpen = window.innerHeight - height > 120;
+      setViewportStyle({ top, height, keyboardOpen });
+    };
+    const raf = window.requestAnimationFrame(update);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    mq.addEventListener('change', update);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      mq.removeEventListener('change', update);
+    };
+  }, [mobileShowThread]);
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -185,6 +226,8 @@ export function ChatView({
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  const activeViewportStyle = mobileShowThread && !isDesktop ? viewportStyle : null;
   const [modLog, setModLog] = useState<ChatModerationLogEntry[]>([]);
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [channelSearch, setChannelSearch] = useState('');
@@ -1137,11 +1180,11 @@ export function ChatView({
           <button
             type="button"
             onClick={() => setDealSettingsOpen(true)}
-            className="w-8 h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0 transition-colors"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0 transition-colors"
             aria-label="CRM deal card and privacy settings"
             title="Deal cards & privacy"
           >
-            <Trophy className="w-3.5 h-3.5" />
+            <Trophy className="w-4 h-4 md:w-3.5 md:h-3.5" />
           </button>
           <button
             type="button"
@@ -1150,17 +1193,17 @@ export function ChatView({
               setGlobalResults([]);
               setSearchOpen(true);
             }}
-            className="w-8 h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0 transition-colors"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0 transition-colors"
             aria-label="Search agency chat"
             title="Search messages"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-4 h-4 md:w-3.5 md:h-3.5" />
           </button>
         </div>
       </div>
 
       {/* Scrollable channel + DM lists */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-5">
         {/* Channels */}
         <div>
           <div className="px-2 pb-1.5 flex items-center justify-between">
@@ -1171,11 +1214,11 @@ export function ChatView({
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="w-6 h-6 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                className="w-10 h-10 md:w-6 md:h-6 -my-2 md:my-0 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                 aria-label="Create channel or group"
                 title="Create channel or group"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" />
               </button>
             ) : null}
           </div>
@@ -1190,22 +1233,22 @@ export function ChatView({
                     setActiveChannelId(ch.id);
                     setMobileShowThread(true);
                   }}
-                  className={`w-full rounded-[11px] px-2.5 py-2 flex items-center justify-between gap-2 text-[13.5px] transition-colors cursor-pointer ${
+                  className={`w-full min-h-[44px] md:min-h-0 rounded-[12px] md:rounded-[11px] px-3 md:px-2.5 py-2.5 md:py-2 flex items-center justify-between gap-2 text-[15px] md:text-[13.5px] transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] font-medium'
                   }`}
                 >
-                  <span className="flex items-center gap-2 min-w-0">
+                  <span className="flex items-center gap-2.5 md:gap-2 min-w-0">
                     <ChannelIcon
                       channel={ch}
                       className={`w-4 h-4 shrink-0 ${active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
                     />
                     <span className={`truncate ${ch.muted ? 'opacity-60' : ''}`}>{ch.name}</span>
-                    {ch.muted ? <BellOff className="w-3 h-3 shrink-0 opacity-50" /> : null}
+                    {ch.muted ? <BellOff className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 opacity-50" /> : null}
                   </span>
                   {ch.unreadCount > 0 && !active ? (
-                    <span className="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-1.5 min-w-[19px] h-[19px] text-[11px] font-semibold flex items-center justify-center tabular-nums shrink-0">
+                    <span className="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-2 md:px-1.5 min-w-[22px] md:min-w-[19px] h-[22px] md:h-[19px] text-[12px] md:text-[11px] font-semibold flex items-center justify-center tabular-nums shrink-0">
                       {ch.unreadCount > 99 ? '99+' : ch.unreadCount}
                     </span>
                   ) : null}
@@ -1227,11 +1270,11 @@ export function ChatView({
                 setDmFilter('');
                 setDmOpen(true);
               }}
-              className="w-6 h-6 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="w-10 h-10 md:w-6 md:h-6 -my-2 md:my-0 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               aria-label="New direct message"
               title="New direct message"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
           </div>
           {dmChannels.length === 0 ? (
@@ -1241,7 +1284,7 @@ export function ChatView({
                 setDmFilter('');
                 setDmOpen(true);
               }}
-              className="w-full rounded-[11px] px-2.5 py-2 text-left text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="w-full min-h-[44px] md:min-h-0 rounded-[12px] px-3 md:px-2.5 py-2.5 md:py-2 text-left text-[14px] md:text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               + Message a teammate
             </button>
@@ -1258,14 +1301,14 @@ export function ChatView({
                       setActiveChannelId(dm.id);
                       setMobileShowThread(true);
                     }}
-                    className={`w-full rounded-[11px] px-2.5 py-2 flex items-center justify-between gap-2 text-[13.5px] transition-colors cursor-pointer ${
+                    className={`w-full min-h-[44px] md:min-h-0 rounded-[12px] md:rounded-[11px] px-3 md:px-2.5 py-2.5 md:py-2 flex items-center justify-between gap-2 text-[15px] md:text-[13.5px] transition-colors cursor-pointer ${
                       active
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] font-medium'
                     }`}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-[var(--bg-fill-hover)] flex items-center justify-center text-[10.5px] font-semibold overflow-hidden shrink-0">
+                    <span className="flex items-center gap-2.5 md:gap-2 min-w-0">
+                      <span className="w-7 h-7 md:w-6 md:h-6 rounded-full bg-[var(--bg-fill-hover)] flex items-center justify-center text-[11px] md:text-[10.5px] font-semibold overflow-hidden shrink-0">
                         {peer.avatarData ? (
                           <img src={peer.avatarData} alt="" className="w-full h-full object-cover" />
                         ) : (
@@ -1275,7 +1318,7 @@ export function ChatView({
                       <span className="truncate">{peer.name}</span>
                     </span>
                     {dm.unreadCount > 0 && !active ? (
-                      <span className="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-1.5 min-w-[19px] h-[19px] text-[11px] font-semibold flex items-center justify-center tabular-nums shrink-0">
+                      <span className="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-2 md:px-1.5 min-w-[22px] md:min-w-[19px] h-[22px] md:h-[19px] text-[12px] md:text-[11px] font-semibold flex items-center justify-center tabular-nums shrink-0">
                         {dm.unreadCount > 99 ? '99+' : dm.unreadCount}
                       </span>
                     ) : null}
@@ -1306,7 +1349,7 @@ export function ChatView({
               key={t}
               type="button"
               onClick={() => setRightTab(t)}
-              className={`flex-1 rounded-[9px] px-2 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+              className={`flex-1 min-h-[40px] md:min-h-0 rounded-[10px] md:rounded-[9px] px-2 py-2 md:py-1.5 text-[12.5px] md:text-[12px] font-medium transition-colors cursor-pointer ${
                 rightTab === t
                   ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -1517,9 +1560,9 @@ export function ChatView({
   }
 
   return (
-    <div className="animate-in space-y-3">
-      {/* Compact Page Title Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={mobileShowThread ? 'md:space-y-3 md:animate-in' : 'animate-in space-y-3'}>
+      {/* Compact Page Title Bar (hidden on mobile inside an active thread for native full-screen focus) */}
+      <div className={`${mobileShowThread ? 'hidden md:flex' : 'flex'} flex-wrap items-center justify-between gap-3`}>
         <div>
           <h1 className="type-title-1 flex items-center gap-2.5">
             Agency Chat
@@ -1533,31 +1576,44 @@ export function ChatView({
             Private channels, team groups, announcements &amp; direct messages inside your agency.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => {
               setDmFilter('');
               setDmOpen(true);
             }}
-            className="glass-btn rounded-full px-3.5 py-2 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="glass-btn flex-1 sm:flex-initial justify-center rounded-full px-4 h-11 md:h-auto md:py-2 text-[13px] md:text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <MessageCircle className="w-3.5 h-3.5" /> New DM
+            <MessageCircle className="w-4 h-4 md:w-3.5 md:h-3.5" /> New DM
           </button>
           {me.canModerate ? (
             <button
               type="button"
               onClick={openCreateModal}
-              className="primary-glass-btn rounded-full px-4 py-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="primary-glass-btn flex-1 sm:flex-initial justify-center rounded-full px-4 h-11 md:h-auto md:py-2 text-[13px] md:text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> New Channel
+              <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" /> New Channel
             </button>
           ) : null}
         </div>
       </div>
 
-      {/* Main Liquid Glass Multi-Pane Shell */}
-      <div className="glass-surface rounded-[24px] overflow-hidden flex h-[calc(100dvh-14.5rem)] min-h-[460px] md:h-[calc(100dvh-12.5rem)]">
+      {/* Main Liquid Glass Multi-Pane Shell — full-screen keyboard-aware on mobile thread */}
+      <div
+        className={`flex overflow-hidden ${
+          mobileShowThread
+            ? 'fixed inset-x-0 z-[70] bg-[var(--bg-base)] md:static md:z-auto md:glass-surface md:rounded-[24px] md:h-[calc(100dvh-12.5rem)] md:min-h-[460px]'
+            : 'glass-surface rounded-[24px] min-h-[420px] max-h-[calc(100dvh-16rem)] md:max-h-none md:h-[calc(100dvh-12.5rem)] md:min-h-[460px]'
+        }`}
+        style={
+          activeViewportStyle
+            ? { top: `${activeViewportStyle.top}px`, height: `${activeViewportStyle.height}px` }
+            : mobileShowThread
+            ? { top: 0, height: '100dvh' }
+            : undefined
+        }
+      >
         {/* Left Rail — Channels & DMs */}
         <aside
           className={`${
@@ -1583,51 +1639,56 @@ export function ChatView({
             </div>
           ) : (
             <>
-              {/* Channel Header */}
-              <header className="px-3.5 md:px-5 py-3 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0 bg-[var(--glass-bg)] backdrop-blur-md">
-                <div className="flex items-center gap-2.5 min-w-0">
+              {/* Channel Header — spacious & readable on iPhone */}
+              <header className="px-2.5 md:px-5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:py-3 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0 bg-[var(--glass-bg-elevated)] md:bg-[var(--glass-bg)] backdrop-blur-md">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <button
                     type="button"
-                    onClick={() => setMobileShowThread(false)}
-                    className="md:hidden w-8 h-8 rounded-full bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer"
+                    onClick={() => {
+                      setMobileShowThread(false);
+                      setActiveTouchMsgId(null);
+                    }}
+                    className="md:hidden w-11 h-11 rounded-full hover:bg-[var(--bg-fill)] active:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer"
                     aria-label="Back to channels"
                   >
-                    <ArrowLeft className="w-4 h-4" />
+                    <ArrowLeft className="w-5 h-5" />
                   </button>
-                  <div className="w-8 h-8 rounded-[10px] bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] shrink-0">
+                  <div className="hidden sm:flex w-8 h-8 rounded-[10px] bg-[var(--bg-fill)] items-center justify-center text-[var(--text-secondary)] shrink-0">
                     <ChannelIcon channel={activeChannel} className="w-4 h-4" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <h2 className="text-[14.5px] font-semibold truncate text-[var(--text-primary)]">
+                      <ChannelIcon channel={activeChannel} className="w-4 h-4 text-[var(--text-muted)] sm:hidden shrink-0" />
+                      <h2 className="text-[16px] md:text-[14.5px] font-semibold truncate text-[var(--text-primary)]">
                         {activeChannel.kind === 'dm'
                           ? activeChannel.peerUser?.name || activeChannel.name
                           : activeChannel.name}
                       </h2>
                       {activeChannel.isReadonly ? (
-                        <span className="rounded-full bg-[var(--pill-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] shrink-0">
+                        <span className="hidden sm:inline-flex rounded-full bg-[var(--pill-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] shrink-0">
                           Read-only
                         </span>
                       ) : null}
                       {activeChannel.isPrivate && activeChannel.kind !== 'dm' ? (
-                        <span className="rounded-full bg-[var(--pill-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] shrink-0">
+                        <span className="hidden sm:inline-flex rounded-full bg-[var(--pill-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] shrink-0">
                           Private
                         </span>
                       ) : null}
                     </div>
-                    {activeChannel.description ? (
+                    {activeChannel.description || activeChannel.isReadonly ? (
                       <p className="text-[12px] text-[var(--text-muted)] truncate">
-                        {activeChannel.description}
+                        {activeChannel.isReadonly ? 'Read-only · ' : ''}
+                        {activeChannel.description || `${channelMembers.length} members`}
                       </p>
                     ) : null}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => setShowChannelSearch((v) => !v)}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-11 h-11 md:w-8 md:h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       showChannelSearch
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'hover:bg-[var(--bg-fill)] text-[var(--text-secondary)]'
@@ -1635,12 +1696,12 @@ export function ChatView({
                     title="Filter messages"
                     aria-label="Filter messages"
                   >
-                    <Search className="w-4 h-4" />
+                    <Search className="w-[18px] h-[18px] md:w-4 md:h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setPinnedOnly((v) => !v)}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`hidden md:flex w-8 h-8 rounded-full items-center justify-center transition-colors cursor-pointer ${
                       pinnedOnly
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'hover:bg-[var(--bg-fill)] text-[var(--text-secondary)]'
@@ -1653,7 +1714,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={() => void handleToggleMuteChannel()}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`hidden md:flex w-8 h-8 rounded-full items-center justify-center transition-colors cursor-pointer ${
                       activeChannel.muted
                         ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
                         : 'hover:bg-[var(--bg-fill)] text-[var(--text-secondary)]'
@@ -1667,7 +1728,7 @@ export function ChatView({
                     <button
                       type="button"
                       onClick={openEditChannel}
-                      className="w-8 h-8 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                      className="hidden md:flex w-8 h-8 rounded-full hover:bg-[var(--bg-fill)] items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                       title="Channel settings"
                       aria-label="Channel settings"
                     >
@@ -1677,7 +1738,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={() => setRightPanelOpen((v) => !v)}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-11 h-11 md:w-8 md:h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       rightPanelOpen
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'hover:bg-[var(--bg-fill)] text-[var(--text-secondary)]'
@@ -1685,7 +1746,7 @@ export function ChatView({
                     title="Members, pins & moderation"
                     aria-label="Toggle details panel"
                   >
-                    <Info className="w-4 h-4" />
+                    <Info className="w-[18px] h-[18px] md:w-4 md:h-4" />
                   </button>
                 </div>
               </header>
@@ -1699,7 +1760,7 @@ export function ChatView({
                     value={channelSearch}
                     onChange={(e) => setChannelSearch(e.target.value)}
                     placeholder={`Filter messages in #${activeChannel.name}…`}
-                    className="flex-1 bg-transparent text-[13px] outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="flex-1 bg-transparent text-[16px] md:text-[13px] outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                     autoFocus
                   />
                   {channelSearch ? (
@@ -1729,7 +1790,7 @@ export function ChatView({
               ) : null}
 
               {/* Message Feed */}
-              <div className="flex-1 overflow-y-auto px-3.5 md:px-5 py-4 space-y-1">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-3 md:px-5 py-3 md:py-4 space-y-1">
                 {hasMoreByChannel[activeChannel.id] ? (
                   <div className="text-center pb-3">
                     <button
@@ -1839,9 +1900,16 @@ export function ChatView({
                           </div>
                         ) : (
                         <div
-                          className={`group relative flex items-start gap-3 rounded-[14px] px-2.5 transition-colors hover:bg-[var(--bg-fill)] ${
-                            grouped ? 'py-0.5' : 'pt-2.5 pb-1'
-                          } ${msg.isPinned ? 'border-l-2 border-amber-400/70 bg-amber-500/[0.04]' : ''}`}
+                          onClick={() => {
+                            if (!isDesktop) {
+                              setActiveTouchMsgId((cur) => (cur === msg.id ? null : msg.id));
+                            }
+                          }}
+                          className={`group relative flex items-start gap-2.5 md:gap-3 rounded-[16px] md:rounded-[14px] px-2.5 transition-colors hover:bg-[var(--bg-fill)] ${
+                            grouped ? 'py-1 md:py-0.5' : 'pt-2.5 pb-1.5 md:pb-1'
+                          } ${msg.isPinned ? 'border-l-2 border-amber-400/70 bg-amber-500/[0.04]' : ''} ${
+                            activeTouchMsgId === msg.id ? 'bg-[var(--bg-fill)]' : ''
+                          }`}
                         >
                           {/* Avatar or spacer */}
                           {grouped ? (
@@ -1894,7 +1962,7 @@ export function ChatView({
                               </div>
                             ) : null}
 
-                            <p className="text-[14px] text-[var(--text-primary)] whitespace-pre-wrap break-words leading-[1.45]">
+                            <p className="text-[15px] md:text-[14px] text-[var(--text-primary)] whitespace-pre-wrap break-words leading-[1.45]">
                               {renderBodyWithMentions(msg.body)}
                               {msg.editedAt ? (
                                 <span className="ml-1.5 text-[11px] text-[var(--text-muted)]">
@@ -1928,18 +1996,25 @@ export function ChatView({
                             ) : null}
                           </div>
 
-                          {/* Hover / Focus Action Bar */}
-                          <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 rounded-full glass-elevated px-1 py-0.5 absolute right-2 -top-2.5 z-10">
+                          {/* Hover (desktop) / Tap (mobile) Action Bar */}
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className={`transition-opacity flex items-center gap-0.5 rounded-full glass-elevated px-1 py-0.5 absolute right-2 -top-3 z-10 ${
+                              activeTouchMsgId === msg.id
+                                ? 'opacity-100'
+                                : 'opacity-0 pointer-events-none md:pointer-events-auto md:group-hover:opacity-100 md:focus-within:opacity-100'
+                            }`}
+                          >
                             <button
                               type="button"
                               onClick={() =>
                                 setReactionPickerMsgId((cur) => (cur === msg.id ? null : msg.id))
                               }
-                              className="w-7 h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                              className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                               title="React"
                               aria-label="Add reaction"
                             >
-                              <SmilePlus className="w-3.5 h-3.5" />
+                              <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
                             </button>
                             {canPostHere ? (
                               <button
@@ -1947,24 +2022,28 @@ export function ChatView({
                                 onClick={() => {
                                   setEditingMsg(null);
                                   setReplyTo(msg);
+                                  setActiveTouchMsgId(null);
                                   composerRef.current?.focus();
                                 }}
-                                className="w-7 h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                                className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                                 title="Reply"
                                 aria-label="Reply"
                               >
-                                <Reply className="w-3.5 h-3.5" />
+                                <Reply className="w-4 h-4 md:w-3.5 md:h-3.5" />
                               </button>
                             ) : null}
                             {canPin ? (
                               <button
                                 type="button"
-                                onClick={() => void handleTogglePin(msg)}
-                                className="w-7 h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                                onClick={() => {
+                                  setActiveTouchMsgId(null);
+                                  void handleTogglePin(msg);
+                                }}
+                                className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                                 title={msg.isPinned ? 'Unpin' : 'Pin'}
                                 aria-label={msg.isPinned ? 'Unpin' : 'Pin'}
                               >
-                                <Pin className="w-3.5 h-3.5" />
+                                <Pin className="w-4 h-4 md:w-3.5 md:h-3.5" />
                               </button>
                             ) : null}
                             {isMine ? (
@@ -1974,13 +2053,14 @@ export function ChatView({
                                   setReplyTo(null);
                                   setEditingMsg(msg);
                                   setDraft(msg.body);
+                                  setActiveTouchMsgId(null);
                                   composerRef.current?.focus();
                                 }}
-                                className="w-7 h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                                className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                                 title="Edit"
                                 aria-label="Edit message"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
+                                <Pencil className="w-4 h-4 md:w-3.5 md:h-3.5" />
                               </button>
                             ) : null}
                             {!isMine && activeChannel.kind !== 'dm' ? (
@@ -1989,36 +2069,46 @@ export function ChatView({
                                 onClick={() => {
                                   setReportTarget(msg);
                                   setReportReason('');
+                                  setActiveTouchMsgId(null);
                                 }}
-                                className="w-7 h-7 rounded-full hover:bg-amber-500/15 flex items-center justify-center text-[var(--text-secondary)] hover:text-amber-600 cursor-pointer"
+                                className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-amber-500/15 flex items-center justify-center text-[var(--text-secondary)] hover:text-amber-600 cursor-pointer"
                                 title="Report message"
                                 aria-label="Report message"
                               >
-                                <Flag className="w-3.5 h-3.5" />
+                                <Flag className="w-4 h-4 md:w-3.5 md:h-3.5" />
                               </button>
                             ) : null}
                             {canDelete ? (
                               <button
                                 type="button"
-                                onClick={() => void handleDeleteMessage(msg)}
-                                className="w-7 h-7 rounded-full hover:bg-rose-500/15 flex items-center justify-center text-[var(--status-danger)] cursor-pointer"
+                                onClick={() => {
+                                  setActiveTouchMsgId(null);
+                                  void handleDeleteMessage(msg);
+                                }}
+                                className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-rose-500/15 flex items-center justify-center text-[var(--status-danger)] cursor-pointer"
                                 title="Delete"
                                 aria-label="Delete message"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
                               </button>
                             ) : null}
                           </div>
 
                           {/* Quick Reaction Picker */}
                           {reactionPickerMsgId === msg.id ? (
-                            <div className="absolute right-2 top-6 z-20 glass-elevated rounded-full px-2 py-1 flex items-center gap-1">
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-2 top-8 z-20 glass-elevated rounded-full px-2 py-1 flex items-center gap-1"
+                            >
                               {CHAT_QUICK_REACTIONS.map((emoji) => (
                                 <button
                                   key={emoji}
                                   type="button"
-                                  onClick={() => void handleToggleReaction(msg, emoji)}
-                                  className="w-7 h-7 rounded-full hover:bg-[var(--bg-fill)] text-[16px] flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                                  onClick={() => {
+                                    setActiveTouchMsgId(null);
+                                    void handleToggleReaction(msg, emoji);
+                                  }}
+                                  className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-[var(--bg-fill)] text-[18px] md:text-[16px] flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
                                 >
                                   {emoji}
                                 </button>
@@ -2042,17 +2132,23 @@ export function ChatView({
                 </div>
               ) : null}
 
-              {/* Composer */}
-              <div className="p-3 md:p-4 border-t border-[var(--divider)] bg-[var(--glass-bg)] backdrop-blur-md shrink-0 relative">
+              {/* Composer — safe-area & iOS keyboard aware */}
+              <div
+                className={`px-3 pt-2.5 md:p-4 border-t border-[var(--divider)] bg-[var(--glass-bg-elevated)] md:bg-[var(--glass-bg)] backdrop-blur-md shrink-0 relative ${
+                  activeViewportStyle?.keyboardOpen
+                    ? 'pb-2.5'
+                    : 'pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-4'
+                }`}
+              >
                 {/* @mention autocomplete */}
                 {mentionSuggestions.length > 0 ? (
-                  <div className="absolute left-4 right-4 bottom-full mb-2 glass-elevated rounded-[16px] p-1.5 z-20 max-w-xs">
+                  <div className="absolute left-3 right-3 md:left-4 md:right-4 bottom-full mb-2 glass-elevated rounded-[16px] p-1.5 z-20 max-w-xs">
                     {mentionSuggestions.map((s) => (
                       <button
                         key={s.id}
                         type="button"
                         onClick={() => insertMention(s.insert)}
-                        className="w-full text-left rounded-[10px] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-fill)] cursor-pointer flex items-center gap-2"
+                        className="w-full min-h-[44px] md:min-h-0 text-left rounded-[10px] px-3 py-2 md:py-1.5 text-[14px] md:text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-fill)] cursor-pointer flex items-center gap-2"
                       >
                         <span className="text-[var(--accent)] font-semibold">@</span>
                         <span>{s.label}</span>
@@ -2094,30 +2190,38 @@ export function ChatView({
                 ) : null}
 
                 {canPostHere ? (
-                  <div className="flex items-end gap-2 rounded-[18px] border border-[var(--divider)] bg-[var(--bg-elevated)] px-3 py-2 focus-within:border-[var(--accent)] transition-colors">
+                  <div className="flex items-end gap-2 rounded-[22px] md:rounded-[18px] border border-[var(--divider)] bg-[var(--bg-elevated)] pl-4 pr-1.5 py-1.5 md:px-3 md:py-2 focus-within:border-[var(--accent)] transition-colors">
                     <textarea
                       ref={composerRef}
                       rows={1}
                       value={draft}
-                      onChange={(e) => handleDraftChange(e.target.value)}
+                      onChange={(e) => {
+                        handleDraftChange(e.target.value);
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                      }}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
+                        if (e.key === 'Enter' && !e.shiftKey && isDesktop) {
                           e.preventDefault();
                           void handleSend();
                         }
                       }}
+                      onFocus={() => scrollToBottom(true)}
                       placeholder={
                         activeChannel.kind === 'dm'
                           ? `Message ${activeChannel.peerUser?.name || activeChannel.name}…`
-                          : `Message #${activeChannel.name}… (@mention teammates)`
+                          : `Message #${activeChannel.name}…`
                       }
-                      className="flex-1 resize-none max-h-32 bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none py-1 leading-snug"
+                      className="flex-1 resize-none max-h-[120px] bg-transparent text-[16px] md:text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus-visible:outline-none py-2 md:py-1 leading-snug"
                     />
                     <button
                       type="button"
-                      onClick={() => void handleSend()}
+                      onClick={() => {
+                        void handleSend();
+                        if (composerRef.current) composerRef.current.style.height = 'auto';
+                      }}
                       disabled={!draft.trim() || sending}
-                      className="w-9 h-9 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-opacity active:scale-95"
+                      className="w-11 h-11 md:w-9 md:h-9 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-opacity active:scale-95"
                       aria-label={editingMsg ? 'Save edit' : 'Send message'}
                     >
                       <Send className="w-4 h-4" />
@@ -2149,9 +2253,53 @@ export function ChatView({
           open={rightPanelOpen}
           onClose={() => setRightPanelOpen(false)}
           title={activeChannel ? `#${activeChannel.name}` : 'Channel details'}
-          subtitle="Members, pinned messages & moderation"
+          subtitle="Quick actions, members, pins & moderation"
         >
-          <div className="h-[55vh] flex flex-col -mx-2">{renderRightDrawerContent()}</div>
+          <div className="h-[60dvh] flex flex-col -mx-2 gap-3">
+            {activeChannel ? (
+              <div className="px-2 flex flex-wrap gap-2 shrink-0 md:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinnedOnly((v) => !v);
+                    setRightPanelOpen(false);
+                  }}
+                  className={`min-h-[44px] flex-1 rounded-[12px] px-3 text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                    pinnedOnly
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'glass-btn text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Pin className="w-4 h-4" /> {pinnedOnly ? 'All msgs' : 'Pinned'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleMuteChannel()}
+                  className={`min-h-[44px] flex-1 rounded-[12px] px-3 text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                    activeChannel.muted
+                      ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
+                      : 'glass-btn text-[var(--text-primary)]'
+                  }`}
+                >
+                  {activeChannel.muted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                  {activeChannel.muted ? 'Unmute' : 'Mute'}
+                </button>
+                {me.canModerate && activeChannel.kind !== 'dm' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRightPanelOpen(false);
+                      openEditChannel();
+                    }}
+                    className="min-h-[44px] flex-1 rounded-[12px] px-3 text-[13px] font-medium glass-btn text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Settings2 className="w-4 h-4" /> Settings
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="flex-1 min-h-0 flex flex-col">{renderRightDrawerContent()}</div>
+          </div>
         </Sheet>
       ) : null}
 

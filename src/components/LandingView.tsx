@@ -57,8 +57,8 @@ export function LandingView({
       <div className="ambient-canvas" aria-hidden="true" />
 
       {/* Quiet Fixed Frosted Navbar */}
-      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-[var(--divider)] bg-[var(--glass-bg-elevated)] backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-3 px-4 py-3 md:px-8">
+      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-[var(--divider)] bg-[var(--glass-bg-elevated)] backdrop-blur-xl safe-pt">
+        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-3 px-4 py-2.5 md:py-3 md:px-8">
           <div className="flex items-center gap-2.5">
             <img
               src="/brand/iagent-mark-v4.svg"
@@ -89,7 +89,7 @@ export function LandingView({
             <button
               type="button"
               onClick={onToggleAppearance}
-              className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="w-11 h-11 md:w-9 md:h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
               aria-label="Toggle theme"
             >
               {appearance === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -97,7 +97,7 @@ export function LandingView({
             <button
               type="button"
               onClick={() => setAuthModal('login')}
-              className="glass-btn rounded-full px-4 h-9 text-[13px] font-medium cursor-pointer"
+              className="glass-btn rounded-full px-4 h-11 md:h-9 text-[13px] font-medium cursor-pointer"
             >
               Log in
             </button>

@@ -271,27 +271,27 @@ export function DealCelebrationCard({
               </span>
             ) : null}
             {!compact && (canPin || canDelete) ? (
-              <div className="flex items-center gap-0.5 opacity-0 group-hover/deal:opacity-100 focus-within:opacity-100 transition-opacity ml-0.5">
+              <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/deal:opacity-100 md:focus-within:opacity-100 transition-opacity ml-0.5">
                 {canPin && onTogglePin ? (
                   <button
                     type="button"
                     onClick={onTogglePin}
-                    className="w-6 h-6 rounded-full hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
+                    className="w-9 h-9 md:w-6 md:h-6 rounded-full hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
                     title={isPinned ? 'Unpin deal card' : 'Pin deal card'}
                     aria-label={isPinned ? 'Unpin deal card' : 'Pin deal card'}
                   >
-                    <Pin className="w-3 h-3" />
+                    <Pin className="w-3.5 h-3.5 md:w-3 md:h-3" />
                   </button>
                 ) : null}
                 {canDelete && onDelete ? (
                   <button
                     type="button"
                     onClick={onDelete}
-                    className="w-6 h-6 rounded-full hover:bg-rose-500/15 flex items-center justify-center text-[var(--status-danger)] cursor-pointer"
+                    className="w-9 h-9 md:w-6 md:h-6 rounded-full hover:bg-rose-500/15 flex items-center justify-center text-[var(--status-danger)] cursor-pointer"
                     title="Delete deal card"
                     aria-label="Delete deal card"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                   </button>
                 ) : null}
               </div>
@@ -461,7 +461,7 @@ export function DealCelebrationCard({
                     key={emoji}
                     type="button"
                     onClick={() => handleCelebrate(emoji)}
-                    className="w-7 h-7 rounded-full hover:bg-[var(--bg-elevated)] text-[14px] flex items-center justify-center cursor-pointer transition-transform hover:scale-115 active:scale-95"
+                    className="w-10 h-10 md:w-7 md:h-7 rounded-full hover:bg-[var(--bg-elevated)] text-[16px] md:text-[14px] flex items-center justify-center cursor-pointer transition-transform hover:scale-115 active:scale-95"
                     title={`Celebrate with ${emoji}`}
                     aria-label={`React with ${emoji}`}
                   >
@@ -475,7 +475,7 @@ export function DealCelebrationCard({
               <button
                 type="button"
                 onClick={onReply}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--divider)] bg-[var(--bg-base)]/85 hover:bg-[var(--bg-fill-hover)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--divider)] bg-[var(--bg-base)]/85 hover:bg-[var(--bg-fill-hover)] px-3.5 min-h-[40px] md:min-h-0 md:px-3 py-1.5 text-[13px] md:text-[12px] font-semibold text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
               >
                 {uniqueRepliers.length > 0 ? (
                   <span className="flex -space-x-1.5">

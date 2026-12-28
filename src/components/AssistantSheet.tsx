@@ -634,7 +634,7 @@ export function AssistantSheet({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+64px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-11 h-11 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group ${isCoach ? 'coach-orb-glow' : 'shadow-[var(--shadow-md)]'}`}
+          className={`fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+68px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-12 h-12 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group ${isCoach ? 'coach-orb-glow' : 'shadow-[var(--shadow-md)]'}`}
           aria-label={isCoach ? 'Open CoachAI' : 'Open Assistant'}
           title={isCoach ? 'CoachAI' : 'iAgent Assistant'}
         >
@@ -661,10 +661,10 @@ export function AssistantSheet({
             role="dialog"
             aria-modal="true"
             aria-label={isCoach ? 'CoachAI' : 'iAgent Assistant'}
-            className="relative z-10 w-full max-w-[448px] h-full coach-sheet-glass border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet"
+            className="relative z-10 w-full max-w-[448px] h-[100dvh] coach-sheet-glass border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet"
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between gap-2">
+            <div className="px-5 py-3.5 border-b border-[var(--divider)] flex items-center justify-between gap-2 safe-pt">
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 ${
@@ -935,7 +935,7 @@ export function AssistantSheet({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="primary-glass-btn rounded-full w-10 h-10 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
+                className="primary-glass-btn rounded-full w-11 h-11 md:w-10 md:h-10 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
                 aria-label="Send message"
               >
                 <Send className="w-4 h-4" />

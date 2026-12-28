@@ -630,8 +630,8 @@ export function NotificationCenter({
         onClick={handleOpen}
         className={`relative cursor-pointer flex items-center justify-center rounded-full transition-all duration-150 active:scale-[0.95] ${
           compact
-            ? 'w-10 h-10 bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] text-[var(--text-primary)]'
-            : 'w-10 h-10 glass-btn text-[var(--text-primary)]'
+            ? 'w-11 h-11 bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] text-[var(--text-primary)]'
+            : 'w-11 h-11 md:w-10 md:h-10 glass-btn text-[var(--text-primary)]'
         }`}
         aria-label={unreadCount > 0 ? `Open notifications (${unreadCount} unread)` : 'Open notifications'}
         title={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : 'Notifications'}

@@ -143,12 +143,15 @@ export default function App() {
     return 'home';
   });
   const setTab = useCallback((next: AppTab) => {
-    setTabState(next === 'funnels' ? 'campaigns' : next);
+    const resolved = next === 'funnels' ? 'campaigns' : next;
+    if (resolved !== 'chat') setChatThreadActive(false);
+    setTabState(resolved);
   }, []);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [gateView, setGateView] = useState<'onboarding' | 'affiliates'>('onboarding');
   const [showSettings, setShowSettings] = useState(false);
+  const [chatThreadActive, setChatThreadActive] = useState(false);
   const [walkthrough, setWalkthrough] = useState<WalkthroughState>(() =>
     createInitialWalkthrough(loadSettings().defaultMode)
   );
@@ -1251,7 +1254,13 @@ export default function App() {
         </aside>
 
         {/* Main Content Area — generous breathing room on mobile & desktop */}
-        <main className="flex-1 min-w-0 px-4 pt-4 pb-32 md:px-8 md:py-7 lg:px-10 lg:py-8 max-w-[1280px] mx-auto w-full">
+        <main
+          className={`flex-1 min-w-0 max-w-[1280px] mx-auto w-full ${
+            tab === 'chat' && chatThreadActive
+              ? 'px-0 pt-0 pb-0 md:px-8 md:py-7 lg:px-10 lg:py-8'
+              : 'px-4 pt-4 pb-28 md:px-8 md:py-7 lg:px-10 lg:py-8'
+          }`}
+        >
           {/* Desktop top-right utility bar (notification bell lives top-right everywhere) */}
           <div className="hidden md:flex items-center justify-end gap-2 mb-4 sticky top-4 z-30 pointer-events-none">
             <div className="pointer-events-auto flex items-center gap-2">
@@ -1270,8 +1279,12 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mobile top header */}
-          <header className="md:hidden flex items-center justify-between mb-6 safe-pt">
+          {/* Mobile top header (collapses inside an active mobile chat thread for full-screen focus) */}
+          <header
+            className={`${
+              tab === 'chat' && chatThreadActive ? 'hidden' : 'flex'
+            } md:hidden items-center justify-between mb-5 safe-pt gap-2`}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-[11px] overflow-hidden bg-black border border-black/10 dark:border-white/10 flex items-center justify-center shrink-0">
                 {activeUser.agencyLogo ? (
@@ -1311,7 +1324,7 @@ export default function App() {
                     appearance: settings.appearance === 'light' ? 'dark' : 'light',
                   })
                 }
-                className="w-10 h-10 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
+                className="w-11 h-11 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
                 aria-label="Toggle theme"
               >
                 {settings.appearance === 'light' ? (
@@ -1323,7 +1336,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowSettings(true)}
-                className="w-10 h-10 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
+                className="w-11 h-11 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
                 aria-label="Open settings"
               >
                 <Settings className="w-[18px] h-[18px]" />
@@ -1513,7 +1526,18 @@ export default function App() {
             />
           ) : null}
 
-          {tab === 'billing' && <><h1 className="text-2xl font-bold mb-5">Billing</h1><AiOutreachView key="billing" billingOnly clients={clients} ownerName={activeUser.name} /></>}
+          {tab === 'billing' && (
+            <div className="flex flex-col gap-6 animate-in">
+              <h1 className="type-large-title">Billing</h1>
+              <AiOutreachView
+                key="billing"
+                billingOnly
+                clients={clients}
+                ownerName={activeUser.name}
+                onOpenAffiliates={() => setTab('affiliates')}
+              />
+            </div>
+          )}
           {tab === 'ai_outreach' && !canSeeAiOutreach && <div className="p-8 space-y-4"><h1 className="text-2xl font-bold">AI Outreach starts with Growth</h1><p>Unlock AI calling, email outreach and automated follow-up with Growth at $99/month.</p><button onClick={() => setTab('billing')}>Explore Growth in Billing →</button></div>}
           {tab === 'ai_outreach' && canSeeAiOutreach ? (
             <AiOutreachView
@@ -1661,6 +1685,7 @@ export default function App() {
                 team={team}
                 isCloud={isCloud}
                 onUnreadChange={setChatUnreadCount}
+                onThreadOpenChange={setChatThreadActive}
                 onToast={pushToast}
               />
             ) : (
@@ -1723,6 +1748,7 @@ export default function App() {
           })
         }
         onOpenSettings={() => setShowSettings(true)}
+        hidden={tab === 'chat' && chatThreadActive}
       />
 
       {/* Settings Modal */}

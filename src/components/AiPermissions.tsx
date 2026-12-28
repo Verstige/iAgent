@@ -7,7 +7,8 @@ export function AiPermissions() {
   const [busy,setBusy]=useState(false);
   async function load() {
     const r=await fetch('/api/ai-permissions',{credentials:'include'});
-    if(!r.ok) throw new Error('Sign in to manage AI permissions.');
+    const ct=r.headers.get('content-type')||'';
+    if(!r.ok || !ct.includes('application/json')) throw new Error('Sign in to manage AI permissions.');
     setState(await r.json());
   }
   useEffect(()=>{load().catch(e=>setError(e.message));},[]);
@@ -28,7 +29,7 @@ export function AiPermissions() {
       <span className="block text-xs text-[var(--text-muted)] mt-1">{description}, used for coaching when enabled. Authorized app services and the configured AI provider process supplied context. Source records keep their existing retention; coaching conversations may retain derived information after revocation.</span>
     </label>)}
     <p className="text-xs text-[var(--text-muted)]">Consent version 2026-12-27 · {state?.updated_at ? new Date(state.updated_at).toLocaleString() : 'No consent recorded'}. Revocation blocks subsequent reads; it does not erase previously generated conversations or cancel requests already sent.</p>
-    <button className="glass-btn rounded-xl px-3 py-2 text-xs" disabled={!state || busy} onClick={()=>save(Object.fromEntries(Object.keys(sources).map(s=>[s,'off'])))}>Revoke all access</button>
+    <button type="button" className="glass-btn rounded-full px-4 min-h-[44px] md:min-h-0 md:py-2 text-[13px] md:text-xs font-medium cursor-pointer" disabled={!state || busy} onClick={()=>save(Object.fromEntries(Object.keys(sources).map(s=>[s,'off'])))}>Revoke all access</button>
     <details className="text-xs"><summary>Recent AI access and consent history</summary>{state?.audit?.map((a,i)=><p key={i} className="mt-2">{new Date(a.created_at).toLocaleString()} · {a.event} · {JSON.stringify(a.details)}</p>)}</details>
   </section>;
 }
