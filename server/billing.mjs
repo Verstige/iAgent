@@ -506,7 +506,6 @@ export async function finishWebhookEvent(pool, { provider, eventId, status = 'pr
 
 function isOwnerUser(user) {
   return (
-    user?.role === 'owner' ||
     String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com'
   );
 }
@@ -540,12 +539,12 @@ export async function ensureBillingRow(pool, user) {
           cycle_started_at = NOW(),
           cycle_ends_at = NOW() + INTERVAL '${CYCLE_DAYS} days',
           updated_at = NOW()
-      WHERE user_id = $1
+      WHERE user_id = $1 AND cycle_ends_at <= NOW()
       RETURNING *
       `,
       [user.id]
     );
-    row = q.rows[0];
+    row = q.rows[0] || (await pool.query('SELECT * FROM user_billing WHERE user_id = $1', [user.id])).rows[0];
   }
   return row;
 }
@@ -652,10 +651,11 @@ export async function consumeCredits(pool, user, { action, amount, meta = {}, id
 
     if (cleanKey) {
       const prior = await client.query(
-        `SELECT id, credits, source FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1`,
+        `SELECT id, credits, source, user_id FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1`,
         [cleanKey]
       );
       if (prior.rowCount > 0) {
+        if (prior.rows[0].user_id && prior.rows[0].user_id !== user.id) throw new Error('Credit idempotency key belongs to another user');
         const currentQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
         const currentRow = currentQ.rows[0] || (await ensureBillingRow(client, user));
         if (inTx) await client.query('COMMIT');
@@ -673,6 +673,19 @@ export async function consumeCredits(pool, user, { action, amount, meta = {}, id
     await ensureBillingRow(client, user);
     const lockedQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
     let row = lockedQ.rows[0];
+
+    // Another request may have committed this key while we waited for the row lock.
+    if (cleanKey) {
+      const prior = await client.query(
+        'SELECT id, credits, source, user_id FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1',
+        [cleanKey]
+      );
+      if (prior.rowCount > 0) {
+        if (prior.rows[0].user_id && prior.rows[0].user_id !== user.id) throw new Error('Credit idempotency key belongs to another user');
+        if (inTx) await client.query('COMMIT');
+        return { allowed: true, duplicate: true, deducted: Number(prior.rows[0].credits) || credits, shortfall: 0, billing: formatBilling(row, user) };
+      }
+    }
 
     // Re-check cycle reset under lock so concurrent callers cannot double-reset or lose deductions.
     if (row && new Date(row.cycle_ends_at).getTime() <= Date.now() && (row.status === 'active' || activeTierOverride(row))) {
@@ -812,10 +825,11 @@ export async function refundCredits(pool, user, { action = 'credit_refund', amou
 
     if (cleanKey) {
       const prior = await client.query(
-        `SELECT id, credits FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1`,
+        `SELECT id, credits, user_id FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1`,
         [cleanKey]
       );
       if (prior.rowCount > 0) {
+        if (prior.rows[0].user_id && prior.rows[0].user_id !== user.id) throw new Error('Credit idempotency key belongs to another user');
         const currentQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
         const currentRow = currentQ.rows[0] || (await ensureBillingRow(client, user));
         if (inTx) await client.query('COMMIT');
@@ -826,6 +840,14 @@ export async function refundCredits(pool, user, { action = 'credit_refund', amou
     await ensureBillingRow(client, user);
     const lockedQ = await client.query('SELECT * FROM user_billing WHERE user_id = $1 FOR UPDATE', [user.id]);
     const row = lockedQ.rows[0];
+    if (cleanKey) {
+      const prior = await client.query('SELECT id, credits, user_id FROM billing_usage_events WHERE idempotency_key = $1 LIMIT 1', [cleanKey]);
+      if (prior.rowCount > 0) {
+        if (prior.rows[0].user_id && prior.rows[0].user_id !== user.id) throw new Error('Credit idempotency key belongs to another user');
+        if (inTx) await client.query('COMMIT');
+        return { refunded: 0, duplicate: true, billing: formatBilling(row, user) };
+      }
+    }
 
     if (ownerBypass) {
       await client.query(

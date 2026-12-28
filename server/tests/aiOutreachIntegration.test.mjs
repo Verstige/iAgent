@@ -387,7 +387,7 @@ for (const tier of [3, 5, 10]) {
           clientId: `c_${i}`,
           clientName: `Lead ${i}`,
           clientPhone: `+1555400${String(i).padStart(4, '0')}`,
-          deps: mock.deps,
+          deps: { ...mock.deps, ownerMaxConcurrent: tier },
           now,
         }));
       now = new Date(now.getTime() + 1); // Respect 1000 CPS while calls remain active.
@@ -482,13 +482,13 @@ test('scheduler routes HD owners to HD provider at 10 credits/min and dispatches
   const mock = makeMockProviders();
   let dispatchClock = now.getTime();
   const stats = await runSchedulerTick(pool, { now, deps: { ...mock.deps, nowFn: () => new Date(dispatchClock += 10) } });
-  assert.equal(stats.admitted, 4);
+  assert.equal(stats.admitted, 2);
   assert.deepEqual(
     mock.calls.map((c) => `${c.engine}:${c.clientName}`),
-    ['standard:A0', 'hd:B0', 'standard:A1', 'hd:B1']
+    ['standard:A0', 'hd:B0']
   );
-  assert.equal(pool.state.user_billing.get('owner_a').credits_used, 10); // 2 * 5
-  assert.equal(pool.state.user_billing.get('owner_b').credits_used, 20); // 2 * 10
+  assert.equal(pool.state.user_billing.get('owner_a').credits_used, 5); // one qualified single-line call
+  assert.equal(pool.state.user_billing.get('owner_b').credits_used, 10); // one qualified single-line call
 });
 
 // ---------------------------------------------------------------------------
@@ -646,4 +646,42 @@ test('webhooks: strict external_call_id scoping, monotonicity, dedup, missed-cal
   assert.equal(canTransitionCallStatus('completed', 'voicemail', { answeredBy: 'machine_start' }), true);
   assert.equal(canTransitionCallStatus('in_progress', 'ringing'), false);
   assert.equal(canTransitionCallStatus('ringing', 'completed'), true);
+});
+
+test('agency owner role does not bypass paid credit checks', async () => {
+  const pool = createTransactionalMockPool();
+  pool.seedUser({ id: 'unpaid_owner', planId: 'pro', monthlyCredits: 0 });
+  const result = await consumeCredits(pool, { id: 'unpaid_owner', role: 'owner', email: 'owner@example.invalid' }, { action: 'ai_call', amount: 5 });
+  assert.equal(result.allowed, false);
+  assert.equal(pool.state.billing_usage_events.size, 0);
+});
+
+test('unqualified parallel settings cannot activate more than one production line', async () => {
+  let now = new Date('2026-12-28T15:00:00Z');
+  const pool = createTransactionalMockPool({ nowFn: () => now });
+  pool.seedUser({ id: 'single', planId: 'agency', monthlyCredits: 1000 });
+  pool.seedSettings({ ownerId: 'single', maxConcurrentCalls: 10 });
+  pool.setAdmissionControl({ globalMaxConcurrent: 100, cpsLimit: 1000 });
+  const mock = makeMockProviders();
+  const results = [];
+  for (let i = 0; i < 2; i++) {
+    results.push(await admitAndStartOutboundCall(pool, { user: { id: 'single', role: 'agent' }, ownerId: 'single', settings: { voiceEngine: 'standard', maxConcurrentCalls: 10, maxDailyCalls: 500 }, clientId: `cap_${i}`, clientPhone: `+1555444000${i}`, deps: mock.deps, now }));
+    now = new Date(now.getTime() + 10);
+  }
+  assert.equal(results[0].ok, true);
+  assert.equal(results[1].code, 'tenant_concurrency_cap');
+  assert.equal(mock.calls.length, 1);
+});
+
+test('concurrent same-key credit reservations and refunds apply exactly once', async () => {
+  const pool = createTransactionalMockPool();
+  pool.seedUser({ id: 'samekey', planId: 'pro', monthlyCredits: 100 });
+  const user = { id: 'samekey', role: 'agent' };
+  const charges = await Promise.all(Array.from({ length: 10 }, () => consumeCredits(pool, user, { action: 'ai_call', amount: 5, idempotencyKey: 'same_charge' })));
+  assert.equal(charges.filter(x => x.duplicate).length, 9);
+  assert.equal(pool.state.user_billing.get(user.id).credits_used, 5);
+  const refunds = await Promise.all(Array.from({ length: 10 }, () => refundCredits(pool, user, { amount: 5, idempotencyKey: 'same_refund' })));
+  assert.equal(refunds.filter(x => x.duplicate).length, 9);
+  assert.equal(pool.state.user_billing.get(user.id).credits_used, 0);
+  assert.equal(pool.state.user_billing.get(user.id).addon_credits, 0);
 });

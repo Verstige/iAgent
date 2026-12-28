@@ -1,0 +1,27 @@
+✔ queue claim race: 3 concurrent workers on 1 pending lead claim exactly once (13.688012ms)
+✔ queue claim race: 5 concurrent workers on 1 pending lead claim exactly once (1.170549ms)
+✔ queue claim race: 10 concurrent workers on 1 pending lead claim exactly once (1.136174ms)
+✔ queue claim race: 10 concurrent workers on 10 distinct leads claim all 10 with zero duplicates (2.006525ms)
+✔ credit race: 3 concurrent spends of 5 credits against balance 5 allow exactly 1 (10.027822ms)
+✔ credit race: 5 concurrent spends of 5 credits against balance 5 allow exactly 1 (5.928216ms)
+✔ credit race: 10 concurrent spends of 5 credits against balance 5 allow exactly 1 (1.738071ms)
+✔ credit idempotency: repeated consumeCredits and refundCredits with same key apply once (1.848287ms)
+✔ settlement: exact Standard vs HD billing, non-connected refund, shortfall safety, and concurrent dedup (7.331597ms)
+✔ provider errors: 429 refunds and requeues; timeout holds unknown state without retry/refund (4.709845ms)
+✔ admission control: tier 3 admits exactly 3 concurrent calls under 6x burst (4.443727ms)
+✔ admission control: tier 5 admits exactly 5 concurrent calls under 10x burst (5.531438ms)
+✔ admission control: tier 10 admits exactly 10 concurrent calls under 20x burst (12.375112ms)
+✔ admission control: global cap and CPS pacing enforce strict shared bounds (6.039412ms)
+✔ scheduler routes HD owners to HD provider at 10 credits/min and dispatches round-robin (79.52882ms)
+✔ webhooks: strict external_call_id scoping, monotonicity, dedup, missed-call SMS once, and DNC opt-out (13.062936ms)
+✔ agency owner role does not bypass paid credit checks (0.641668ms)
+✔ unqualified parallel settings cannot activate more than one production line (1.642099ms)
+✔ concurrent same-key credit reservations and refunds apply exactly once (4.682747ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 609.131056

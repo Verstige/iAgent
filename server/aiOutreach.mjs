@@ -251,7 +251,7 @@ function mapSettings(row) {
     timezone: row.timezone,
     maxDailyCalls: row.max_daily_calls,
     maxAttemptsPerLead: row.max_attempts_per_lead,
-    maxConcurrentCalls: Math.max(1, Math.min(10, Number(row.max_concurrent_calls) || 1)),
+    maxConcurrentCalls: 1, // Parallel calling remains unavailable pending provider and database qualification.
     recordCalls: row.record_calls,
     voiceEngine: row.voice_engine || 'standard',
     hdVoice: row.hd_voice || 'marin',
@@ -474,7 +474,6 @@ async function sendTwilioSms({ fromNumber, toNumber, body }) {
 
 function isOwnerUser(user) {
   return (
-    user?.role === 'owner' ||
     String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com'
   );
 }
@@ -910,7 +909,7 @@ export async function admitAndStartOutboundCall(pool, {
   const isHd = settings.voiceEngine === 'hd';
   const reserveRate = isHd ? CREDIT_COSTS.ai_call_hd_per_min : CREDIT_COSTS.ai_call_per_min;
   const initialProvider = isHd ? 'iagent_voice_hd' : (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'simulation');
-  const maxConcurrentForOwner = Math.max(1, Math.min(10, Number(deps.ownerMaxConcurrent ?? settings.maxConcurrentCalls) || 1));
+  const maxConcurrentForOwner = Math.max(1, Math.min(10, Number(deps.ownerMaxConcurrent ?? 1) || 1));
   const globalMaxOverride = deps.globalMaxConcurrent ?? (process.env.AI_OUTREACH_GLOBAL_MAX_CONCURRENT ? Number(process.env.AI_OUTREACH_GLOBAL_MAX_CONCURRENT) : null);
   const cpsOverride = deps.cpsLimit ?? (process.env.AI_OUTREACH_CPS_LIMIT ? Number(process.env.AI_OUTREACH_CPS_LIMIT) : null);
   const callId = makeId('call');
@@ -1783,7 +1782,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
           String(b.timezone || 'America/New_York'),
           Math.max(1, Math.min(500, Number(b.maxDailyCalls) || 25)),
           Math.max(1, Math.min(10, Number(b.maxAttemptsPerLead) || 3)),
-          Math.max(1, Math.min(10, Number(b.maxConcurrentCalls) || 1)),
+          1, // Do not enable unqualified parallel capacity through a settings request.
           b.recordCalls !== false,
           b.voiceEngine === 'hd' ? 'hd' : 'standard',
           String(b.hdVoice || 'marin').trim(),
