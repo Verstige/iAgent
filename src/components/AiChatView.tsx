@@ -19,6 +19,7 @@ import {
   Unplug,
   X,
 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import type { TeamMember } from '../types';
 import {
   aiChatApi,
@@ -715,7 +716,12 @@ export function AiChatView({
                           <span>Blocked by security policy</span>
                         </div>
                       ) : null}
-                      {m.content}
+                      <ReactMarkdown skipHtml components={{
+                        p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                        ul: ({ children }) => <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>,
+                        ol: ({ children }) => <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>,
+                        a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
+                      }}>{m.content}</ReactMarkdown>
                     </div>
                     {tools.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap gap-1.5 px-1">
