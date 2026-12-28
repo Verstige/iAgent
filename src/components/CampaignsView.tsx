@@ -48,6 +48,9 @@ import type {
   DripCampaign,
 } from '../types/campaigns';
 import { AutomationBuilder } from './AutomationBuilder';
+import { CampaignDragBuilder } from './CampaignDragBuilder';
+import { graphToDripSteps } from '../utils/campaignBuilderState';
+import type { BuilderGraph } from '../data/campaignPresets';
 import {
   EmptyState,
   GlassCard,
@@ -78,6 +81,7 @@ interface InboxThread {
 
 export type CampaignsSubTab =
   | 'overview'
+  | 'builder'
   | 'funnels'
   | 'drips'
   | 'automations'
@@ -210,6 +214,15 @@ export function CampaignsView({
   const [autoSearch, setAutoSearch] = useState('');
   const [autoFilter, setAutoFilter] = useState<'all' | 'active' | 'paused' | 'agency'>('all');
   const [editingAutomation, setEditingAutomation] = useState<Partial<CampaignAutomation> | null | undefined>(undefined);
+
+  // Visual Drag-and-Drop Builder state
+  const [builderCampaign, setBuilderCampaign] = useState<{
+    id?: string;
+    name: string;
+    triggerStage: string;
+    active?: boolean;
+    steps: Array<{ day?: number; channel?: string; action?: string; subject?: string; copy?: string }>;
+  } | null>(null);
 
   // Templates state
   const [tplFilter, setTplFilter] = useState<'all' | 'automation' | 'drip' | 'funnel'>('all');
@@ -550,8 +563,63 @@ export function CampaignsView({
     { key: 'webhook', title: 'Lead Source Webhook', badge: 'POST endpoint', badgeTone: 'pill-neutral', desc: 'Route Facebook Ads or web forms straight into your queue and fire New Lead automations.', url: webhookUrl, openable: false, Icon: Webhook },
   ];
 
+  const openVisualBuilderForDrip = (c?: DripCampaign) => {
+    if (c) {
+      setBuilderCampaign({
+        id: c.id,
+        name: c.name,
+        triggerStage: c.trigger_stage,
+        active: c.active,
+        steps: (Array.isArray(c.steps) ? c.steps : []).map((s) => ({
+          day: s.day,
+          channel: s.channel,
+          action: s.action,
+          subject: s.subject,
+          copy: s.message || s.action,
+        })),
+      });
+    } else {
+      setBuilderCampaign(null);
+    }
+    setSub('builder');
+  };
+
+  const saveVisualBuilderGraph = async (graph: BuilderGraph) => {
+    const steps = graphToDripSteps(graph).map((s) => ({
+      day: s.day,
+      channel: s.channel,
+      action: s.action,
+      subject: s.subject,
+      message: s.copy,
+    }));
+    const res = await campaignsApi.saveDrip({
+      id: graph.id,
+      name: graph.campaignName.trim() || 'Untitled Campaign',
+      triggerStage: graph.triggerStage,
+      active: graph.active,
+      steps,
+    });
+    if (res?.drip) {
+      setDrips((prev) => [res.drip, ...prev.filter((d) => d.id !== res.drip.id)]);
+      setBuilderCampaign({
+        id: res.drip.id,
+        name: res.drip.name,
+        triggerStage: res.drip.trigger_stage,
+        active: res.drip.active,
+        steps: res.drip.steps.map((s) => ({
+          day: s.day,
+          channel: s.channel,
+          action: s.action,
+          subject: s.subject,
+          copy: s.message || s.action,
+        })),
+      });
+    }
+  };
+
   const subTabs: Array<{ value: CampaignsSubTab; label: string; badge?: number }> = [
     { value: 'overview', label: 'Overview' },
+    { value: 'builder', label: 'Visual Builder' },
     { value: 'automations', label: 'Automations', badge: automations.length },
     { value: 'drips', label: 'Drip Campaigns', badge: drips.length },
     { value: 'funnels', label: 'Funnels', badge: 3 },
@@ -578,6 +646,17 @@ export function CampaignsView({
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
+            {sub !== 'builder' && (
+              <button
+                type="button"
+                onClick={() => openVisualBuilderForDrip()}
+                className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-3.5 text-[13px] font-medium cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Visual builder</span>
+                <span className="sm:hidden">Builder</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openNewDrip()}
@@ -954,6 +1033,22 @@ export function CampaignsView({
       )}
 
       {/* =================================================================
+          1b. VISUAL DRAG-AND-DROP BUILDER + ANIMATED FLOW VISUALIZER
+          ================================================================= */}
+      {sub === 'builder' && (
+        <CampaignDragBuilder
+          draftKey={builderCampaign?.id || `new_${activeUser.id || 'default'}`}
+          initialCampaign={builderCampaign || undefined}
+          agencyName={activeUser.agencyName}
+          isCloud={Boolean(activeUser.id && !String(activeUser.id).startsWith('demo_'))}
+          onSaveGraph={saveVisualBuilderGraph}
+          onToast={(msg, tone) =>
+            onToast?.(msg, undefined, tone === 'danger' ? 'danger' : tone === 'success' ? 'success' : 'info')
+          }
+        />
+      )}
+
+      {/* =================================================================
           3. DRIP CAMPAIGNS
           ================================================================= */}
       {sub === 'drips' && (
@@ -1043,6 +1138,16 @@ export function CampaignsView({
                             }`}
                           >
                             <span className={`inline-block h-5 w-5 rounded-full bg-[var(--bg-elevated)] shadow transition-transform ${c.active ? 'translate-x-6' : 'translate-x-1'}`} />
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => openVisualBuilderForDrip(c)}
+                            className="glass-btn rounded-full h-8 px-3 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                            title="Open in drag-and-drop visual builder & animated preview"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" /> Visualize
                           </button>
                         )}
                         {canEdit && (

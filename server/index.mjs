@@ -13,6 +13,7 @@ import {
 } from './affiliates.mjs';
 import { createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
+import { initCampaignPresetsSchema, mountCampaignPresets } from './campaignPresets.mjs';
 import {
   initCampaignsSchema,
   mountCampaigns,
@@ -143,6 +144,7 @@ mountBilling(app, pool, requireDb, requireAuth);
 mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit, createStripeMigrationActions());
 mountGhlFeatures(app, pool, requireDb, requireAuth);
 mountCampaigns(app, pool, requireDb, requireAuth);
+mountCampaignPresets(app, pool, requireDb, requireAuth);
 mountNotifications(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
@@ -1489,6 +1491,7 @@ async function start() {
     await initCalendarSyncSchema(pool);
     await initMailSchema(pool);
     await initCampaignsSchema(pool);
+    await initCampaignPresetsSchema(pool);
     await initNotificationSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);
