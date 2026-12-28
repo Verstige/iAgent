@@ -1,3 +1,5 @@
+import { PublicSlugEditor } from './PublicSlugEditor';
+import { APP_URL } from '../utils/appUrl';
 import { CampaignDeliveryPanel } from './CampaignDeliveryPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -239,7 +241,7 @@ export function CampaignsView({
   const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(null);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = APP_URL;
   const bookUrl = `${origin}/book/${encodeURIComponent(activeUser.id)}`;
   const quoteUrl = `${origin}/quote/${encodeURIComponent(activeUser.id)}`;
   const webhookUrl = `${origin}/api/intake/webhook/${encodeURIComponent(activeUser.id)}`;
@@ -631,6 +633,7 @@ export function CampaignsView({
 
   return (
     <div className="flex flex-col gap-6 pb-20 animate-in">
+      <PublicSlugEditor />
       <PageHeader
         eyebrow="Growth, Funnels & Custom Automation"
         title="Campaigns"

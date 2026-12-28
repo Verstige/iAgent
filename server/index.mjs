@@ -1,3 +1,5 @@
+import { getAppUrl } from './appUrl.mjs';
+import { initPublicSlugs, mountPublicSlugs } from './publicSlugs.mjs';
 import { liveCoachGate } from './coachAccess.mjs';
 import { initCoachSchema, mountCoach } from './coach.mjs';
 import { initAiPermissions, mountAiPermissions } from './aiPermissions.mjs';
@@ -60,6 +62,14 @@ const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, '../dist');
 
 const app = express();
+// Redirect old public links; provider POST callbacks remain directly reachable.
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').split(':')[0];
+  if (host === 'iagent-production-71267844.up.railway.app' && ['GET', 'HEAD'].includes(req.method) && !req.path.startsWith('/api/')) {
+    return res.redirect(301, getAppUrl() + req.originalUrl);
+  }
+  next();
+});
 const PORT = Number(process.env.PORT) || 3001;
 const pool = createPool();
 
@@ -1491,6 +1501,7 @@ registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader 
 // Serve built Vite frontend
 const indexHtmlPath = path.join(distDir, 'index.html');
 app.use(express.static(distDir, { dotfiles: 'allow' }));
+mountPublicSlugs(app, { pool, requireDb, requireAuth });
 app.get('/{*splat}', (_req, res) => {
   if (fs.existsSync(indexHtmlPath)) {
     return res.type('html').send(fs.readFileSync(indexHtmlPath, 'utf8'));
@@ -1501,6 +1512,7 @@ app.get('/{*splat}', (_req, res) => {
 async function start() {
   try {
     await initSchema(pool);
+    await initPublicSlugs(pool);
     await initAiPermissions(pool);
     await initComposioSchema(pool);
     await initAiOutreachSchema(pool);
