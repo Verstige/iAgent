@@ -46,6 +46,7 @@ export interface AiChatThread {
 }
 
 export interface AiChatMessageMeta {
+  actions?: import('../components/CopilotActions').CopilotAction[];
   toolsUsed?: Array<{ name: string; source: string; ok: boolean }>;
   securityBlocked?: boolean;
   category?: string | null;

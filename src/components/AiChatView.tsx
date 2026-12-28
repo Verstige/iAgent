@@ -573,7 +573,7 @@ export function AiChatView({
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
               <ShieldCheck className="size-3 text-[var(--status-ok)]" />
-              Read-only personal data
+              Own-account tools
             </span>
           </div>
 
@@ -938,7 +938,7 @@ export function AiChatView({
             <div className="flex items-center justify-between pb-3 border-b border-[var(--divider)]">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  Read-only data access
+                  Account access & actions
                 </h3>
                 <p className="text-[12px] text-[var(--text-muted)]">
                   Default is Off. Only your personal account data.

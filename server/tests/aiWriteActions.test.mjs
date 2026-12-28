@@ -70,3 +70,29 @@ test('only proposal tools are exposed to model; model has no confirm or send exe
   assert.equal(AI_WRITE_TOOLS.length,5);
   assert.ok(AI_WRITE_TOOLS.every(t=>t.function.name.startsWith('propose_my_')));
 });
+test('client edits preserve unrelated data and bind update to authenticated owner',async()=>{
+  const pool=mock({target:{name:'Old',ownerId:'own',policy:{status:'active'}}});
+  const a=await proposeAiAction(pool,user,'edit_client',{clientId:'c',name:'New'},access);
+  assert.equal(a.before.name,'Old');
+  await confirmAiAction(pool,user,a.id,access);
+  const update=pool.calls.find(c=>c.sql.startsWith('UPDATE clients'));
+  assert.match(update.sql,/owner_id=\$2/);
+  assert.equal(update.p[1],'own');
+  assert.deepEqual(JSON.parse(update.p[2]),{name:'New',ownerId:'own',policy:{status:'active'}});
+});
+test('email confirmation sends exact approved body and subject to stored customer address',async()=>{
+  const pool=mock(); const a=await proposeAiAction(pool,user,'email_customer',{clientId:'c',subject:'Meeting',body:'See you tomorrow.'},access);
+  let args;
+  const out=await confirmAiAction(pool,user,a.id,{...access,send:async(_,options)=>{args=options;return {id:'provider-id',status:'queued'};}});
+  assert.equal(out.status,'completed');
+  assert.equal(args.ownerId,'own');assert.equal(args.client.email,'customer@example.test');
+  assert.equal(args.step.subject,'Meeting');assert.equal(args.step.body,'See you tomorrow.');
+  assert.equal(args.idempotencyKey,'copilot:'+a.id);
+});
+test('invalid dates, times, channel destinations and action kinds fail closed',async()=>{
+  const pool=mock();
+  for(const payload of [{title:'Task',dueDate:'2026-02-30'},{title:'Task',dueDate:'2026-12-29',dueTime:'25:00'}])
+    await assert.rejects(proposeAiAction(pool,user,'create_task',payload,access),/Invalid/);
+  await assert.rejects(proposeAiAction(pool,user,'delete_client',{clientId:'x'},access),/Unsupported/);
+  await assert.rejects(proposeAiAction(mock({target:{name:'No phone'}}),user,'text_customer',{clientId:'x',body:'Hi'},access),/no destination/);
+});
