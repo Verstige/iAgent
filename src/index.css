@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
    iAgent Design System — Quiet Liquid Glass (Apple-standard)
@@ -53,7 +54,8 @@
   }
 }
 
-:root {
+:root,
+html.theme-white {
   color-scheme: light;
   --font-ios: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
 
@@ -81,31 +83,31 @@
   --duration-base: 220ms;
   --duration-slow: 360ms;
 
-  /* Light Mode Neutral Surfaces */
-  --bg-base: #f5f5f7;
+  /* White Theme — crisp pure white surfaces */
+  --bg-base: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-grouped: #ffffff;
-  --bg-fill: rgba(118, 118, 128, 0.08);
-  --bg-fill-hover: rgba(118, 118, 128, 0.13);
+  --bg-grouped: #fafafa;
+  --bg-fill: rgba(15, 23, 42, 0.05);
+  --bg-fill-hover: rgba(15, 23, 42, 0.09);
 
-  /* Light Mode Text Tiers (WCAG AA checked on #f5f5f7 and #fff) */
-  --text-primary: #1d1d1f;
-  --text-secondary: #515154;
-  --text-muted: #6e6e73;
+  /* White Theme Text Tiers (WCAG AA+ on #ffffff and #fafafa) */
+  --text-primary: #111113;
+  --text-secondary: #48484c;
+  --text-muted: #66666d;
 
-  /* Light Mode Liquid Glass Material — restrained, architectural */
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-strong: rgba(255, 255, 255, 0.88);
-  --glass-bg-subtle: rgba(118, 118, 128, 0.055);
-  --glass-bg-elevated: rgba(255, 255, 255, 0.94);
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --glass-border-outer: rgba(0, 0, 0, 0.06);
-  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  /* White Theme Liquid Glass Material — luminous, crisp, architectural */
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: rgba(255, 255, 255, 0.95);
+  --glass-bg-subtle: rgba(15, 23, 42, 0.032);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.98);
+  --glass-border: rgba(255, 255, 255, 0.96);
+  --glass-border-outer: rgba(15, 23, 42, 0.085);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -1px 0 rgba(15, 23, 42, 0.025);
 
   /* Neutral Shadow Scale (zero colored glows) */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 6px rgba(0, 0, 0, 0.03);
-  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(0, 0, 0, 0.045);
-  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.05), 0 22px 52px rgba(0, 0, 0, 0.09);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.035);
+  --shadow-md: 0 1px 3px rgba(15, 23, 42, 0.045), 0 10px 28px rgba(15, 23, 42, 0.055);
+  --shadow-lg: 0 6px 16px rgba(15, 23, 42, 0.06), 0 24px 56px rgba(15, 23, 42, 0.10);
   --glass-shadow: var(--shadow-md);
   --glass-shadow-lg: var(--shadow-lg);
 
@@ -131,15 +133,19 @@
   --status-danger: #b42318;
   --status-danger-bg: rgba(180, 35, 24, 0.09);
   --status-danger-border: rgba(180, 35, 24, 0.22);
+  --badge-danger-bg: #d92d20;
+  --badge-danger-fg: #ffffff;
 
   /* Inputs & Dividers */
-  --input-bg: rgba(118, 118, 128, 0.075);
-  --input-border: rgba(0, 0, 0, 0.085);
-  --pill-bg: rgba(118, 118, 128, 0.09);
-  --divider: rgba(0, 0, 0, 0.075);
+  --input-bg: rgba(15, 23, 42, 0.045);
+  --input-border: rgba(15, 23, 42, 0.11);
+  --pill-bg: rgba(15, 23, 42, 0.06);
+  --divider: rgba(15, 23, 42, 0.085);
 }
 
-html.dark {
+/* Standard Theme — preserved current Apple gray Liquid Glass dark theme */
+html.dark,
+html.dark.theme-standard {
   color-scheme: dark;
 
   /* Dark Mode Layered Apple Grays */
@@ -185,11 +191,64 @@ html.dark {
   --status-danger: #f28b82;
   --status-danger-bg: rgba(242, 139, 130, 0.14);
   --status-danger-border: rgba(242, 139, 130, 0.28);
+  --badge-danger-bg: #e02424;
+  --badge-danger-fg: #ffffff;
 
   --input-bg: rgba(255, 255, 255, 0.075);
   --input-border: rgba(255, 255, 255, 0.10);
   --pill-bg: rgba(255, 255, 255, 0.09);
   --divider: rgba(255, 255, 255, 0.09);
+}
+
+/* Black Theme — pure OLED #000000 dark theme with crisp hairline Liquid Glass */
+html.dark.theme-black {
+  color-scheme: dark;
+
+  --bg-base: #000000;
+  --bg-elevated: #0a0a0a;
+  --bg-grouped: #050505;
+  --bg-fill: rgba(255, 255, 255, 0.06);
+  --bg-fill-hover: rgba(255, 255, 255, 0.11);
+
+  --text-primary: #ffffff;
+  --text-secondary: #b8b8bd;
+  --text-muted: #8e8e93;
+
+  --glass-bg: rgba(0, 0, 0, 0.84);
+  --glass-bg-strong: rgba(6, 6, 6, 0.92);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.028);
+  --glass-bg-elevated: rgba(10, 10, 10, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-outer: rgba(255, 255, 255, 0.105);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-lg: 0 14px 42px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --glass-shadow: var(--shadow-md);
+  --glass-shadow-lg: var(--shadow-lg);
+
+  --accent: #ffffff;
+  --accent-strong: #e5e5ea;
+  --accent-fg: #000000;
+  --accent-soft: rgba(255, 255, 255, 0.13);
+
+  --status-ok: #6ee7a8;
+  --status-ok-bg: rgba(110, 231, 168, 0.13);
+  --status-ok-border: rgba(110, 231, 168, 0.28);
+  --status-warn: #f0be6e;
+  --status-warn-bg: rgba(240, 190, 110, 0.13);
+  --status-warn-border: rgba(240, 190, 110, 0.28);
+  --status-danger: #ff948a;
+  --status-danger-bg: rgba(255, 148, 138, 0.13);
+  --status-danger-border: rgba(255, 148, 138, 0.28);
+  --badge-danger-bg: #e02424;
+  --badge-danger-fg: #ffffff;
+
+  --input-bg: rgba(255, 255, 255, 0.055);
+  --input-border: rgba(255, 255, 255, 0.13);
+  --pill-bg: rgba(255, 255, 255, 0.085);
+  --divider: rgba(255, 255, 255, 0.105);
 }
 
 html.dark .brand-wordmark {
@@ -227,15 +286,16 @@ body,
     overscroll-behavior-y: none;
   }
 
-  /* Keep white status-bar text legible when black-translucent runs over Light Mode */
+  /* Keep white status-bar text legible when black-translucent runs over Light Mode.
+     Strictly clipped to the status-bar inset with no blur so header/badges below stay crisp. */
   html:not(.dark) body::before {
     content: "";
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: env(safe-area-inset-top);
-    z-index: 120;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 90;
     pointer-events: none;
     background: linear-gradient(
       to bottom,
@@ -269,7 +329,7 @@ a,
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(80% 55% at 50% 0%, rgba(255, 255, 255, 0.85), transparent 72%),
+    radial-gradient(90% 60% at 50% 0%, rgba(242, 244, 248, 0.72), transparent 68%),
     var(--bg-base);
   transition: background 0.25s ease;
 }
@@ -278,6 +338,10 @@ html.dark .ambient-canvas {
   background:
     radial-gradient(75% 45% at 50% 0%, rgba(255, 255, 255, 0.035), transparent 70%),
     #000000;
+}
+
+html.dark.theme-black .ambient-canvas {
+  background: #000000;
 }
 
 /* Orbs retired to keep glass calm and neutral */
@@ -435,6 +499,11 @@ html.dark .glass-btn:hover {
   border-color: rgba(255, 255, 255, 0.16);
 }
 
+html.dark.theme-black .glass-btn:hover {
+  background: rgba(18, 18, 18, 0.96);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
 .glass-btn:active {
   transform: scale(0.975);
 }
@@ -495,6 +564,10 @@ html.dark .glass-btn:hover {
 
 html.dark .glass-input:focus {
   background: rgba(44, 44, 46, 0.92);
+}
+
+html.dark.theme-black .glass-input:focus {
+  background: #0a0a0a;
 }
 
 .glass-input::placeholder {
@@ -565,24 +638,90 @@ html.dark .glass-input:focus {
 }
 
 .safe-pt {
-  padding-top: max(0.5rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+  padding-top: max(1rem, calc(env(safe-area-inset-top, 0px) + 1rem));
 }
 
 .mobile-app-header {
-  padding-top: max(0.875rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
+  position: relative;
+  z-index: 20;
+  background: var(--bg-base);
 }
 
-@media (display-mode: standalone) {
-  .mobile-app-header {
-    padding-top: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.875rem));
+@media (max-width: 767px) {
+  .mobile-app-header,
+  .mobile-safe-top {
+    padding-top: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 1.25rem));
   }
 }
 
-/* Guarantee Dynamic Island / notch clearance in iOS standalone PWAs even if WebKit delays safe-area-inset-top */
+/* Keep floating toasts cleanly below the mobile header so they never cover the bell/red badge */
+.mobile-toast-top {
+  top: 1.25rem;
+}
+
+@media (max-width: 767px) {
+  .mobile-toast-top {
+    top: max(5.25rem, calc(env(safe-area-inset-top, 0px) + 4.75rem));
+  }
+}
+
+@media (max-width: 767px) {
+  .mobile-chat-header {
+    padding-top: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 1.25rem));
+    background: var(--bg-base);
+  }
+}
+
+@media (max-width: 639px) {
+  .mobile-panel-header {
+    padding-top: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 1.25rem));
+    background: var(--bg-elevated);
+  }
+}
+
+@media (display-mode: standalone) {
+  .safe-pt {
+    padding-top: max(1.5rem, calc(env(safe-area-inset-top, 0px) + 1.75rem));
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 767px) {
+  .mobile-app-header,
+  .mobile-safe-top,
+  .mobile-chat-header {
+    padding-top: max(1.75rem, calc(env(safe-area-inset-top, 0px) + 2rem));
+  }
+
+  .mobile-toast-top {
+    top: max(5.5rem, calc(env(safe-area-inset-top, 0px) + 5.5rem));
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 639px) {
+  .mobile-panel-header {
+    padding-top: max(1.75rem, calc(env(safe-area-inset-top, 0px) + 2rem));
+  }
+}
+
+/* Guarantee generous Dynamic Island / status-bar blur clearance in iOS standalone PWAs
+   even when WebKit delays or under-reports env(safe-area-inset-top) (e.g. iPhone 16 Pro 62px inset) */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (min-height: 812px) and (max-width: 767px) {
-    .mobile-app-header {
-      padding-top: max(4.25rem, calc(env(safe-area-inset-top, 0px) + 0.875rem));
+    .safe-pt,
+    .mobile-app-header,
+    .mobile-safe-top,
+    .mobile-chat-header {
+      padding-top: max(5.5rem, calc(env(safe-area-inset-top, 0px) + 2rem));
+    }
+
+    .mobile-toast-top {
+      top: max(9rem, calc(env(safe-area-inset-top, 0px) + 5.5rem));
+    }
+  }
+
+  @media (display-mode: standalone) and (min-height: 812px) and (max-width: 639px) {
+    .mobile-panel-header {
+      padding-top: max(5.5rem, calc(env(safe-area-inset-top, 0px) + 2rem));
     }
   }
 }

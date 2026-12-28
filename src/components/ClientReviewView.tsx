@@ -162,13 +162,13 @@ export function ClientReviewView({ token }: { token: string }) {
               <img
                 src={agent.agencyLogo}
                 alt={agent.agencyName || 'Agency'}
-                className="w-9 h-9 rounded-xl object-cover border border-white/15"
+                className="w-9 h-9 rounded-xl object-cover border border-[var(--divider)]"
               />
             ) : (
               <img
                 src="/brand/iagent-mark-v3.png"
                 alt="iAgent"
-                className="w-9 h-9 rounded-xl object-cover border border-white/15"
+                className="w-9 h-9 rounded-xl object-cover border border-[var(--divider)]"
               />
             )}
             <div>
@@ -180,14 +180,14 @@ export function ClientReviewView({ token }: { token: string }) {
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 dark:text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold pill-ok">
             <ShieldCheck className="w-3 h-3" /> Verified Link
           </span>
         </div>
 
         {error && !data ? (
           <div role="alert" className="glass-strong rounded-3xl p-6 text-center space-y-2">
-            <p className="font-bold text-rose-400">Link Unavailable</p>
+            <p className="font-bold text-[var(--status-danger)]">Link Unavailable</p>
             <p className="text-sm text-[var(--text-muted)]">{error}</p>
           </div>
         ) : null}
@@ -372,7 +372,7 @@ export function ClientReviewView({ token }: { token: string }) {
               {/* Policy Highlights */}
               <div className="glass-subtle rounded-2xl p-4 space-y-2">
                 <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" /> What’s Included in This Option
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--status-warn)]" /> What’s Included in This Option
                 </p>
                 <ul className="space-y-1.5">
                   {highlights.map((h) => (
@@ -432,7 +432,7 @@ export function ClientReviewView({ token }: { token: string }) {
               )}
 
               {error ? (
-                <p role="alert" className="text-xs text-rose-400">
+                <p role="alert" className="text-xs text-[var(--status-danger)]">
                   {error}
                 </p>
               ) : null}

@@ -1,5 +1,6 @@
 import type {
   AgentApplication,
+  AppearanceMode,
   ApplicationStatus,
   CarrierContact,
   CrmClient,
@@ -16,7 +17,7 @@ import type {
 
 export interface AuthUser extends TeamMember {
   agencyName: string;
-  appearance: 'light' | 'dark';
+  appearance: AppearanceMode;
   defaultMode: 'agent' | 'diy';
 }
 

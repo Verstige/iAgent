@@ -610,7 +610,7 @@ export function CampaignFlowVisualizer({
                       fill={edge.color}
                       filter="url(#iagent-soft-glow)"
                     />
-                    <circle r={1.8} fill={isDark ? '#000000' : '#ffffff'} />
+                    <circle r={1.8} fill="var(--bg-base)" />
                   </g>
                 )}
 
@@ -623,7 +623,7 @@ export function CampaignFlowVisualizer({
                       width={40}
                       height={20}
                       rx={10}
-                      fill={isDark ? '#1c1c1e' : '#ffffff'}
+                      fill="var(--bg-elevated)"
                       stroke={edge.color}
                       strokeOpacity={0.55}
                       strokeWidth={1.2}
@@ -753,8 +753,8 @@ export function CampaignFlowVisualizer({
               >
                 <circle
                   r={15}
-                  fill={isDark ? '#f5f5f7' : '#1d1d1f'}
-                  stroke={isDark ? '#000000' : '#ffffff'}
+                  fill="var(--text-primary)"
+                  stroke="var(--bg-base)"
                   strokeWidth={2.5}
                 />
                 <text
@@ -762,7 +762,7 @@ export function CampaignFlowVisualizer({
                   dominantBaseline="central"
                   fontSize={10}
                   fontWeight={700}
-                  fill={isDark ? '#1d1d1f' : '#ffffff'}
+                  fill="var(--bg-base)"
                 >
                   {customer.firstName.slice(0, 1)}
                   {customer.lastName.slice(0, 1)}

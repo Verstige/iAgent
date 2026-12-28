@@ -113,7 +113,7 @@ function getSeverityDotClass(severity: AppNotification['severity']): string {
     case 'warning':
       return 'bg-[var(--status-warn)]';
     case 'danger':
-      return 'bg-[var(--status-danger)]';
+      return 'bg-[var(--badge-danger-bg)]';
     default:
       return 'bg-[var(--accent)]';
   }
@@ -807,7 +807,9 @@ export function NotificationCenter({
         {unreadCount > 0 ? (
           <span
             data-testid="notification-badge"
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[11px] font-semibold leading-none flex items-center justify-center tabular-nums shadow-[0_1px_4px_rgba(0,0,0,0.22)] ring-2 ring-[var(--bg-elevated)]"
+            className={`absolute ${
+              compact ? 'top-0 right-0' : '-top-0.5 -right-0.5'
+            } z-10 min-w-[19px] h-[19px] px-1 rounded-full bg-[var(--badge-danger-bg)] text-[var(--badge-danger-fg)] text-[11px] font-bold leading-none flex items-center justify-center tabular-nums antialiased ring-2 ring-[var(--bg-base)] shadow-[0_1px_2px_rgba(0,0,0,0.28)]`}
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
@@ -827,7 +829,7 @@ export function NotificationCenter({
                 className="relative z-10 w-full sm:max-w-[440px] h-[100dvh] sm:h-[calc(100dvh-24px)] sm:my-3 sm:mr-3 sm:rounded-[26px] glass-elevated flex flex-col overflow-hidden animate-sheet"
               >
                 {/* Header */}
-                <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0 safe-pt">
+                <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0 mobile-panel-header">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-[12px] bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-primary)] shrink-0">
                       <BellRing className="w-[17px] h-[17px]" />

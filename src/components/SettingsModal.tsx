@@ -1,8 +1,9 @@
 import { AiPermissions } from './AiPermissions';
 import React, { useRef, useState } from 'react';
-import { Bell, Camera, Check, ClipboardCopy, Download, LogOut, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
+import { Bell, Camera, Check, ClipboardCopy, Download, Layers, LogOut, Monitor, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
 import { ACCENT_THEMES } from '../data/accentThemes';
-import type { AgentSettings } from '../types';
+import type { AgentSettings, ThemeId } from '../types';
+import { THEME_OPTIONS, normalizeAppearance, resolveTheme } from '../utils/theme';
 import { GlassCard } from './GlassUI';
 import { PushPermissionPrompt } from './PushPermissionPrompt';
 
@@ -339,28 +340,118 @@ export function SettingsModal({
           </div>
         </section>
 
-        <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--divider)]">
-          <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Appearance</p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onChange({ ...settings, appearance: 'light' })}
-              className={`rounded-2xl min-h-[44px] py-2.5 px-3 text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${
-                settings.appearance === 'light' ? 'primary-glass-btn' : 'glass-subtle'
-              }`}
-            >
-              <Sun className="w-4 h-4" /> Light Glass
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ ...settings, appearance: 'dark' })}
-              className={`rounded-2xl min-h-[44px] py-2.5 px-3 text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${
-                settings.appearance === 'dark' ? 'primary-glass-btn' : 'glass-subtle'
-              }`}
-            >
-              <Moon className="w-4 h-4" /> Dark Glass
-            </button>
-          </div>
+        <div className="flex flex-col gap-3 pt-2 border-t border-[var(--divider)]">
+          {(() => {
+            const pref = normalizeAppearance(settings.appearance);
+            const activeTheme: ThemeId = resolveTheme(pref);
+            const isSystem = pref === 'system';
+            const themeIcons = { standard: Layers, black: Moon, white: Sun } as const;
+            const previewStyles: Record<ThemeId, { canvas: string; card: string; bar: string; dot: string; line: string }> = {
+              standard: {
+                canvas: 'bg-[#09090b]',
+                card: 'bg-[#1c1c1e]/90 border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]',
+                bar: 'bg-[#f5f5f7]',
+                dot: 'bg-[#a1a1a6]',
+                line: 'bg-white/20',
+              },
+              black: {
+                canvas: 'bg-[#000000]',
+                card: 'bg-[#050505] border-white/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]',
+                bar: 'bg-white',
+                dot: 'bg-white/60',
+                line: 'bg-white/25',
+              },
+              white: {
+                canvas: 'bg-[#f4f5f7]',
+                card: 'bg-white border-black/10 shadow-[0_1px_3px_rgba(15,23,42,0.08)]',
+                bar: 'bg-[#111113]',
+                dot: 'bg-[#66666d]',
+                line: 'bg-black/15',
+              },
+            };
+
+            return (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Appearance</p>
+                    <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                      {isSystem
+                        ? `Matching system · ${THEME_OPTIONS.find((t) => t.id === activeTheme)?.name}`
+                        : THEME_OPTIONS.find((t) => t.id === activeTheme)?.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={isSystem}
+                    onClick={() =>
+                      onChange({
+                        ...settings,
+                        appearance: isSystem ? activeTheme : 'system',
+                      })
+                    }
+                    className={`rounded-full px-3 min-h-[34px] text-[12px] font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+                      isSystem
+                        ? 'primary-glass-btn border-transparent'
+                        : 'glass-subtle text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" /> System
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Theme selection">
+                  {THEME_OPTIONS.map((opt) => {
+                    const selected = !isSystem && activeTheme === opt.id;
+                    const effective = activeTheme === opt.id;
+                    const Icon = themeIcons[opt.id];
+                    const pv = previewStyles[opt.id];
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={effective}
+                        data-theme-option={opt.id}
+                        onClick={() => onChange({ ...settings, appearance: opt.id })}
+                        className={`rounded-[18px] p-2 text-left flex flex-col gap-2 border transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-[var(--bg-fill-hover)] border-[var(--accent)] ring-1 ring-[var(--accent)]'
+                            : effective
+                            ? 'bg-[var(--bg-fill)] border-[var(--accent)]/55 border-dashed'
+                            : 'bg-[var(--bg-fill)] border-[var(--divider)] hover:bg-[var(--bg-fill-hover)]'
+                        }`}
+                      >
+                        <div className={`relative w-full h-14 rounded-[12px] p-2 border border-black/10 dark:border-white/10 flex flex-col justify-between ${pv.canvas}`}>
+                          {effective ? (
+                            <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shadow-sm">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          ) : null}
+                          <div className="flex items-center justify-between pr-4">
+                            <span className={`w-6 h-1.5 rounded-full ${pv.bar}`} />
+                            {!effective ? <span className={`w-2 h-2 rounded-full ${pv.dot}`} /> : null}
+                          </div>
+                          <div className={`w-full h-6 rounded-[7px] border px-1.5 flex items-center gap-1 ${pv.card}`}>
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${pv.bar}`} />
+                            <span className={`h-1.5 flex-1 rounded-full ${pv.line}`} />
+                          </div>
+                        </div>
+                        <div className="px-0.5">
+                          <p className="text-[12.5px] font-semibold text-[var(--text-primary)] leading-tight flex items-center gap-1 whitespace-nowrap">
+                            <Icon className="w-3 h-3 shrink-0 opacity-80" />
+                            <span>{opt.name}</span>
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] leading-tight mt-0.5 truncate">
+                            {opt.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
 
           {/* Curated Accent Palette (8 quiet tones) */}
           <div className="pt-2 space-y-2.5">

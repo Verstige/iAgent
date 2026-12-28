@@ -966,7 +966,7 @@ export function AssistantSheet({
       {open ? (
         <div className="fixed inset-0 z-[80] flex justify-end">
           <div
-            className="absolute inset-0 bg-slate-950/38 backdrop-blur-[6px]"
+            className="absolute inset-0 bg-black/35 dark:bg-black/55 backdrop-blur-[6px]"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
@@ -977,7 +977,7 @@ export function AssistantSheet({
             className="relative z-10 w-full max-w-[448px] h-[100dvh] coach-sheet-glass border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet"
           >
             {/* Header */}
-            <div className="px-5 py-3.5 border-b border-[var(--divider)] flex items-center justify-between gap-2 safe-pt">
+            <div className="px-5 py-3.5 border-b border-[var(--divider)] flex items-center justify-between gap-2 mobile-panel-header">
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 ${

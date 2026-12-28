@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   phone: '(512) 555-0194',
   email: 'jordan@iagentsystem.com',
   activeUserId: 'user-owner',
-  appearance: 'dark',
+  appearance: 'system',
   defaultMode: 'agent',
   browserAlertsEnabled: false,
 };

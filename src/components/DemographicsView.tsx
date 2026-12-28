@@ -180,7 +180,7 @@ export function DemographicsView({
             <div className="w-full grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--divider)]">
               <div className="text-left">
                 <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Need-Gap</p>
-                <p className="text-lg font-bold text-amber-500 tabular-nums">{band.needGapPct}%</p>
+                <p className="text-lg font-bold text-[var(--status-warn)] tabular-nums">{band.needGapPct}%</p>
               </div>
               <div className="text-right">
                 <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">Avg Draft</p>
@@ -202,7 +202,7 @@ export function DemographicsView({
           <div className="lg:col-span-4 glass-subtle rounded-[24px] p-5 flex flex-col justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-[14px] font-bold flex items-center gap-2">
-                <HeartPulse className="w-4 h-4 text-rose-500" />
+                <HeartPulse className="w-4 h-4 text-[var(--status-danger)]" />
                 Health Prevalence (CDC-Aligned)
               </h3>
               <p className="text-[12px] text-[var(--text-muted)]">
@@ -278,7 +278,7 @@ export function DemographicsView({
               </div>
 
               <div className="rounded-xl p-3 bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--divider)] space-y-1">
-                <p className="text-[12px] font-bold uppercase tracking-wider text-rose-500">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--status-danger)]">
                   Top Objection: {band.topObjection}
                 </p>
                 <p className="text-[12px] leading-snug text-[var(--text-secondary)]">
@@ -322,7 +322,7 @@ export function DemographicsView({
         <GlassCard className="p-5 md:p-6 xl:col-span-6 flex flex-col justify-between gap-5">
           <div>
             <h2 className="text-[17px] font-bold flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-amber-500" />
+              <TrendingUp className="w-4 h-4 text-[var(--status-warn)]" />
               NFDA Final Expense Cost Ladder
             </h2>
             <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">
@@ -373,7 +373,7 @@ export function DemographicsView({
           <div className="flex flex-col gap-2.5 my-auto">
             {SSA_DRAFT_SCHEDULE.map((row) => (
               <div key={row.group} className="glass-subtle rounded-2xl px-4 py-3 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)] shrink-0 mt-0.5" />
                 <div>
                   <p className="text-[13px] font-bold">
                     {row.group} → <span className="text-[var(--accent)]">{row.date}</span>

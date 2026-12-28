@@ -125,7 +125,7 @@ export function RankingsView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-lg font-bold">
-              <Trophy className="w-5 h-5 text-emerald-400" />
+              <Trophy className="w-5 h-5 text-[var(--status-ok)]" />
               Live Multi-Agency Leaderboard
             </div>
             <p className="text-xs text-[var(--text-muted)]">
@@ -133,7 +133,7 @@ export function RankingsView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full border border-black/10 bg-white/40 p-0.5 dark:border-white/10 dark:bg-white/5">
+            <div className="inline-flex rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] p-0.5">
               <button
                 type="button"
                 onClick={() => setBoardTab('producers')}
@@ -191,7 +191,7 @@ export function RankingsView({
                     }
                     window.setTimeout(() => setBoardNotice(null), 4000);
                   }}
-                  className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                  className="rounded-full border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--status-ok)] hover:opacity-90 cursor-pointer"
                 >
                   Huddle Reminder
                 </button>
@@ -201,7 +201,7 @@ export function RankingsView({
         </div>
 
         {boardNotice && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">
+          <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-2 text-xs font-semibold text-[var(--status-ok)]">
             {boardNotice}
           </div>
         )}
@@ -216,7 +216,7 @@ export function RankingsView({
               {producers.map((p, idx) => (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3 text-xs"
                 >
                   <div className="flex items-center gap-3">
                     <span className="w-7 text-center text-sm font-extrabold">
@@ -225,7 +225,7 @@ export function RankingsView({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold">{p.name}</span>
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-300">
+                        <span className="rounded-full border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--status-ok)]">
                           {p.agencyName}
                         </span>
                       </div>
@@ -235,7 +235,7 @@ export function RankingsView({
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-base font-extrabold text-emerald-500">
+                    <div className="text-base font-extrabold text-[var(--status-ok)]">
                       {formatCurrency(p.ap)}
                     </div>
                     <div className="text-[12px] uppercase opacity-60">Annualized AP</div>
@@ -253,13 +253,13 @@ export function RankingsView({
             {agencies.map((a, idx) => (
               <div
                 key={a.agencyName}
-                className="rounded-2xl border border-emerald-400/20 bg-emerald-500/5 p-4 space-y-1.5"
+                className="rounded-2xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-4 space-y-1.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-sm">{a.agencyName}</span>
-                  <span className="text-xs font-extrabold text-emerald-400">#{idx + 1}</span>
+                  <span className="text-xs font-extrabold text-[var(--status-ok)]">#{idx + 1}</span>
                 </div>
-                <div className="text-2xl font-extrabold text-emerald-400">{formatCurrency(a.ap)}</div>
+                <div className="text-2xl font-extrabold text-[var(--status-ok)]">{formatCurrency(a.ap)}</div>
                 <div className="text-[12px] opacity-70">
                   {a.agents} agents · {a.policies} policies · {formatCurrency(a.monthly)}/mo
                 </div>
@@ -295,7 +295,7 @@ export function RankingsView({
               <button
                 type="button"
                 onClick={() => setShowAgencySettings(true)}
-                className="glass-btn rounded-full px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-emerald-400/30 text-emerald-300"
+                className="glass-btn rounded-full px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-[var(--status-ok-border)] text-[var(--status-ok)]"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" /> Customize Comp &amp; Goals
               </button>
@@ -396,7 +396,7 @@ export function RankingsView({
                             {formatCurrency(tier.builderIP)} Hierarchy IP
                           </span>
                           {tier.builderLegs ? (
-                            <span className="text-[12px] text-amber-500 font-semibold">
+                            <span className="text-[12px] text-[var(--status-warn)] font-semibold">
                               Requires {tier.builderLegs} legs @ {formatCurrency(tier.legMinIP || 10000)} each
                             </span>
                           ) : null}
@@ -411,11 +411,11 @@ export function RankingsView({
                           Current
                         </span>
                       ) : isAchieved ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-500 text-[12px] font-bold">
+                        <span className="inline-flex items-center gap-1 text-[var(--status-ok)] text-[12px] font-bold">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked
                         </span>
                       ) : isNext ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/35 text-[12px] font-bold uppercase">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--status-ok-bg)] text-[var(--status-ok)] border border-[var(--status-ok-border)] text-[12px] font-bold uppercase">
                           Next Goal
                         </span>
                       ) : (
@@ -434,7 +434,7 @@ export function RankingsView({
       <GlassCard className="p-5 md:p-6 flex flex-col gap-5">
         <div>
           <h2 className="text-[17px] font-bold flex items-center gap-2">
-            <GitBranch className="w-4 h-4 text-emerald-500" />
+            <GitBranch className="w-4 h-4 text-[var(--status-ok)]" />
             Building Structure &amp; 50% Max Leg Rule Calculator
           </h2>
           <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
@@ -475,12 +475,12 @@ export function RankingsView({
                   <span className="font-bold flex items-center gap-1.5">
                     {leg.name}
                     {leg.qualifies10kLeg ? (
-                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--status-ok-bg)] text-[var(--status-ok)]">
                         $10k Leg ✓
                       </span>
                     ) : null}
                     {leg.exceeds50 ? (
-                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 inline-flex items-center gap-1">
+                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--status-warn-bg)] text-[var(--status-warn)] inline-flex items-center gap-1">
                         <AlertTriangle className="w-2.5 h-2.5" /> &gt;50% Rule Applied
                       </span>
                     ) : null}
@@ -556,7 +556,7 @@ export function RankingsView({
 
         <GlassCard className="p-5 lg:col-span-5 flex flex-col gap-4">
           <h2 className="text-[16px] font-bold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <ShieldCheck className="w-4 h-4 text-[var(--status-ok)]" />
             Promotion Rules &amp; Examples
           </h2>
           <div className="flex flex-col gap-2">
@@ -580,7 +580,7 @@ export function RankingsView({
                 <p className="text-[var(--text-secondary)]">
                   {formatCurrency(ex.totalIP)} IP · {ex.avgSpreadLabel}
                 </p>
-                <p className="font-bold text-emerald-500 tabular-nums">
+                <p className="font-bold text-[var(--status-ok)] tabular-nums">
                   {formatCurrency(ex.estCommission)} Override → {formatCurrency(ex.advance)} Adv /{' '}
                   {formatCurrency(ex.backend)} Backend
                 </p>

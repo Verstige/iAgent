@@ -172,9 +172,9 @@
 
 /* ---------- Overlay root ---------- */
 .cgpt-splash-root {
-  --cgpt-scrim: rgba(244, 245, 248, 0.76);
-  --cgpt-card-bg: rgba(255, 255, 255, 0.68);
-  --cgpt-card-border: rgba(255, 255, 255, 0.78);
+  --cgpt-scrim: rgba(255, 255, 255, 0.80);
+  --cgpt-card-bg: rgba(255, 255, 255, 0.78);
+  --cgpt-card-border: rgba(255, 255, 255, 0.90);
   --cgpt-card-outer-ring: rgba(15, 23, 42, 0.08);
   --cgpt-card-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
@@ -237,6 +237,16 @@ html.dark .cgpt-splash-root {
   --cgpt-subsurface-border: rgba(255, 255, 255, 0.1);
   --cgpt-grid-dot: rgba(255, 255, 255, 0.05);
   --cgpt-track-bg: rgba(255, 255, 255, 0.12);
+}
+
+html.theme-black .cgpt-splash-root {
+  --cgpt-scrim: rgba(0, 0, 0, 0.86);
+  --cgpt-card-bg: rgba(10, 10, 12, 0.76);
+  --cgpt-card-border: rgba(255, 255, 255, 0.14);
+  --cgpt-card-outer-ring: rgba(255, 255, 255, 0.08);
+  --cgpt-orb-opacity: 0.34;
+  --cgpt-subsurface-bg: rgba(255, 255, 255, 0.045);
+  --cgpt-subsurface-border: rgba(255, 255, 255, 0.10);
 }
 
 /* Tone color tuning */

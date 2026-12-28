@@ -246,7 +246,7 @@ export function PolicyComparisonModal({
       />
 
       {/* Main Frosted Modal */}
-      <div className="relative z-10 w-full max-w-[820px] max-h-[92vh] overflow-y-auto rounded-[32px] border border-white/25 dark:border-white/14 bg-white/82 dark:bg-[#080a10]/84 backdrop-blur-3xl shadow-[0_36px_100px_rgba(0,0,0,0.62)] p-5 sm:p-7 flex flex-col gap-5 animate-in">
+      <div className="relative z-10 w-full max-w-[820px] max-h-[92vh] overflow-y-auto rounded-[32px] glass-elevated border border-[var(--glass-border-outer)] p-5 sm:p-7 flex flex-col gap-5 animate-in">
         {/* Subtle ambient glows */}
         <div
           className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-20 bg-emerald-400"
@@ -358,7 +358,7 @@ export function PolicyComparisonModal({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div className="flex flex-wrap items-center gap-3.5">
               {showIUL ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
                   <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-ok)]" />
                   IUL (S&amp;P 500® · 0% Floor)
                 </span>
@@ -374,8 +374,8 @@ export function PolicyComparisonModal({
                 Total Paid In
               </span>
               {isTermCurrent ? (
-                <span className="inline-flex items-center gap-1.5 font-medium text-rose-400">
-                  <span className="w-3 border-t-2 border-rose-400/80" />
+                <span className="inline-flex items-center gap-1.5 font-medium text-rose-600 dark:text-rose-400">
+                  <span className="w-3 border-t-2 border-rose-500/80 dark:border-rose-400/80" />
                   Term ($0 CV)
                 </span>
               ) : null}
@@ -533,7 +533,7 @@ export function PolicyComparisonModal({
                   cy={yAt(selectedPt.wlCV)}
                   r="5.5"
                   fill="var(--accent)"
-                  stroke="#ffffff"
+                  stroke="var(--bg-elevated)"
                   strokeWidth="2"
                 />
               ) : null}
@@ -543,7 +543,7 @@ export function PolicyComparisonModal({
                   cy={yAt(selectedPt.iulCV)}
                   r="6"
                   fill="#10b981"
-                  stroke="#ffffff"
+                  stroke="var(--bg-elevated)"
                   strokeWidth="2"
                 />
               ) : null}
@@ -637,14 +637,14 @@ export function PolicyComparisonModal({
                 <th className="py-2.5 px-3.5 font-bold text-[var(--accent)] uppercase text-[12px] tracking-wider">
                   Whole Life
                 </th>
-                <th className="py-2.5 px-3.5 font-bold text-emerald-500 dark:text-emerald-400 uppercase text-[12px] tracking-wider">
+                <th className="py-2.5 px-3.5 font-bold text-emerald-700 dark:text-emerald-400 uppercase text-[12px] tracking-wider">
                   IUL (S&amp;P 500®)
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--divider)]">
               {benefits.map((row) => (
-                <tr key={row.label} className="hover:bg-white/5 transition-colors">
+                <tr key={row.label} className="hover:bg-[var(--bg-fill)] transition-colors">
                   <td className="py-2.5 px-3.5 font-semibold whitespace-nowrap">{row.label}</td>
                   <td className="py-2.5 px-3.5 text-[var(--text-muted)]">
                     <span className="inline-flex items-center gap-1">

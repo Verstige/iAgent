@@ -19,6 +19,7 @@ import {
   Camera,
   Home,
   Inbox,
+  Layers,
   LogOut,
   Megaphone,
   MessageCircle,
@@ -92,6 +93,14 @@ import { computeBusinessMetrics } from './utils/assistantEngine';
 import { dispatchDueTaskNotifications } from './utils/notifications';
 import { parseDeepLinkFromSearch, type NotificationDeepLink } from './utils/push';
 import { computeUserProduction } from './utils/productionMetrics';
+import {
+  applyThemeToDocument,
+  cycleTheme,
+  getSystemPrefersDark,
+  getThemeLabel,
+  normalizeAppearance,
+  resolveTheme,
+} from './utils/theme';
 import {
   exportJsonBackup,
   formatCurrency,
@@ -180,33 +189,55 @@ export default function App() {
     createInitialWalkthrough(loadSettings().defaultMode)
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [systemDark, setSystemDark] = useState<boolean>(() => getSystemPrefersDark());
 
   const isCloud = authMode === 'cloud';
 
-  // Apply appearance & personalized accent color theme
+  // Follow OS prefers-color-scheme live when appearance is set to 'system'
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const resolvedTheme = resolveTheme(settings.appearance, systemDark);
+  const resolvedThemeLabel = getThemeLabel(settings.appearance, systemDark);
+  const ThemeIcon = resolvedTheme === 'white' ? Sun : resolvedTheme === 'black' ? Moon : Layers;
+  const nextThemeLabel = getThemeLabel(cycleTheme(settings.appearance, systemDark), systemDark);
+
+  // Apply appearance (Standard / Black / White / System) & personalized accent color theme
+  useEffect(() => {
+    const activeTheme = applyThemeToDocument(settings.appearance, systemDark);
+    const isDark = activeTheme !== 'white';
     const root = document.documentElement;
-    const isDark = settings.appearance === 'dark';
-    if (isDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
     const theme = getAccentTheme(settings.accentTheme);
-    root.style.setProperty('--accent', isDark ? theme.accentDark : theme.accent);
+    const isPureBlackGraphite = activeTheme === 'black' && theme.id === 'graphite';
+    root.style.setProperty(
+      '--accent',
+      isPureBlackGraphite ? '#ffffff' : isDark ? theme.accentDark : theme.accent
+    );
     root.style.setProperty('--accent-strong', isDark ? theme.strongDark : theme.strong);
-    root.style.setProperty('--accent-fg', isDark ? theme.fgDark : theme.fg);
+    root.style.setProperty(
+      '--accent-fg',
+      isPureBlackGraphite ? '#000000' : isDark ? theme.fgDark : theme.fg
+    );
     root.style.setProperty('--accent-soft', isDark ? theme.softDark : theme.softLight);
-    root.style.setProperty('--accent-btn-top', isDark ? theme.accentDark : theme.accent);
-    root.style.setProperty('--accent-btn-bottom', isDark ? theme.accentDark : theme.accent);
+    root.style.setProperty(
+      '--accent-btn-top',
+      isPureBlackGraphite ? '#ffffff' : isDark ? theme.accentDark : theme.accent
+    );
+    root.style.setProperty(
+      '--accent-btn-bottom',
+      isPureBlackGraphite ? '#ffffff' : isDark ? theme.accentDark : theme.accent
+    );
     root.style.setProperty('--accent-glow', 'transparent');
     root.style.setProperty('--orb-1-dark', 'transparent');
     root.style.setProperty('--orb-2-dark', 'transparent');
     root.style.removeProperty('--glass-border-outer');
-
-    const metas = document.querySelectorAll('meta[name="theme-color"]');
-    metas.forEach((meta) => meta.setAttribute('content', isDark ? '#000000' : '#f5f5f7'));
-  }, [settings.appearance, settings.accentTheme]);
+  }, [settings.appearance, settings.accentTheme, systemDark]);
 
   // Persist to localStorage only in Demo mode (Cloud mode persists directly to Postgres!)
   useEffect(() => {
@@ -235,7 +266,7 @@ export default function App() {
       phone: ws.user.phone || '',
       email: ws.user.email,
       activeUserId: ws.user.id,
-      appearance: ws.user.appearance || prev.appearance,
+      appearance: ws.user.appearance ? normalizeAppearance(ws.user.appearance) : prev.appearance,
       defaultMode: ws.user.defaultMode || prev.defaultMode,
     }));
     setAuthMode('cloud');
@@ -1023,7 +1054,7 @@ export default function App() {
           onToggleAppearance={() =>
             setSettings((s) => ({
               ...s,
-              appearance: s.appearance === 'light' ? 'dark' : 'light',
+              appearance: cycleTheme(s.appearance, systemDark),
             }))
           }
           cloudAvailable={cloudAvailable}
@@ -1098,7 +1129,7 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 max-w-[1160px] mx-auto px-4 pt-[max(1.5rem,calc(env(safe-area-inset-top,0px)+0.875rem))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8 md:py-10 flex flex-col gap-6">
+        <main className="relative z-10 max-w-[1160px] mx-auto px-4 mobile-safe-top pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8 md:py-10 flex flex-col gap-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-9 h-9 rounded-[11px] object-cover" />
@@ -1113,13 +1144,14 @@ export default function App() {
                 onClick={() =>
                   handleUpdateSettings({
                     ...settings,
-                    appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                    appearance: cycleTheme(settings.appearance, systemDark),
                   })
                 }
                 className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center cursor-pointer"
-                aria-label="Toggle theme"
+                aria-label={`Theme: ${resolvedThemeLabel}. Switch to ${nextThemeLabel}`}
+                title={`Theme: ${resolvedThemeLabel} → ${nextThemeLabel}`}
               >
-                {settings.appearance === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                <ThemeIcon className="w-4 h-4" />
               </button>
               <button
                 type="button"
@@ -1149,7 +1181,7 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 px-4 pt-[max(1.5rem,calc(env(safe-area-inset-top,0px)+0.875rem))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8 md:py-10 flex flex-col gap-5 max-w-[1160px] mx-auto">
+        <main className="relative z-10 px-4 mobile-safe-top pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8 md:py-10 flex flex-col gap-5 max-w-[1160px] mx-auto">
           <div className="flex items-center justify-center">
             <div className="inline-flex gap-1 p-1 rounded-full bg-[var(--bg-fill)] border border-[var(--divider)]">
               <button
@@ -1319,20 +1351,14 @@ export default function App() {
                   onClick={() =>
                     handleUpdateSettings({
                       ...settings,
-                      appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                      appearance: cycleTheme(settings.appearance, systemDark),
                     })
                   }
                   className="flex-1 rounded-[11px] py-2 px-2.5 text-[12.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  title={`Theme: ${resolvedThemeLabel} (click for ${nextThemeLabel})`}
+                  aria-label={`Theme: ${resolvedThemeLabel}. Switch to ${nextThemeLabel}`}
                 >
-                  {settings.appearance === 'light' ? (
-                    <>
-                      <Moon className="w-3.5 h-3.5" /> Dark
-                    </>
-                  ) : (
-                    <>
-                      <Sun className="w-3.5 h-3.5" /> Light
-                    </>
-                  )}
+                  <ThemeIcon className="w-3.5 h-3.5" /> {resolvedThemeLabel}
                 </button>
                 <button
                   type="button"
@@ -1467,17 +1493,14 @@ export default function App() {
                 onClick={() =>
                   handleUpdateSettings({
                     ...settings,
-                    appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                    appearance: cycleTheme(settings.appearance, systemDark),
                   })
                 }
                 className="w-11 h-11 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
-                aria-label="Toggle theme"
+                aria-label={`Theme: ${resolvedThemeLabel}. Switch to ${nextThemeLabel}`}
+                title={`Theme: ${resolvedThemeLabel} → ${nextThemeLabel}`}
               >
-                {settings.appearance === 'light' ? (
-                  <Moon className="w-[18px] h-[18px]" />
-                ) : (
-                  <Sun className="w-[18px] h-[18px]" />
-                )}
+                <ThemeIcon className="w-[18px] h-[18px]" />
               </button>
               <button
                 type="button"
@@ -1913,7 +1936,7 @@ export default function App() {
         onToggleAppearance={() =>
           handleUpdateSettings({
             ...settings,
-            appearance: settings.appearance === 'light' ? 'dark' : 'light',
+            appearance: cycleTheme(settings.appearance, systemDark),
           })
         }
         onOpenSettings={() => setShowSettings(true)}

@@ -68,7 +68,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
-            <Trophy className="h-6 w-6 text-emerald-400" />
+            <Trophy className="h-6 w-6 text-[var(--status-ok)]" />
             Live Leaderboard
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
@@ -81,7 +81,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
             type="button"
             onClick={() => void loadBoard()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold hover:bg-white/15 cursor-pointer"
+            className="glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -125,7 +125,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
                   }
                   window.setTimeout(() => setNotice(null), 4000);
                 }}
-                className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                className="rounded-full border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--status-ok)] hover:opacity-90 cursor-pointer"
               >
                 Huddle Reminder
               </button>
@@ -135,7 +135,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
       </div>
 
       {notice && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300">
+        <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-4 py-2 text-xs font-semibold text-[var(--status-ok)]">
           {notice}
         </div>
       )}
@@ -144,7 +144,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <GlassCard className="p-4">
           <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Total Issued &amp; Paid AP</div>
-          <div className="mt-1 text-2xl font-extrabold text-emerald-400">{formatCurrency(totalAP)}</div>
+          <div className="mt-1 text-2xl font-extrabold text-[var(--status-ok)]">{formatCurrency(totalAP)}</div>
         </GlassCard>
         <GlassCard className="p-4">
           <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Total Policies</div>
@@ -168,20 +168,20 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
               key={p.id}
               className={`p-5 border ${
                 idx === 0
-                  ? 'border-amber-400/40 bg-amber-500/10'
+                  ? 'border-amber-500/40 bg-amber-500/10'
                   : idx === 1
-                  ? 'border-slate-300/35 bg-white/10'
-                  : 'border-orange-400/35 bg-orange-500/10'
+                  ? 'border-[var(--divider)] bg-[var(--bg-fill)]'
+                  : 'border-orange-500/35 bg-orange-500/10'
               }`}
             >
               <div className="flex items-center justify-between">
                 <span className="text-2xl">{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
-                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-300">
+                <span className="rounded-full border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--status-ok)]">
                   {p.agencyName}
                 </span>
               </div>
               <div className="mt-3 text-lg font-bold">{p.name}</div>
-              <div className="mt-1 text-2xl font-extrabold text-emerald-400">{formatCurrency(p.ap)}</div>
+              <div className="mt-1 text-2xl font-extrabold text-[var(--status-ok)]">{formatCurrency(p.ap)}</div>
               <div className="text-xs opacity-70">
                 {p.policies} {p.policies === 1 ? 'policy' : 'policies'} · {formatCurrency(p.monthly)}/mo
               </div>
@@ -193,7 +193,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
       {/* Full Rankings Table */}
       <GlassCard className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-full border border-black/10 bg-white/40 p-0.5 dark:border-white/10 dark:bg-white/5">
+          <div className="inline-flex rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] p-0.5">
             <button
               type="button"
               onClick={() => setBoardTab('producers')}
@@ -225,7 +225,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
               {producers.map((p, idx) => (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white/40 px-4 py-3 dark:border-white/10 dark:bg-white/5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--divider)] bg-[var(--bg-fill)] px-4 py-3"
                 >
                   <div className="flex items-center gap-3">
                     <span className="w-8 text-center text-sm font-extrabold">
@@ -234,7 +234,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-sm">{p.name}</span>
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-300">
+                        <span className="rounded-full border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--status-ok)]">
                           {p.agencyName}
                         </span>
                       </div>
@@ -244,7 +244,7 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-lg font-extrabold text-emerald-400">{formatCurrency(p.ap)}</div>
+                    <div className="text-lg font-extrabold text-[var(--status-ok)]">{formatCurrency(p.ap)}</div>
                     <div className="text-[12px] uppercase tracking-wider opacity-60">Issued &amp; Paid AP</div>
                   </div>
                 </div>
@@ -256,13 +256,13 @@ export function LeaderboardView({ activeUser }: { activeUser: TeamMember }) {
             {agencies.map((a, idx) => (
               <div
                 key={a.agencyName}
-                className="rounded-2xl border border-emerald-400/20 bg-emerald-500/5 p-5 space-y-1.5"
+                className="rounded-2xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-5 space-y-1.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-base">{a.agencyName}</span>
-                  <span className="text-xs font-extrabold text-emerald-400">#{idx + 1}</span>
+                  <span className="text-xs font-extrabold text-[var(--status-ok)]">#{idx + 1}</span>
                 </div>
-                <div className="text-2xl font-extrabold text-emerald-400">{formatCurrency(a.ap)}</div>
+                <div className="text-2xl font-extrabold text-[var(--status-ok)]">{formatCurrency(a.ap)}</div>
                 <div className="text-xs opacity-70">
                   {a.agents} agents · {a.policies} policies · {formatCurrency(a.monthly)}/mo
                 </div>

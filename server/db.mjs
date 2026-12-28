@@ -192,7 +192,17 @@ export function rowToUser(row) {
     uplineId: row.upline_id || undefined,
     inviteCode: row.invite_code,
     active: row.active,
-    appearance: row.appearance || 'dark',
+    appearance:
+      row.appearance === 'dark'
+        ? 'standard'
+        : row.appearance === 'light'
+        ? 'white'
+        : row.appearance === 'standard' ||
+          row.appearance === 'black' ||
+          row.appearance === 'white' ||
+          row.appearance === 'system'
+        ? row.appearance
+        : 'standard',
     defaultMode: row.default_mode || 'agent',
     isAdmin: Boolean(row.is_admin),
     isLeader: Boolean(row.is_leader || row.role === 'owner' || row.role === 'leader'),

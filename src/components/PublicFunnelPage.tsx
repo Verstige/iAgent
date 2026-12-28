@@ -31,6 +31,7 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState('');
+  const [busySlots, setBusySlots] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     let active = true;
@@ -51,6 +52,25 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
       active = false;
     };
   }, [agentId]);
+
+  useEffect(() => {
+    if (mode !== 'book' || !date) return;
+    const targetId = agent?.id || agentId;
+    let active = true;
+    fetch(`/api/public/availability/${encodeURIComponent(targetId)}?date=${encodeURIComponent(date)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !Array.isArray(d?.slots)) return;
+        const busy = new Set<string>(
+          d.slots.filter((s: { time: string; available: boolean }) => !s.available).map((s: { time: string }) => s.time)
+        );
+        setBusySlots(busy);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [mode, date, agent?.id, agentId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,20 +207,26 @@ export function PublicFunnelPage({ mode, agentId }: PublicFunnelPageProps) {
                     Select a Time Slot
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {TIME_SLOTS.map((slot) => (
-                      <button
-                        key={slot.value}
-                        type="button"
-                        onClick={() => setTime(slot.value)}
-                        className={`rounded-[11px] border px-2 py-2.5 text-[12.5px] font-medium transition cursor-pointer tabular-nums ${
-                          time === slot.value
-                            ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent shadow-sm'
-                            : 'bg-[var(--bg-fill)] text-[var(--text-secondary)] border-[var(--divider)] hover:bg-[var(--bg-fill-hover)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {slot.label}
-                      </button>
-                    ))}
+                    {TIME_SLOTS.map((slot) => {
+                      const isBusy = busySlots.has(slot.value);
+                      return (
+                        <button
+                          key={slot.value}
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setTime(slot.value)}
+                          className={`rounded-[11px] border px-2 py-2.5 text-[12.5px] font-medium transition tabular-nums ${
+                            isBusy
+                              ? 'bg-[var(--bg-fill)] text-[var(--text-muted)] border-[var(--divider)] line-through opacity-45 cursor-not-allowed'
+                              : time === slot.value
+                                ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-transparent shadow-sm cursor-pointer'
+                                : 'bg-[var(--bg-fill)] text-[var(--text-secondary)] border-[var(--divider)] hover:bg-[var(--bg-fill-hover)] hover:text-[var(--text-primary)] cursor-pointer'
+                          }`}
+                        >
+                          {slot.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

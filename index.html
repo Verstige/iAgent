@@ -32,20 +32,47 @@
     <link rel="apple-touch-startup-image" href="/brand/splash/iphone-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
 
     <style>
-      html.dark, html.dark body { background-color: #000000; }
-      html:not(.dark), html:not(.dark) body { background-color: #f5f5f7; }
+      html.dark, html.dark body { background-color: #000000; color-scheme: dark; }
+      html.theme-white, html.theme-white body, html:not(.dark), html:not(.dark) body { background-color: #ffffff; color-scheme: light; }
     </style>
     <script>
       (function () {
         try {
           var raw = localStorage.getItem('iagent_settings_v1');
           var parsed = raw ? JSON.parse(raw) : null;
-          var isDark = !parsed || parsed.appearance !== 'light';
-          document.documentElement.classList.toggle('dark', isDark);
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#000000' : '#f5f5f7');
+          var stored = parsed && parsed.appearance;
+          var pref =
+            stored === 'standard' || stored === 'black' || stored === 'white' || stored === 'system'
+              ? stored
+              : stored === 'dark'
+              ? 'standard'
+              : stored === 'light'
+              ? 'white'
+              : 'system';
+          var systemDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = pref === 'system' ? (systemDark ? 'standard' : 'white') : pref;
+          var isDark = theme !== 'white';
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.classList.toggle('theme-standard', theme === 'standard');
+          root.classList.toggle('theme-black', theme === 'black');
+          root.classList.toggle('theme-white', theme === 'white');
+          root.dataset.theme = theme;
+          root.dataset.themePreference = pref;
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]:not([media])');
+          if (meta) meta.setAttribute('content', isDark ? '#000000' : '#ffffff');
+          var appleMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+          if (appleMeta) appleMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
         } catch (e) {
-          document.documentElement.classList.add('dark');
+          var fallbackDark =
+            !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var root = document.documentElement;
+          root.classList.toggle('dark', fallbackDark);
+          root.classList.toggle('theme-standard', fallbackDark);
+          root.classList.toggle('theme-black', false);
+          root.classList.toggle('theme-white', !fallbackDark);
         }
       })();
     </script>

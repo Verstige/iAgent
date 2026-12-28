@@ -44,7 +44,9 @@ export type AppTab =
   | 'admin'
   | 'ai_outreach';
 
-export type AppearanceMode = 'light' | 'dark';
+export type ThemeId = 'standard' | 'black' | 'white';
+
+export type AppearanceMode = ThemeId | 'system' | 'light' | 'dark';
 
 export type WalkthroughMode = 'agent' | 'diy';
 

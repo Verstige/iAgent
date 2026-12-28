@@ -1654,7 +1654,7 @@ export function ChatView({
           ) : (
             <>
               {/* Channel Header — spacious & readable on iPhone */}
-              <header className="px-2.5 md:px-5 pb-2.5 pt-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.75rem))] md:py-3 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0 bg-[var(--glass-bg-elevated)] md:bg-[var(--glass-bg)] backdrop-blur-md">
+              <header className="px-2.5 md:px-5 pb-2.5 mobile-chat-header md:py-3 border-b border-[var(--divider)] flex items-center justify-between gap-2 shrink-0 bg-[var(--bg-base)] md:bg-[var(--glass-bg)] md:backdrop-blur-md">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <button
                     type="button"

@@ -285,7 +285,7 @@ export function AdminView({
       </div>
 
       {error ? (
-        <GlassCard className="p-4 border-rose-500/35 bg-rose-500/12 text-rose-500 text-[13px] font-medium">
+        <GlassCard className="p-4 border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger)] text-[13px] font-medium">
           {error}
         </GlassCard>
       ) : null}
@@ -295,7 +295,7 @@ export function AdminView({
         <GlassCard variant="strong" className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Applications</p>
           <p className="text-2xl font-bold mt-1">{applications.length}</p>
-          <p className="text-[12px] text-amber-500 font-semibold mt-0.5">{newAppsCount} new</p>
+          <p className="text-[12px] text-[var(--status-warn)] font-semibold mt-0.5">{newAppsCount} new</p>
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Total Accounts</p>
@@ -304,11 +304,11 @@ export function AdminView({
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">In Onboarding</p>
-          <p className="text-2xl font-bold mt-1 text-amber-500">{inOnboardingCount}</p>
+          <p className="text-2xl font-bold mt-1 text-[var(--status-warn)]">{inOnboardingCount}</p>
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Active Producers</p>
-          <p className="text-2xl font-bold mt-1 text-emerald-500">{activeCount}</p>
+          <p className="text-2xl font-bold mt-1 text-[var(--status-ok)]">{activeCount}</p>
         </GlassCard>
         <GlassCard className="p-4 col-span-2 lg:col-span-1">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Total Agency AP</p>
@@ -576,7 +576,7 @@ export function AdminView({
                 Every agency under your platform with member counts, custom comp/goals, and Discord server status.
               </p>
             </div>
-            <span className="text-xs font-semibold text-emerald-400">
+            <span className="text-xs font-semibold text-[var(--status-ok)]">
               {agenciesList.filter((a) => a.discordConnected).length} / {agenciesList.length} Discord Connected
             </span>
           </div>
@@ -594,11 +594,11 @@ export function AdminView({
               </thead>
               <tbody className="divide-y divide-[var(--divider)]">
                 {agenciesList.map((a) => (
-                  <tr key={a.agencyKey} className="hover:bg-white/[0.03]">
+                  <tr key={a.agencyKey} className="hover:bg-[var(--bg-fill)]">
                     <td className="py-2.5 px-3 font-semibold">
                       {a.agencyName}
                       {a.isCustomized ? (
-                        <span className="ml-2 text-[12px] uppercase font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                        <span className="ml-2 text-[12px] uppercase font-bold px-1.5 py-0.5 rounded-full bg-[var(--status-ok-bg)] text-[var(--status-ok)]">
                           Custom
                         </span>
                       ) : null}
@@ -611,7 +611,7 @@ export function AdminView({
                     <td className="py-2.5 px-3 tabular-nums">{formatCurrency(a.monthlyTeamApGoal)}</td>
                     <td className="py-2.5 px-3">
                       {a.discordConnected ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[12px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--status-ok-bg)] text-[var(--status-ok)] text-[12px] font-bold">
                           Connected{a.discordServerName ? ` · ${a.discordServerName}` : ''}
                         </span>
                       ) : (
@@ -638,7 +638,7 @@ export function AdminView({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <GlassCard className="p-4">
               <p className="text-[12px] font-semibold text-[var(--text-muted)]">Est. Monthly Revenue</p>
-              <p className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
+              <p className="text-2xl font-bold text-[var(--status-ok)] mt-1 tabular-nums">
                 {formatCurrency(
                   customers
                     .filter((c) => c.isPaid && c.status === 'active')
@@ -654,7 +654,7 @@ export function AdminView({
             </GlassCard>
             <GlassCard className="p-4">
               <p className="text-[12px] font-semibold text-[var(--text-muted)]">Active Overrides</p>
-              <p className="text-2xl font-bold text-amber-500 mt-1 tabular-nums">
+              <p className="text-2xl font-bold text-[var(--status-warn)] mt-1 tabular-nums">
                 {activeOverrideCount}
               </p>
             </GlassCard>

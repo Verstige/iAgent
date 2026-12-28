@@ -113,7 +113,7 @@ export function BestFitModal({
       />
 
       {/* Frosted Liquid Glass Modal */}
-      <div className="relative z-10 w-full max-w-[680px] max-h-[92vh] overflow-y-auto rounded-[32px] border border-white/25 dark:border-white/14 bg-white/78 dark:bg-[#0b0d12]/80 backdrop-blur-3xl shadow-[0_32px_90px_rgba(0,0,0,0.55)] p-5 sm:p-7 flex flex-col gap-5 animate-in">
+      <div className="relative z-10 w-full max-w-[680px] max-h-[92vh] overflow-y-auto rounded-[32px] glass-elevated border border-[var(--glass-border-outer)] p-5 sm:p-7 flex flex-col gap-5 animate-in">
         {/* Carrier accent ambient glow */}
         <div
           className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-25 dark:opacity-22"

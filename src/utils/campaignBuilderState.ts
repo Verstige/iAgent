@@ -626,11 +626,13 @@ export function templateToGraph(templateId: string): BuilderGraph {
 
 const AUTOSAVE_PREFIX = 'iagent_campaign_builder_draft_v1_';
 
-export function saveDraftGraph(key: string, graph: BuilderGraph): void {
+export function saveDraftGraph(key: string, graph: BuilderGraph): boolean {
   try {
     localStorage.setItem(`${AUTOSAVE_PREFIX}${key}`, JSON.stringify(graph));
+    return true;
   } catch {
-    // Ignore storage errors
+    return false;
+    // Storage may be full or unavailable
   }
 }
 

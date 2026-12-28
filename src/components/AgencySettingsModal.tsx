@@ -128,11 +128,11 @@ export function AgencySettingsModal({
       aria-modal="true"
       aria-label="Customize agency commissions and goals"
     >
-      <GlassCard variant="strong" className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-white/15">
+      <GlassCard variant="strong" className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-[var(--glass-border-outer)]">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 p-5 border-b border-white/10">
+        <div className="flex items-start justify-between gap-3 p-5 border-b border-[var(--divider)]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)] text-[var(--status-ok)] flex items-center justify-center shrink-0">
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
@@ -171,8 +171,8 @@ export function AgencySettingsModal({
                 onClick={() => setTab(item.id)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
                   active
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'bg-white/5 border border-white/10 text-[var(--text-secondary)] hover:text-white'
+                    ? 'primary-glass-btn'
+                    : 'bg-[var(--bg-fill)] border border-[var(--divider)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -185,12 +185,12 @@ export function AgencySettingsModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {error ? (
-            <div className="rounded-xl p-3 text-xs font-medium bg-rose-500/15 border border-rose-500/30 text-rose-400">
+            <div className="rounded-xl p-3 text-xs font-medium bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger)]">
               {error}
             </div>
           ) : null}
           {notice ? (
-            <div className="rounded-xl p-3 text-xs font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+            <div className="rounded-xl p-3 text-xs font-medium bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)] text-[var(--status-ok)]">
               {notice}
             </div>
           ) : null}
@@ -347,7 +347,7 @@ export function AgencySettingsModal({
                   {gridRows.map((row, idx) => (
                     <div
                       key={`${row.level}-${idx}`}
-                      className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white/[0.03] border border-white/10"
+                      className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-[var(--bg-fill)] border border-[var(--divider)]"
                     >
                       <input
                         type="number"
@@ -406,7 +406,7 @@ export function AgencySettingsModal({
                       <button
                         type="button"
                         onClick={() => setGridRows((prev) => prev.filter((_, i) => i !== idx))}
-                        className="col-span-1 flex items-center justify-center p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                        className="col-span-1 flex items-center justify-center p-1.5 rounded-lg text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                         aria-label="Remove tier"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -437,7 +437,7 @@ export function AgencySettingsModal({
               {bonusRows.map((row, idx) => (
                 <div
                   key={`${row.volumeIP}-${idx}`}
-                  className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white/[0.03] border border-white/10"
+                  className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-[var(--bg-fill)] border border-[var(--divider)]"
                 >
                   <input
                     type="number"
@@ -478,7 +478,7 @@ export function AgencySettingsModal({
                   <button
                     type="button"
                     onClick={() => setBonusRows((prev) => prev.filter((_, i) => i !== idx))}
-                    className="col-span-1 flex items-center justify-center p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                    className="col-span-1 flex items-center justify-center p-1.5 rounded-lg text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                     aria-label="Remove bonus tier"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -489,8 +489,8 @@ export function AgencySettingsModal({
           ) : null}
           {tab === 'discord' ? (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/25 p-3.5 text-xs text-indigo-100/90 space-y-1">
-                <p className="font-bold text-indigo-300">Connect your own agency Discord server</p>
+              <div className="rounded-2xl bg-[var(--bg-fill)] border border-[var(--divider)] p-3.5 text-xs space-y-1">
+                <p className="font-bold text-indigo-700 dark:text-indigo-300">Connect your own agency Discord server</p>
                 <p className="text-[var(--text-secondary)]">
                   When connected, all <strong>Post Win to Discord</strong>, <strong>Leaderboard</strong>, and{' '}
                   <strong>Huddle</strong> buttons from your team route exclusively to your server under your agency name.
@@ -541,7 +541,7 @@ export function AgencySettingsModal({
                     type="button"
                     disabled={testingDiscord}
                     onClick={() => void testDiscord()}
-                    className="glass-btn rounded-xl px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer border border-emerald-400/30 text-emerald-300"
+                    className="glass-btn rounded-xl px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer border border-[var(--status-ok-border)] text-[var(--status-ok)]"
                   >
                     <Send className="w-3.5 h-3.5" /> {testingDiscord ? 'Sending…' : 'Send Test'}
                   </button>
@@ -582,7 +582,7 @@ export function AgencySettingsModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-t border-white/10 bg-black/20">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-t border-[var(--divider)] bg-[var(--glass-bg-subtle)]">
           <button
             type="button"
             disabled={saving}

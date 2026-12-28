@@ -180,7 +180,7 @@ export function AdminSecurityFlagsPanel({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Open Flags</p>
-          <p className="text-2xl font-bold mt-1 text-rose-500">{summary.open}</p>
+          <p className="text-2xl font-bold mt-1 text-[var(--status-danger)]">{summary.open}</p>
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Critical Open</p>
@@ -188,7 +188,7 @@ export function AdminSecurityFlagsPanel({
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Escalated</p>
-          <p className="text-2xl font-bold mt-1 text-amber-500">{summary.escalated}</p>
+          <p className="text-2xl font-bold mt-1 text-[var(--status-warn)]">{summary.escalated}</p>
         </GlassCard>
         <GlassCard className="p-4">
           <p className="text-[12px] font-semibold text-[var(--text-muted)]">Last 24h</p>

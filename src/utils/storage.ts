@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, DEMO_CLIENTS, DEMO_TASKS, DEMO_TEAM } from '../data/seedData';
 import type { AgentSettings, CrmClient, CrmTask, TeamMember } from '../types';
+import { normalizeAppearance } from './theme';
 
 const KEYS = {
   clients: 'iagent_clients_v1',
@@ -66,7 +67,11 @@ export function saveTeam(team: TeamMember[]) {
 export function loadSettings(): AgentSettings {
   const existing = localStorage.getItem(KEYS.settings);
   if (existing === null) return DEFAULT_SETTINGS;
-  return { ...DEFAULT_SETTINGS, ...safeParse<Partial<AgentSettings>>(existing, {}) };
+  const merged = { ...DEFAULT_SETTINGS, ...safeParse<Partial<AgentSettings>>(existing, {}) };
+  return {
+    ...merged,
+    appearance: normalizeAppearance(merged.appearance),
+  };
 }
 
 export function saveSettings(settings: AgentSettings) {

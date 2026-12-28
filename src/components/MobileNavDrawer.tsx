@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Compass,
   Grid2x2,
+  Layers,
   Moon,
   Settings,
   Sun,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppTab, AppearanceMode, TeamMember } from '../types';
+import { cycleTheme, getThemeLabel, resolveTheme } from '../utils/theme';
 
 export interface MobileNavItem {
   id: AppTab;
@@ -109,7 +111,7 @@ export function MobileNavDrawer({
             <Grid2x2 className="w-4 h-4 text-[var(--text-secondary)]" />
             <span>Menu</span>
             {openDueCount > 0 || chatUnreadCount > 0 ? (
-              <span className="w-2 h-2 rounded-full bg-[var(--status-danger)]" />
+              <span className="w-2 h-2 rounded-full bg-[var(--badge-danger-bg)]" />
             ) : null}
           </button>
         ) : (
@@ -133,7 +135,7 @@ export function MobileNavDrawer({
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2 : 1.75} />
                   <span>{shortLabel(id, label)}</span>
                   {id === 'chat' && chatUnreadCount > 0 && !active ? (
-                    <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[10.5px] font-bold flex items-center justify-center tabular-nums leading-none">
+                    <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--badge-danger-bg)] text-[var(--badge-danger-fg)] text-[10.5px] font-bold flex items-center justify-center tabular-nums leading-none antialiased">
                       {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
                     </span>
                   ) : null}
@@ -152,7 +154,7 @@ export function MobileNavDrawer({
               <Grid2x2 className="w-[18px] h-[18px] text-[var(--text-secondary)]" />
               <span>More</span>
               {openDueCount > 0 ? (
-                <span className="w-2 h-2 rounded-full bg-[var(--status-danger)] shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-[var(--badge-danger-bg)] shrink-0" />
               ) : null}
             </button>
 
@@ -278,7 +280,7 @@ export function MobileNavDrawer({
                                 Pro
                               </span>
                             ) : id === 'tasks' && openDueCount > 0 ? (
-                              <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--status-danger)] text-white text-[12px] font-semibold flex items-center justify-center tabular-nums">
+                              <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--badge-danger-bg)] text-[var(--badge-danger-fg)] text-[12px] font-bold flex items-center justify-center tabular-nums antialiased">
                                 {openDueCount > 9 ? '9+' : openDueCount}
                               </span>
                             ) : id === 'chat' && chatUnreadCount > 0 ? (
@@ -308,14 +310,20 @@ export function MobileNavDrawer({
                 type="button"
                 onClick={onToggleAppearance}
                 className="glass-btn rounded-[14px] h-11 px-2 text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                aria-label={`Theme: ${getThemeLabel(appearance)}. Switch to ${getThemeLabel(cycleTheme(appearance))}`}
+                title={`Theme: ${getThemeLabel(appearance)} → ${getThemeLabel(cycleTheme(appearance))}`}
               >
-                {appearance === 'light' ? (
+                {resolveTheme(appearance) === 'white' ? (
                   <>
-                    <Moon className="w-4 h-4" /> Dark
+                    <Sun className="w-4 h-4" /> White
+                  </>
+                ) : resolveTheme(appearance) === 'black' ? (
+                  <>
+                    <Moon className="w-4 h-4" /> Black
                   </>
                 ) : (
                   <>
-                    <Sun className="w-4 h-4" /> Light
+                    <Layers className="w-4 h-4" /> Standard
                   </>
                 )}
               </button>

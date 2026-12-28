@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bot,
   Compass,
+  Layers,
   Lock,
   Moon,
   Pill,
@@ -12,6 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { api, type AuthUser } from '../services/api';
+import type { AppearanceMode } from '../types';
+import { cycleTheme, getThemeLabel, resolveTheme } from '../utils/theme';
 import { ApplicationModal } from './ApplicationModal';
 import { ComparisonSection } from './ComparisonSection';
 import { GlassCard, ListGroup } from './GlassUI';
@@ -25,12 +28,15 @@ export function LandingView({
   onAuthenticated,
   onEnterDemo,
 }: {
-  appearance: 'light' | 'dark';
+  appearance: AppearanceMode;
   onToggleAppearance: () => void;
   cloudAvailable: boolean;
   onAuthenticated: (user: AuthUser) => void;
   onEnterDemo: () => void;
 }) {
+  const activeTheme = resolveTheme(appearance);
+  const themeLabel = getThemeLabel(appearance);
+  const nextThemeLabel = getThemeLabel(cycleTheme(appearance));
   const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('invite') || params.get('ref') ? 'signup' : null;
@@ -90,9 +96,16 @@ export function LandingView({
               type="button"
               onClick={onToggleAppearance}
               className="w-11 h-11 md:w-9 md:h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
-              aria-label="Toggle theme"
+              aria-label={`Theme: ${themeLabel}. Switch to ${nextThemeLabel}`}
+              title={`Theme: ${themeLabel} → ${nextThemeLabel}`}
             >
-              {appearance === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              {activeTheme === 'white' ? (
+                <Sun className="w-4 h-4" />
+              ) : activeTheme === 'black' ? (
+                <Moon className="w-4 h-4" />
+              ) : (
+                <Layers className="w-4 h-4" />
+              )}
             </button>
             <button
               type="button"
@@ -112,7 +125,7 @@ export function LandingView({
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-[1160px] w-full mx-auto px-4 md:px-8 pt-[calc(6.75rem+env(safe-area-inset-top))] md:pt-36 pb-[calc(5rem+env(safe-area-inset-bottom))] flex flex-col gap-24 md:gap-28">
+      <main className="relative z-10 flex-1 max-w-[1160px] w-full mx-auto px-4 md:px-8 pt-[calc(8.5rem+env(safe-area-inset-top,0px))] md:pt-36 pb-[calc(5rem+env(safe-area-inset-bottom))] flex flex-col gap-24 md:gap-28">
         {/* Hero */}
         <section className="flex flex-col items-center text-center gap-6">
           <p className="text-[13px] font-medium text-[var(--text-muted)]">

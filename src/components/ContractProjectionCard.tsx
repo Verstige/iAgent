@@ -163,7 +163,7 @@ export function ContractProjectionCard({
           <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Total Paid In
           </p>
-          <p className="text-xl sm:text-2xl font-bold tabular-nums text-amber-500">
+          <p className="text-xl sm:text-2xl font-bold tabular-nums text-[var(--status-warn)]">
             {formatCurrency(active.paidIn)}
           </p>
           <p className="text-[12px] text-[var(--text-muted)]">${monthlyBudget}/mo × {safeYr * 12}</p>
@@ -207,8 +207,8 @@ export function ContractProjectionCard({
         <path d={path((p) => p.cashValue)} fill="none" stroke="#10b981" strokeWidth="2.8" strokeLinecap="round" />
 
         <line x1={xAt(safeYr)} x2={xAt(safeYr)} y1={padT} y2={padT + cH} stroke="currentColor" strokeOpacity="0.3" strokeDasharray="3 3" />
-        <circle cx={xAt(safeYr)} cy={yAt(active.cashValue)} r="5.5" fill="#10b981" stroke="#fff" strokeWidth="2" />
-        <circle cx={xAt(safeYr)} cy={yAt(active.paidIn)} r="4.5" fill="#f59e0b" stroke="#fff" strokeWidth="1.5" />
+        <circle cx={xAt(safeYr)} cy={yAt(active.cashValue)} r="5.5" fill="#10b981" stroke="var(--bg-elevated)" strokeWidth="2" />
+        <circle cx={xAt(safeYr)} cy={yAt(active.paidIn)} r="4.5" fill="#f59e0b" stroke="var(--bg-elevated)" strokeWidth="1.5" />
       </svg>
 
       <input

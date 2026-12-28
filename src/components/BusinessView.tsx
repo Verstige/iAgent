@@ -230,7 +230,7 @@ export function BusinessView({
             <button
               type="button"
               onClick={() => setShowAgencySettings(true)}
-              className="glass-btn rounded-full px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-emerald-400/30 text-emerald-300"
+              className="glass-btn rounded-full px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-[var(--status-ok-border)] text-[var(--status-ok)]"
             >
               <SlidersHorizontal className="w-4 h-4" /> Customize Agency
             </button>
@@ -775,10 +775,10 @@ export function BusinessView({
       <GlassCard variant="subtle" className="p-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[13px] font-bold">
-            <Target className="w-4 h-4 text-emerald-400" />
+            <Target className="w-4 h-4 text-[var(--status-ok)]" />
             <span>{activeUser.agencyName || 'Agency'} Goals</span>
             {agencyCustomized ? (
-              <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+              <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--status-ok-bg)] text-[var(--status-ok)] border border-[var(--status-ok-border)]">
                 Custom
               </span>
             ) : null}
@@ -807,10 +807,10 @@ export function BusinessView({
           ].map((g) => {
             const pct = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
             return (
-              <div key={g.label} className="rounded-2xl bg-white/[0.03] border border-white/10 p-3">
+              <div key={g.label} className="rounded-2xl bg-[var(--bg-fill)] border border-[var(--divider)] p-3">
                 <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
                   <span>{g.label}</span>
-                  <span className="font-bold text-emerald-400 tabular-nums">{pct}%</span>
+                  <span className="font-bold text-[var(--status-ok)] tabular-nums">{pct}%</span>
                 </div>
                 <p className="text-[15px] font-bold tabular-nums mt-1">
                   {formatCurrency(g.current)}{' '}
@@ -818,7 +818,7 @@ export function BusinessView({
                     / {formatCurrency(g.target)}
                   </span>
                 </p>
-                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mt-2">
+                <div className="h-1.5 rounded-full bg-[var(--bg-fill-hover)] overflow-hidden mt-2">
                   <div
                     className="h-full rounded-full bg-[var(--accent)] transition-all"
                     style={{ width: `${pct}%` }}
@@ -829,7 +829,7 @@ export function BusinessView({
           })}
         </div>
         {agencyConfig.customNote ? (
-          <p className="text-[12px] text-emerald-200/90 bg-emerald-500/10 border border-emerald-400/20 rounded-xl px-3 py-2">
+          <p className="text-[12px] text-[var(--status-ok)] bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)] rounded-xl px-3 py-2">
             {agencyConfig.customNote}
           </p>
         ) : null}
@@ -929,7 +929,7 @@ function AddMemberModal({
 
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/35 dark:bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <form
         onSubmit={submit}
         className="relative z-10 w-full max-w-[460px] glass-elevated rounded-[28px] p-6 flex flex-col gap-4 animate-in"

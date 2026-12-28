@@ -78,7 +78,7 @@ export function OverridesModal({
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-[760px] max-h-[92vh] overflow-y-auto rounded-[32px] border border-white/25 dark:border-white/14 bg-white/82 dark:bg-[#080a10]/85 backdrop-blur-3xl shadow-[0_36px_100px_rgba(0,0,0,0.62)] p-5 sm:p-7 flex flex-col gap-5 animate-in">
+      <div className="relative z-10 w-full max-w-[760px] max-h-[92vh] overflow-y-auto rounded-[32px] glass-elevated border border-[var(--glass-border-outer)] p-5 sm:p-7 flex flex-col gap-5 animate-in">
         <div
           className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none blur-3xl opacity-20 bg-purple-500"
           aria-hidden="true"

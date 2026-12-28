@@ -117,12 +117,37 @@ test('server headers and app registration configure PWA correctly', () => {
 test('mobile header clears Dynamic Island in standalone PWA and dashboard omits top Gmail widget', () => {
   const app = readText('src/App.tsx');
   assert.match(app, /mobile-app-header/);
+  assert.match(app, /mobile-safe-top/);
   assert.doesNotMatch(app, /pt-\[max\(0\.875rem,env\(safe-area-inset-top\)\)\]/);
 
   const css = readText('src/index.css');
-  assert.match(css, /\.mobile-app-header\s*\{[\s\S]*calc\(env\(safe-area-inset-top,\s*0px\)\s*\+/);
+  assert.match(css, /\.mobile-app-header\s*\{[\s\S]*background:\s*var\(--bg-base\);/);
+  assert.match(css, /calc\(env\(safe-area-inset-top,\s*0px\)\s*\+\s*2rem\)/);
   assert.match(css, /@supports\s*\(-webkit-touch-callout:\s*none\)/);
-  assert.match(css, /@media\s*\(display-mode:\s*standalone\)\s*and\s*\(min-height:\s*812px\)/);
+  assert.match(css, /@media\s*\(display-mode:\s*standalone\)\s*and\s*\(min-height:\s*812px\)\s*and\s*\(max-width:\s*767px\)/);
+  assert.match(css, /max\(5\.5rem,\s*calc\(env\(safe-area-inset-top,\s*0px\)\s*\+\s*2rem\)\)/);
+  assert.match(css, /html:not\(\.dark\)\s+body::before\s*\{[\s\S]*z-index:\s*90;/);
+  assert.match(css, /--badge-danger-bg:\s*#d92d20;/);
+  assert.match(css, /--badge-danger-bg:\s*#e02424;/);
+
+  const notif = readText('src/components/NotificationCenter.tsx');
+  assert.match(notif, /bg-\[var\(--badge-danger-bg\)\]/);
+  assert.match(notif, /text-\[var\(--badge-danger-fg\)\]/);
+  assert.match(notif, /mobile-panel-header/);
+  assert.doesNotMatch(notif, /-top-1 -right-1/);
+
+  const glass = readText('src/components/GlassUI.tsx');
+  assert.match(glass, /mobile-toast-top/);
+  assert.match(css, /\.mobile-toast-top\s*\{[\s\S]*max\(9rem,\s*calc\(env\(safe-area-inset-top,\s*0px\)\s*\+\s*5\.5rem\)\)/);
+
+  const chat = readText('src/components/ChatView.tsx');
+  assert.match(chat, /mobile-chat-header/);
+
+  const assistant = readText('src/components/AssistantSheet.tsx');
+  assert.match(assistant, /mobile-panel-header/);
+
+  const nav = readText('src/components/MobileNavDrawer.tsx');
+  assert.match(nav, /bg-\[var\(--badge-danger-bg\)\]/);
 
   const home = readText('src/components/HomeView.tsx');
   assert.doesNotMatch(home, /GmailConnectCard/);

@@ -586,7 +586,7 @@ export function DemographicsHeroBuilder({
                   <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]" />
                   Coverage Benefit
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--status-warn)]">
                   <span className="w-3 border-t-2 border-dashed border-amber-500" />
                   Monthly Payments Paid
                 </span>
@@ -646,7 +646,7 @@ export function DemographicsHeroBuilder({
               <div>
                 <div className="flex justify-between text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   <span>Monthly Budget</span>
-                  <span className="text-emerald-500 tabular-nums">${monthlyBudget}/mo</span>
+                  <span className="text-[var(--status-ok)] tabular-nums">${monthlyBudget}/mo</span>
                 </div>
                 <input
                   type="range"
@@ -777,8 +777,8 @@ export function DemographicsHeroBuilder({
                     incomePct <= 6
                       ? 'text-emerald-500 dark:text-emerald-400'
                       : incomePct <= 10
-                      ? 'text-amber-500'
-                      : 'text-rose-500'
+                      ? 'text-[var(--status-warn)]'
+                      : 'text-[var(--status-danger)]'
                   }`}
                 >
                   {incomePct.toFixed(1)}%

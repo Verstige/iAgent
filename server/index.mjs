@@ -657,9 +657,17 @@ app.patch('/api/me', requireDb, requireAuth, async (req, res) => {
     req.body?.agencyName !== undefined ? String(req.body.agencyName).trim() : req.user.agencyName;
   const phone = req.body?.phone !== undefined ? String(req.body.phone).trim() : req.user.phone;
   const npn = req.body?.npn !== undefined ? String(req.body.npn).trim() : req.user.npn;
+  const rawAppearance = req.body?.appearance;
   const appearance =
-    req.body?.appearance === 'light' || req.body?.appearance === 'dark'
-      ? req.body.appearance
+    rawAppearance === 'standard' ||
+    rawAppearance === 'black' ||
+    rawAppearance === 'white' ||
+    rawAppearance === 'system'
+      ? rawAppearance
+      : rawAppearance === 'dark'
+      ? 'standard'
+      : rawAppearance === 'light'
+      ? 'white'
       : req.user.appearance;
   const defaultMode =
     req.body?.defaultMode === 'agent' || req.body?.defaultMode === 'diy'

@@ -1380,56 +1380,56 @@ function ClientDetailDrawer({
               </div>
 
               {showDiscordModal ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md">
-                  <div className="w-full max-w-md rounded-3xl border border-emerald-400/25 bg-[#071410] p-5 text-white shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/65 p-4 backdrop-blur-md">
+                  <div className="w-full max-w-md rounded-3xl glass-elevated border border-[var(--glass-border-outer)] p-5 text-[var(--text-primary)] shadow-2xl">
                     <div className="mb-3 flex items-center justify-between">
                       <h3 className="text-base font-bold">Post Production Win to Discord</h3>
                       <button
                         type="button"
                         onClick={() => setShowDiscordModal(false)}
-                        className="rounded-full bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
+                        className="rounded-full bg-[var(--bg-fill)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-fill-hover)] cursor-pointer"
                       >
                         ✕
                       </button>
                     </div>
-                    <p className="mb-3 text-xs text-white/60">
+                    <p className="mb-3 text-xs text-[var(--text-muted)]">
                       Client-safe card for <strong>Vithena Financial</strong> — zero PII is sent.
                     </p>
                     <div className="space-y-2.5 text-xs">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Carrier</label>
+                          <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Carrier</label>
                           <input
                             value={discordForm.carrier}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, carrier: e.target.value }))}
-                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                            className="glass-input !rounded-xl !px-3 !py-2 !text-xs"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Product</label>
+                          <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Product</label>
                           <input
                             value={discordForm.product}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, product: e.target.value }))}
-                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                            className="glass-input !rounded-xl !px-3 !py-2 !text-xs"
                           />
                         </div>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Monthly ($)</label>
+                          <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Monthly ($)</label>
                           <input
                             type="number"
                             value={discordForm.monthlyPremium}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, monthlyPremium: e.target.value }))}
-                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                            className="glass-input !rounded-xl !px-3 !py-2 !text-xs"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[12px] font-semibold opacity-70">Status</label>
+                          <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Status</label>
                           <select
                             value={discordForm.status}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, status: e.target.value }))}
-                            className="w-full rounded-xl border border-white/15 bg-slate-900 px-2 py-2 text-xs text-white"
+                            className="glass-input !rounded-xl !px-2 !py-2 !text-xs"
                           >
                             <option value="Approved">Approved</option>
                             <option value="Submitted">Submitted</option>
@@ -1437,16 +1437,16 @@ function ClientDetailDrawer({
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-[12px] font-semibold opacity-70">State</label>
+                          <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">State</label>
                           <input
                             value={discordForm.state}
                             onChange={(e) => setDiscordForm((f) => ({ ...f, state: e.target.value.toUpperCase().slice(0, 2) }))}
                             placeholder="MD"
-                            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white"
+                            className="glass-input !rounded-xl !px-3 !py-2 !text-xs"
                           />
                         </div>
                       </div>
-                      <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-emerald-300 font-semibold">
+                      <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-2 text-[var(--status-ok)] font-semibold">
                         Annualized Premium (AP): ${Math.round((Number(discordForm.monthlyPremium) || 0) * 12).toLocaleString()}
                       </div>
                     </div>
@@ -1454,7 +1454,7 @@ function ClientDetailDrawer({
                       <button
                         type="button"
                         onClick={() => setShowDiscordModal(false)}
-                        className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold hover:bg-white/10"
+                        className="glass-btn rounded-full px-4 py-2 text-xs font-semibold cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -1488,7 +1488,7 @@ function ClientDetailDrawer({
                             setDiscordSending(false);
                           }
                         }}
-                        className="rounded-full bg-emerald-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                        className="primary-glass-btn rounded-full px-5 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
                         {discordSending ? 'Posting…' : 'Post to Discord'}
                       </button>
@@ -1932,7 +1932,7 @@ function NewClientModal({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/35 dark:bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <form
         onSubmit={submit}
         className="relative z-10 w-full max-w-[460px] glass-elevated rounded-[28px] p-6 flex flex-col gap-4 animate-in"

@@ -107,6 +107,8 @@ export function CampaignDragBuilder({
   const reducedMotion = usePrefersReducedMotion();
 
   const resolveInitialGraph = (): BuilderGraph => {
+    const saved = loadDraftGraph(draftKey);
+    if (saved) return saved;
     if (initialGraph) return initialGraph;
     if (initialCampaign) {
       return dripStepsToGraph(
@@ -117,8 +119,6 @@ export function CampaignDragBuilder({
         initialCampaign.active !== false
       );
     }
-    const saved = loadDraftGraph(draftKey);
-    if (saved && saved.nodes.length > 0) return saved;
     return templateToGraph(PRESET_WORKFLOW_TEMPLATES[0].id);
   };
 
@@ -223,7 +223,11 @@ export function CampaignDragBuilder({
     }
     setAutosaveStatus('saving');
     const timer = window.setTimeout(() => {
-      saveDraftGraph(draftKey, graph);
+      if (!saveDraftGraph(draftKey, graph)) {
+        setAutosaveStatus('idle');
+        setAutosaveLabel('Autosave unavailable — save before closing');
+        return;
+      }
       setAutosaveStatus('saved');
       const now = new Date();
       setAutosaveLabel(
