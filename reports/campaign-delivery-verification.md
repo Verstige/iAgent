@@ -1,0 +1,15 @@
+# Scheduled campaign delivery verification — 2026-12-27
+
+Root cause: drip save persisted JSON steps only; enrollment inserted a record/incremented metrics but no drip worker consumed it. Automation delay jobs are separate. Missing provider credentials could previously produce simulated success.
+
+Implemented durable PostgreSQL step queue, UTC elapsed-day offsets, recipient local 09:00–19:00 guard, campaign schedule window, transactional claims/row locks, ordered steps, pause/cancel recheck, fresh consent/DNC check, bounded exponential retry for explicit rate-limit rejection, and unknown outcomes that require reconciliation rather than automatic resend. Steps are unique per enrollment/index. Duplicate active enrollments select only the earliest enrollment. Customer consentToContact=true and a known timezone are required. Live campaign delivery is disabled by default and explicitly enabled after channel self-tests.
+
+Twilio credentials are per-user, encrypted with AES-256-GCM, with owned-number validation and personal test-recipient verification through Twilio Verified Caller IDs. SMS and AI voice self-tests must reach delivered/completed before readiness. Calls use the existing OpenAI realtime Twilio bridge. Gmail uses the per-user Composio adapter and its exact-connection own-inbox self-test gate. No shared account fallback. Twilio statuses are polled; Gmail sent is an acknowledgement, not proof of recipient delivery.
+
+Worker starts inside the persistent Railway web process; no separate cron required. Heartbeat API, public application health failure on stale heartbeat, UI status and watchdog error logs expose stalls. Delivery records contain provider IDs/statuses; logs omit customer content and credentials.
+
+Proof: `node --test server/tests/dripDelivery.test.mjs` passes 10 mocked tests (see campaign-delivery-tests.txt), including SMS/email/call acknowledgement, stable idempotency key, opt-out, DST boundaries, worker acknowledgement persistence, repeat tick without resend, pause/cancel, safe retry/backoff, and uncertain-outcome handling. These use mocked storage/provider interfaces, not a real PostgreSQL concurrency test. Full server suite: 84 passed, 0 failed (campaign-delivery-all-tests.txt). Production build and lint passed; lint has pre-existing inbox/calendar effect warnings and build has a bundle-size warning.
+
+Production inspection found a separate crash: ERR_MODULE_NOT_FOUND for server/composio.mjs, imported by index.mjs before its owning concurrent task committed the file. Coordinated fix with that task. Configured CAMPAIGN_CREDENTIAL_KEY and PUBLIC_APP_URL without printing the key. Gmail COMPOSIO configuration and user channel connections/self-tests remain necessary.
+
+No live SMS, calls, or email were sent during this task. Provider delivery, production queue execution, real database concurrency and full AI-call interaction remain unverified. Unknown provider outcomes are deliberately held, not blindly retried. Gmail recipient delivery receipts are not available from the current adapter.

@@ -1,3 +1,6 @@
+import { initDripDelivery, startDripDelivery } from './dripDelivery.mjs';
+import { initDripProviders, mountDripProviderRoutes, sendDripProvider, reconcileDripProviders } from './dripProviders.mjs';
+import { mountDripDeliveryRoutes } from './dripRoutes.mjs';
 import { mountReviews } from './reviews.mjs';
 import { mountIntake } from './intake.mjs';
 import { initCalendarSyncSchema, mountCalendar } from './calendar.mjs';
@@ -144,6 +147,8 @@ mountBilling(app, pool, requireDb, requireAuth);
 mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit, createStripeMigrationActions());
 mountGhlFeatures(app, pool, requireDb, requireAuth);
 mountCampaigns(app, pool, requireDb, requireAuth);
+mountDripProviderRoutes(app, pool, requireDb, requireAuth);
+mountDripDeliveryRoutes(app, pool, requireDb, requireAuth);
 mountCampaignPresets(app, pool, requireDb, requireAuth);
 mountNotifications(app, pool, requireDb, requireAuth);
 
@@ -377,7 +382,9 @@ app.get('/api/health', async (_req, res) => {
   if (!pool) return res.json({ ok: true, db: false, mode: 'no-db' });
   try {
     await pool.query('SELECT 1');
-    return res.json({ ok: true, db: true });
+    const scheduler = await pool.query(`SELECT heartbeat > NOW()-INTERVAL '2 minutes' AS healthy FROM drip_worker_health WHERE id=1`);
+    if (!scheduler.rows[0]?.healthy) return res.status(503).json({ ok: false, db: true, scheduler: 'stalled' });
+    return res.json({ ok: true, db: true, scheduler: 'healthy' });
   } catch (err) {
     console.error('[health]', err.message);
     return res.status(500).json({ ok: false, db: false });
@@ -1495,6 +1502,13 @@ async function start() {
     await initNotificationSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);
+    if (pool) {
+      await initDripDelivery(pool);
+      await initDripProviders(pool);
+      startDripDelivery(pool, input => sendDripProvider(pool, input));
+      const deliveryPoll = setInterval(() => { reconcileDripProviders(pool).catch(err => console.error("[drip/reconcile]", err.message)); }, 60000);
+      deliveryPoll.unref();
+    }
     const server = app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
     });

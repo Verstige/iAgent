@@ -1,3 +1,4 @@
+import { CampaignDeliveryPanel } from './CampaignDeliveryPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -678,6 +679,7 @@ export function CampaignsView({
         }
       />
 
+      <CampaignDeliveryPanel campaigns={drips} clients={clients} />
       {/* Scrollable Pill Sub-Nav (clean on mobile 390px + desktop) */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Campaigns sections">
         {subTabs.map((t) => {
