@@ -154,10 +154,10 @@
 
 @keyframes cgptLiquidSheen {
   0% {
-    transform: translate3d(-120%, 0, 0);
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
   }
   100% {
-    transform: translate3d(220%, 0, 0);
+    transform: translate3d(260%, 0, 0) skewX(-18deg);
   }
 }
 
@@ -360,26 +360,28 @@ html.dark .cgpt-splash-root {
 .cgpt-card-sheen::after {
   content: "";
   position: absolute;
-  top: -25%;
-  bottom: -25%;
-  width: 46%;
+  top: -30%;
+  bottom: -30%;
+  width: 58%;
   background: linear-gradient(
-    105deg,
+    90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.14) 48%,
-    rgba(255, 255, 255, 0.24) 52%,
+    rgba(255, 255, 255, 0.08) 38%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.08) 62%,
     transparent 100%
   );
-  transform: translate3d(-120%, 0, 0);
-  animation: cgptLiquidSheen 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  animation: cgptLiquidSheen 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 html.dark .cgpt-card-sheen::after {
   background: linear-gradient(
-    105deg,
+    90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.04) 48%,
-    rgba(255, 255, 255, 0.08) 52%,
+    rgba(255, 255, 255, 0.025) 38%,
+    rgba(255, 255, 255, 0.055) 50%,
+    rgba(255, 255, 255, 0.025) 62%,
     transparent 100%
   );
 }

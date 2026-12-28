@@ -541,9 +541,9 @@ export function ChatGptConnectSplash({
         </div>
 
         {/* Calm trust footnote */}
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-[var(--text-muted)] text-center">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11.5px] sm:text-[12px] text-[var(--text-muted)] text-center whitespace-nowrap">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Direct OpenAI sign-in · read-only personal workspace access</span>
+          <span>Direct OpenAI sign-in · read-only access</span>
         </p>
       </div>
     </div>,
