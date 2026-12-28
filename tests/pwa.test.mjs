@@ -110,6 +110,20 @@ test('server headers and app registration configure PWA correctly', () => {
 
   const css = readText('src/index.css');
   assert.match(css, /@media\s*\(display-mode:\s*standalone\)/);
-  assert.match(css, /env\(safe-area-inset-top\)/);
+  assert.match(css, /env\(safe-area-inset-top/);
   assert.match(css, /env\(safe-area-inset-bottom\)/);
+});
+
+test('mobile header clears Dynamic Island in standalone PWA and dashboard omits top Gmail widget', () => {
+  const app = readText('src/App.tsx');
+  assert.match(app, /mobile-app-header/);
+  assert.doesNotMatch(app, /pt-\[max\(0\.875rem,env\(safe-area-inset-top\)\)\]/);
+
+  const css = readText('src/index.css');
+  assert.match(css, /\.mobile-app-header\s*\{[\s\S]*calc\(env\(safe-area-inset-top,\s*0px\)\s*\+/);
+  assert.match(css, /@supports\s*\(-webkit-touch-callout:\s*none\)/);
+  assert.match(css, /@media\s*\(display-mode:\s*standalone\)\s*and\s*\(min-height:\s*812px\)/);
+
+  const home = readText('src/components/HomeView.tsx');
+  assert.doesNotMatch(home, /GmailConnectCard/);
 });

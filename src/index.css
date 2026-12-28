@@ -565,7 +565,26 @@ html.dark .glass-input:focus {
 }
 
 .safe-pt {
-  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-top: max(0.5rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+}
+
+.mobile-app-header {
+  padding-top: max(0.875rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
+}
+
+@media (display-mode: standalone) {
+  .mobile-app-header {
+    padding-top: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.875rem));
+  }
+}
+
+/* Guarantee Dynamic Island / notch clearance in iOS standalone PWAs even if WebKit delays safe-area-inset-top */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (min-height: 812px) and (max-width: 767px) {
+    .mobile-app-header {
+      padding-top: max(4.25rem, calc(env(safe-area-inset-top, 0px) + 0.875rem));
+    }
+  }
 }
 
 .safe-px {

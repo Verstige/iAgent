@@ -1,4 +1,3 @@
-import { GmailConnectCard } from './GmailConnectCard';
 import { LiveCoach } from './LiveCoach';
 import { useState } from 'react';
 import {
@@ -118,7 +117,6 @@ export function HomeView({
 
   return (
     <div className="flex flex-col gap-8 animate-in">
-      <GmailConnectCard key={activeUser.id} onInbox={() => onNavigate('inbox')} />
       {/* 1. Large-Title Header */}
       <PageHeader
         eyebrow={dateLabel}
