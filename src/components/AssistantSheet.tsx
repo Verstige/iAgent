@@ -173,7 +173,7 @@ function buildWelcomeMessage(firstName: string, isCoach: boolean, snap: CoachSna
     return {
       id: `welcome-${Date.now()}`,
       role: 'assistant',
-      title: `Hey ${firstName} — I’m CoachAI`,
+      title: `Hey ${firstName} — I’m Copilot`,
       badge: 'Growth Coach',
       body: `${permLine} Ask me for daily briefings, pipeline coaching, follow-up drafts, objections, medications, carriers, or focus sprints.`,
       actions:
@@ -288,7 +288,7 @@ export function AssistantSheet({
     });
   }, [isCoach, firstName, coachSnap]);
 
-  // Load CoachAI snapshot & chat history for Growth+ users in cloud mode
+  // Load Copilot snapshot & chat history for Growth+ users in cloud mode
   useEffect(() => {
     if (!open || !isCoach || !isCloud) return;
     let active = true;
@@ -348,8 +348,8 @@ export function AssistantSheet({
             return {
               id: m.id,
               role: 'assistant' as const,
-              title: m.meta?.title || 'CoachAI',
-              badge: m.meta?.badge || 'CoachAI',
+              title: m.meta?.title || 'Copilot',
+              badge: m.meta?.badge || 'Copilot',
               body: m.content,
               bullets: Array.isArray(m.meta?.bullets) && m.meta!.bullets.length > 0 ? m.meta!.bullets : undefined,
               script: m.meta?.script || undefined,
@@ -535,8 +535,8 @@ export function AssistantSheet({
           finalReply = {
             id: m.id || `coach-${Date.now().toString(36)}`,
             role: 'assistant',
-            title: m.meta?.title || 'CoachAI',
-            badge: m.meta?.badge || 'CoachAI',
+            title: m.meta?.title || 'Copilot',
+            badge: m.meta?.badge || 'Copilot',
             body: String(m.content || ''),
             bullets: Array.isArray(m.meta?.bullets) && m.meta.bullets.length > 0 ? m.meta.bullets : undefined,
             script: m.meta?.script || undefined,
@@ -558,13 +558,13 @@ export function AssistantSheet({
             );
           }
           // If server gave generic greeting & user asked a pure static insurance question (no account data!), enrich with static guide
-          if (finalReply.title === 'CoachAI is ready') {
+          if (finalReply.title === 'Copilot is ready') {
             const ref = matchStaticInsuranceReference(clean, context);
             if (ref) {
               finalReply = {
                 ...ref,
                 id: finalReply.id,
-                badge: ref.badge || 'CoachAI Guide',
+                badge: ref.badge || 'Copilot Guide',
               };
             }
           }
@@ -572,9 +572,9 @@ export function AssistantSheet({
           finalReply = {
             id: `upgrade-${Date.now().toString(36)}`,
             role: 'assistant',
-            title: 'Upgrade to CoachAI',
+            title: 'Upgrade to Copilot',
             badge: 'Growth · $99/mo',
-            body: 'Full CoachAI account & profile coaching is included with **Growth ($99/mo)** and above.',
+            body: 'Full Copilot account & profile coaching is included with **Growth ($99/mo)** and above.',
             actions: [{ label: 'Compare Plans in Billing', type: 'navigate', tab: 'billing' }],
             timestamp: new Date().toISOString(),
           };
@@ -586,11 +586,11 @@ export function AssistantSheet({
       if (!finalReply) {
         const ref = matchStaticInsuranceReference(clean, context);
         finalReply = ref
-          ? { ...ref, badge: ref.badge || 'CoachAI Guide' }
+          ? { ...ref, badge: ref.badge || 'Copilot Guide' }
           : {
               id: `fallback-${Date.now().toString(36)}`,
               role: 'assistant',
-              title: 'CoachAI couldn’t reach your account right now',
+              title: 'Copilot couldn’t reach your account right now',
               badge: 'Connection',
               body: 'Check your connection and try again in a moment. You can still ask me about medications, conditions, carriers, scripts, or objections.',
               followUps: ['What if a client takes Eliquis?', 'Explain the Pivot Ladder', 'Client says I need to think about it'],
@@ -602,7 +602,7 @@ export function AssistantSheet({
       const basic = answerAssistantQuestion(clean, context);
       finalReply = {
         ...basic,
-        badge: basic.badge === 'iAgent AI' ? 'CoachAI' : basic.badge,
+        badge: basic.badge === 'iAgent AI' ? 'Copilot' : basic.badge,
       };
     } else {
       // Below Growth: basic assistant
@@ -888,7 +888,7 @@ export function AssistantSheet({
       if (onOpenSettings) {
         onOpenSettings();
       } else {
-        onToast('Open Settings → AI Permissions', 'Choose which sources CoachAI may read.', 'info');
+        onToast('Open Settings → AI Permissions', 'Choose which sources Copilot may read.', 'info');
       }
     } else if (action.type === 'start_focus') {
       onNavigate('home');
@@ -946,10 +946,10 @@ export function AssistantSheet({
       {!open && !hideLauncher ? (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => onNavigate('ai_chat')}
           className={`fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+68px)] right-4 md:bottom-6 md:right-6 z-[60] primary-glass-btn rounded-full w-12 h-12 md:w-auto md:h-auto md:pl-3.5 md:pr-4 md:py-2.5 flex items-center justify-center md:gap-2 cursor-pointer group ${isCoach ? 'coach-orb-glow' : 'shadow-[var(--shadow-md)]'}`}
-          aria-label={isCoach ? 'Open CoachAI' : 'Open Assistant'}
-          title={isCoach ? 'CoachAI' : 'iAgent Assistant'}
+          aria-label={isCoach ? 'Open Copilot' : 'Open Assistant'}
+          title={isCoach ? 'Copilot' : 'iAgent Assistant'}
         >
           {isCoach ? (
             <Sparkles className="w-5 h-5 md:w-4 md:h-4" />
@@ -957,7 +957,7 @@ export function AssistantSheet({
             <Bot className="w-5 h-5 md:w-4 md:h-4" />
           )}
           <span className="hidden md:inline text-[13px] font-medium">
-            {isCoach ? 'CoachAI' : 'Assistant'}
+            {isCoach ? 'Copilot' : 'Assistant'}
           </span>
         </button>
       ) : null}
@@ -973,7 +973,7 @@ export function AssistantSheet({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={isCoach ? 'CoachAI' : 'iAgent Assistant'}
+            aria-label={isCoach ? 'Copilot' : 'iAgent Assistant'}
             className="relative z-10 w-full max-w-[448px] h-[100dvh] coach-sheet-glass border-l border-[var(--glass-border-outer)] flex flex-col overflow-hidden animate-sheet"
           >
             {/* Header */}
@@ -991,7 +991,7 @@ export function AssistantSheet({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <p className="text-[15px] font-semibold leading-tight">
-                      {isCoach ? 'CoachAI' : 'iAgent Assistant'}
+                      {isCoach ? 'Copilot' : 'iAgent Assistant'}
                     </p>
                     {isCoach ? (
                       <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
@@ -1029,7 +1029,7 @@ export function AssistantSheet({
                   type="button"
                   onClick={() => setOpen(false)}
                   className="glass-btn rounded-full p-2 cursor-pointer"
-                  aria-label={isCoach ? 'Close CoachAI' : 'Close Assistant'}
+                  aria-label={isCoach ? 'Close Copilot' : 'Close Assistant'}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1046,7 +1046,7 @@ export function AssistantSheet({
                     </div>
                     <div className="min-w-0">
                       <p className="text-[12.5px] font-semibold text-[var(--text-primary)] leading-tight flex items-center gap-1.5">
-                        Unlock CoachAI
+                        Unlock Copilot
                         <Lock className="w-3 h-3 text-[var(--text-muted)]" />
                       </p>
                       <p className="text-[11.5px] text-[var(--text-secondary)] leading-snug mt-0.5">
@@ -1247,7 +1247,7 @@ export function AssistantSheet({
                   className="flex flex-col gap-1.5 max-w-[78%] coach-bubble-in"
                   role="status"
                   aria-live="polite"
-                  aria-label={isCoach ? 'CoachAI is typing' : 'Assistant is typing'}
+                  aria-label={isCoach ? 'Copilot is typing' : 'Assistant is typing'}
                 >
                   <div className="coach-assistant-bubble rounded-2xl rounded-bl-md px-4 py-3 inline-flex items-center gap-2.5 w-fit">
                     <div className="flex items-center gap-1.5" aria-hidden="true">
@@ -1310,7 +1310,7 @@ export function AssistantSheet({
                 className="glass-input flex-1 !rounded-full !text-[16px] md:!text-[13.5px]"
                 placeholder={
                   isCoach
-                    ? 'Ask CoachAI or add a CRM contact…'
+                    ? 'Ask Copilot or add a CRM contact…'
                     : 'Ask about insurance, meds, clients, AP, team…'
                 }
                 value={input}

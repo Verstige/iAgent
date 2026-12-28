@@ -121,7 +121,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'inbox', label: 'Inbox', Icon: Inbox },
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
-  { id: 'ai_chat', label: 'AI Workspace', Icon: Sparkles },
+  { id: 'ai_chat', label: 'Copilot', Icon: Sparkles },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
@@ -2002,7 +2002,7 @@ export default function App() {
         }}
         hasCoachAccess={hasCoachAccess}
         isCloud={isCloud}
-        hideLauncher={tab === 'chat'}
+        hideLauncher={tab !== 'home'}
         pipelineColumns={kanbanColumnsState.columns}
         onClientUpsert={(client) => {
           setClients((prev) => {

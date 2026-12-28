@@ -1,5 +1,5 @@
 /**
- * Level-3 Daystack-style AI Workspace interface (dimmed-down read-only assistant).
+ * Level-3 Daystack-style Copilot interface (dimmed-down read-only assistant).
  * Adapted welcome-hero & calm chat layout from DaystackOS / DEV-BOT (Apache 2.0) — see /NOTICE.
  * Re-styled to iAgent's Quiet Liquid Glass design system.
  */
@@ -118,16 +118,20 @@ export function AiChatView({
       return;
     }
     try {
-      const [connRes, threadsRes, permRes] = await Promise.all([
+      const [connRes, threadsRes, permRes] = await Promise.allSettled([
         aiChatApi.getConnection(),
         aiChatApi.listThreads(),
         aiChatApi.getPermissions(),
       ]);
-      setConnection(connRes.connection);
-      setThreads(threadsRes.threads);
-      setPermState(permRes);
+      if (connRes.status === 'fulfilled') setConnection(connRes.value.connection);
+      else throw connRes.reason;
+      if (threadsRes.status === 'fulfilled') setThreads(threadsRes.value.threads);
+      if (permRes.status === 'fulfilled') setPermState(permRes.value);
+      if (threadsRes.status === 'rejected' || permRes.status === 'rejected') {
+        setErrorBanner('Some workspace data could not load. You can still connect your account.');
+      }
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Could not load AI Workspace.');
+      setErrorBanner(err instanceof Error ? err.message : 'Could not load Copilot.');
     } finally {
       setLoadingConn(false);
     }
@@ -199,11 +203,15 @@ export function AiChatView({
           setSplashAccountLabel(
             res.connection.emailMasked || res.connection.accountIdMasked || 'ChatGPT connected'
           );
+          // Hold the experience until the user returns from ChatGPT.
+          while (document.visibilityState !== 'visible' || !document.hasFocus()) {
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
+          }
           setSplashPhase('verifying');
           window.setTimeout(() => {
             setSplashPhase('success');
             onToast?.('ChatGPT connected', 'Your subscription is linked (read-only access).', 'success');
-          }, 420);
+          }, 2400);
           return;
         }
         if (res.status === 'error') {
@@ -550,7 +558,7 @@ export function AiChatView({
             </button>
             <Sparkles className="size-4 text-[var(--text-primary)] shrink-0" />
             <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
-              AI Workspace
+              Copilot
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
               <ShieldCheck className="size-3 text-[var(--status-ok)]" />
@@ -624,7 +632,7 @@ export function AiChatView({
                 <Lock className="size-5 text-[var(--text-muted)]" />
               </div>
               <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">
-                Sign in to use AI Workspace
+                Sign in to use Copilot
               </h2>
               <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                 Connect your own ChatGPT subscription or OpenAI API key to ask read-only questions
