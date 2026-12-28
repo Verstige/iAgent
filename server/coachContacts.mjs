@@ -121,8 +121,8 @@ export function isCreateContactIntent(message) {
   }
   return (
     /\b(add|create|new|save|put|log|enter|insert|make)\s+(a\s+|an\s+|me\s+a\s+)?(new\s+)?(crm\s+)?(contact|client|lead|prospect)\b/i.test(q) ||
-    /\b(add|create|put|save)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z'-]+){0,2}\s+(to|into|in)\s+(my\s+|the\s+)?(crm|pipeline|kanban|contacts?|clients?|leads?)\b/i.test(q) ||
-    /\b(add|create|save|put)\s+[A-Z][a-z'-]+\s+[A-Z][a-z'-]+(?:\s*[,;:\n]|\s+(?:\+?\d|\(|age\b|email\b|phone\b|from\b|in\b))/.test(q) ||
+    /\b(?:[Aa]dd|[Cc]reate|[Pp]ut|[Ss]ave)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z'-]+){0,2}\s+(?:to|into|in)\s+(?:my\s+|the\s+)?(?:[Cc][Rr][Mm]|pipeline|kanban|contacts?|clients?|leads?)\b/.test(q) ||
+    /\b(?:[Aa]dd|[Cc]reate|[Ss]ave|[Pp]ut)\s+[A-Z][a-z'-]+\s+[A-Z][a-z'-]+(?:\s*[,;:\n]|\s+(?:\+?\d|\(|age\b|email\b|phone\b|from\b|in\b))/.test(q) ||
     /^(new lead|new client|new contact|new prospect)\b[:\s-]/i.test(q)
   );
 }

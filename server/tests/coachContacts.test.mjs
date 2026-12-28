@@ -250,6 +250,7 @@ const SAVED_DRIPS = [
 test('intent detectors distinguish create-contact requests from general questions', () => {
   assert.equal(isCreateContactIntent('Add a new CRM contact'), true);
   assert.equal(isCreateContactIntent('Create contact Maria Lopez 555-234-5678 TX'), true);
+  assert.equal(isCreateContactIntent('Add Maria Lopez, 512-555-0199, Austin, TX, age 62'), true);
   assert.equal(isCreateContactIntent('New lead: Bob Miller in FL'), true);
   assert.equal(isCreateContactIntent('Put John Smith into my CRM'), true);
   assert.equal(isCreateContactIntent('How do I add a contact in CRM?'), false);
