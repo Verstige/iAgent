@@ -229,6 +229,12 @@ export function publicPacks() {
   }));
 }
 
+export function activeTierOverride(row, now = Date.now()) {
+  return BILLING_PLANS.some(p => p.id === row?.tier_override) &&
+    (!row.tier_override_expires_at || new Date(row.tier_override_expires_at).getTime() > now)
+    ? row.tier_override : null;
+}
+
 export async function initBillingSchema(pool) {
   if (!pool) return;
   await pool.query(`
@@ -272,6 +278,13 @@ export async function initBillingSchema(pool) {
       received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       processed_at TIMESTAMPTZ,
       PRIMARY KEY (provider, event_id)
+    );
+    ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS tier_override TEXT;
+    ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS tier_override_expires_at TIMESTAMPTZ;
+    ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS tier_override_reason TEXT NOT NULL DEFAULT '';
+    CREATE TABLE IF NOT EXISTS tier_override_audit (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, actor_id TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), before_value JSONB, after_value JSONB
     );
     CREATE INDEX IF NOT EXISTS idx_wh_events_status ON billing_webhook_events(status, received_at DESC);
   `);
@@ -407,7 +420,7 @@ export async function ensureBillingRow(pool, user) {
   let row = q.rows[0];
 
   // Auto-reset 30-day cycle if expired
-  if (row && new Date(row.cycle_ends_at).getTime() <= Date.now() && row.status === 'active') {
+  if (row && new Date(row.cycle_ends_at).getTime() <= Date.now() && (row.status === 'active' || activeTierOverride(row))) {
     q = await pool.query(
       `
       UPDATE user_billing
@@ -430,11 +443,12 @@ export async function userHasProAccess(pool, user) {
   if (!pool || !user?.id) return false;
   try {
     const q = await pool.query(
-      `SELECT status, stripe_subscription_id, whop_membership_id FROM user_billing WHERE user_id = $1 LIMIT 1`,
+      `SELECT * FROM user_billing WHERE user_id = $1 LIMIT 1`,
       [user.id]
     );
     const r = q.rows[0];
     if (!r) return false;
+    if (activeTierOverride(r)) return true;
     return (
       r.status === 'active' &&
       (String(r.stripe_subscription_id || '').trim().length > 0 ||
@@ -455,25 +469,31 @@ export function formatBilling(row, user, affiliateState = null) {
   const affiliateOptedIn = Boolean(affiliateState?.optedIn);
   const subscriptionProvider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn });
   const topUpProvider = resolveBillingProvider({ kind: 'credit_pack', affiliateOptedIn });
-  const monthlyRemaining = Math.max(0, row.monthly_credits - row.credits_used);
+  const override = activeTierOverride(row);
+  const effectiveCredits = override ? getPlanById(override).monthlyCredits : row.monthly_credits;
+  const monthlyRemaining = Math.max(0, effectiveCredits - row.credits_used);
   const totalRemaining = isOwner ? 999999 : monthlyRemaining + row.addon_credits;
   const plan = getPlanById(row.plan_id);
   return {
-    planId: row.plan_id,
-    planName: plan.name,
+    planId: override || row.plan_id,
+    paidPlanId: row.plan_id,
+    tierOverride: override,
+    tierOverrideReason: row.tier_override_reason || '',
+    tierOverrideExpiresAt: row.tier_override_expires_at || null,
+    planName: getPlanById(override || row.plan_id).name,
     priceMonthly: plan.priceMonthly,
     status: row.status,
     isPaid,
-    hasProAccess: isOwner || isPaid,
+    hasProAccess: isOwner || isPaid || Boolean(override),
     unlimited: isOwner,
-    monthlyCredits: row.monthly_credits,
+    monthlyCredits: effectiveCredits,
     creditsUsed: row.credits_used,
     monthlyRemaining,
     addonCredits: row.addon_credits,
     totalRemaining,
     cycleStartedAt: row.cycle_started_at,
     cycleEndsAt: row.cycle_ends_at,
-    limitReached: !isOwner && (row.status !== 'active' || totalRemaining <= 0),
+    limitReached: !isOwner && ((row.status !== 'active' && !override) || totalRemaining <= 0),
     subscriptionProvider,
     topUpProvider,
     affiliateOptedIn,
@@ -510,7 +530,7 @@ export async function consumeCredits(pool, user, { action, amount, meta = {} }) 
     return { allowed: true, billing: formatBilling(row, user) };
   }
 
-  if (row.status !== 'active') {
+  if (row.status !== 'active' && !activeTierOverride(row)) {
     return {
       allowed: false,
       error: 'Your subscription is inactive. Renew or upgrade on Whop to continue using AI Outreach.',
@@ -518,7 +538,9 @@ export async function consumeCredits(pool, user, { action, amount, meta = {} }) 
     };
   }
 
-  const monthlyRemaining = Math.max(0, row.monthly_credits - row.credits_used);
+  const override = activeTierOverride(row);
+  const effectiveCredits = override ? getPlanById(override).monthlyCredits : row.monthly_credits;
+  const monthlyRemaining = Math.max(0, effectiveCredits - row.credits_used);
   const totalRemaining = monthlyRemaining + row.addon_credits;
   if (totalRemaining < credits) {
     return {
@@ -559,6 +581,35 @@ export async function consumeCredits(pool, user, { action, amount, meta = {} }) 
 }
 
 export function mountBilling(app, pool, requireDb, requireAuth) {
+  const overrideAdmin = (req, res, next) => {
+    if (!isOwnerUser(req.user) && !req.user?.isAdmin) return res.status(403).json({ error: 'Admin access required.' });
+    next();
+  };
+  app.get('/api/billing/admin/tier-override/:id', requireDb, requireAuth, overrideAdmin, async (req, res) => {
+    try {
+      const row = await ensureBillingRow(pool, { id: req.params.id });
+      const audit = await pool.query('SELECT * FROM tier_override_audit WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [req.params.id]);
+      res.json({ billing: formatBilling(row, {}), audit: audit.rows });
+    } catch { res.status(500).json({ error: 'Could not load override.' }); }
+  });
+  app.put('/api/billing/admin/tier-override/:id', requireDb, requireAuth, overrideAdmin, async (req, res) => {
+    const tier = req.body?.tier || null;
+    const expiry = req.body?.expiresAt || null;
+    if ((tier && !BILLING_PLANS.some(p => p.id === tier)) || (expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now()))) return res.status(400).json({ error: 'Choose a valid tier and future expiry.' });
+    let client;
+    try {
+      await ensureBillingRow(pool, { id: req.params.id });
+      client = await pool.connect();
+      await client.query('BEGIN');
+      const before = await client.query('SELECT tier_override, tier_override_reason, tier_override_expires_at FROM user_billing WHERE user_id = $1 FOR UPDATE', [req.params.id]);
+      const after = await client.query('UPDATE user_billing SET tier_override=$1, tier_override_reason=$2, tier_override_expires_at=$3, updated_at=NOW() WHERE user_id=$4 RETURNING *', [tier, tier ? String(req.body?.reason || '').slice(0, 2000) : '', tier ? expiry : null, req.params.id]);
+      await client.query('INSERT INTO tier_override_audit (id,user_id,actor_id,before_value,after_value) VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)', [makeId('tier'), req.params.id, req.user.id, JSON.stringify(before.rows[0]), JSON.stringify({ tier, reason: after.rows[0].tier_override_reason, expiresAt: tier ? expiry : null })]);
+      await client.query('COMMIT');
+      res.json({ billing: formatBilling(after.rows[0], {}) });
+    } catch { if (client) await client.query('ROLLBACK'); res.status(500).json({ error: 'Could not save override.' }); }
+    finally { client?.release(); }
+  });
+
   app.get('/api/billing/plans', (_req, res) => {
     return res.json({
       plans: publicPlans({ includeWhopUrls: false }),

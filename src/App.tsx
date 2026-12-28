@@ -726,7 +726,9 @@ export default function App() {
     }
   };
 
+  const [hasAgencyOverride, setHasAgencyOverride] = useState(false);
   const canSeeBusiness = Boolean(
+    hasAgencyOverride ||
     activeUser.isLeader ||
       activeUser.isAdmin ||
       activeUser.role === 'owner' ||
@@ -754,6 +756,7 @@ export default function App() {
       .then((d) => {
         if (!active || !d?.billing) return;
         setHasPaidProAccess(Boolean(d.billing.hasProAccess));
+        setHasAgencyOverride(d.billing.tierOverride === 'agency');
       })
       .catch(() => {});
     return () => {

@@ -1,3 +1,4 @@
+import { AdminTierOverride } from './AdminTierOverride';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
@@ -1031,6 +1032,7 @@ export function AdminView({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <AdminTierOverride key={selectedAgent.id} userId={selectedAgent.id} />
               <div>
                 <label className="block text-[12px] font-bold uppercase text-[var(--text-muted)] mb-1">
                   Lifecycle Stage

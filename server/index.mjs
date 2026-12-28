@@ -17,7 +17,7 @@ import {
   initAffiliateSchema,
   mountAffiliates,
 } from './affiliates.mjs';
-import { createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
+import { activeTierOverride, createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
 import { initCampaignPresetsSchema, mountCampaignPresets } from './campaignPresets.mjs';
 import {
@@ -133,7 +133,12 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-function requireLeader(req, res, next) {
+async function requireLeader(req, res, next) {
+  try {
+    const result = await pool.query('SELECT tier_override, tier_override_expires_at FROM user_billing WHERE user_id=$1', [req.user?.id]);
+    if (activeTierOverride(result.rows[0]) === 'agency') return next();
+  } catch (error) { return next(error); }
+
   if (!req.user?.isLeader && !req.user?.isAdmin && req.user?.role !== 'owner' && req.user?.role !== 'leader') {
     return res.status(403).json({ error: 'Leader access required' });
   }
