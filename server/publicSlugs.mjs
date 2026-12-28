@@ -17,7 +17,8 @@ export function mountPublicSlugs(app, { pool, requireDb, requireAuth }) {
     const error = slugError(req.query.slug);
     if(error) return res.json({available:false,error});
     const q = await pool.query('SELECT owner_id,kind FROM public_slugs WHERE slug=$1', [req.query.slug]);
-    res.json({available:!q.rows.length || (q.rows[0].owner_id===req.user.id && q.rows[0].kind===req.query.kind)});
+    const isCurrent = Boolean(q.rows.length && q.rows[0].owner_id===req.user.id && q.rows[0].kind===req.query.kind);
+    res.json({available:!q.rows.length || isCurrent, isCurrent});
   }));
   app.put('/api/public-links', requireDb, requireAuth, wrap(async(req,res) => {
     const {slug,kind} = req.body || {};
@@ -43,6 +44,7 @@ export function mountPublicSlugs(app, { pool, requireDb, requireAuth }) {
     const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
     if(!row.current) {
       const current=(await pool.query('SELECT slug FROM public_slugs WHERE owner_id=$1 AND kind=$2 AND current',[row.owner_id,row.kind])).rows[0];
+      if(!current?.slug) return res.status(404).send('Link not found');
       return res.redirect(301,`/${current.slug}${query}`);
     }
     res.redirect(302,`/${row.kind}/${encodeURIComponent(row.owner_id)}${query}`);

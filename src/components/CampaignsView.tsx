@@ -30,6 +30,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   Shield,
   Sparkles,
   Trash2,
@@ -90,7 +91,8 @@ export type CampaignsSubTab =
   | 'automations'
   | 'templates'
   | 'inbox'
-  | 'logs';
+  | 'logs'
+  | 'settings';
 
 const TRIGGER_STAGES = [
   { value: 'ai_call_center', label: 'AI Call Center' },
@@ -189,6 +191,7 @@ export function CampaignsView({
   // Funnels links state
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showWebhookSpec, setShowWebhookSpec] = useState(false);
+  const [customSlugs, setCustomSlugs] = useState<Partial<Record<'book' | 'quote', string>>>({});
 
   // Drip filters & sheet state
   const [dripSearch, setDripSearch] = useState('');
@@ -242,14 +245,18 @@ export function CampaignsView({
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
 
   const origin = APP_URL;
-  const bookUrl = `${origin}/book/${encodeURIComponent(activeUser.id)}`;
-  const quoteUrl = `${origin}/quote/${encodeURIComponent(activeUser.id)}`;
+  const bookUrl = customSlugs.book
+    ? `${origin}/${encodeURIComponent(customSlugs.book)}`
+    : `${origin}/book/${encodeURIComponent(activeUser.id)}`;
+  const quoteUrl = customSlugs.quote
+    ? `${origin}/${encodeURIComponent(customSlugs.quote)}`
+    : `${origin}/quote/${encodeURIComponent(activeUser.id)}`;
   const webhookUrl = `${origin}/api/intake/webhook/${encodeURIComponent(activeUser.id)}`;
 
   const loadAll = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const [ov, dr, au, tp, lg, ib] = await Promise.all([
+      const [ov, dr, au, tp, lg, ib, pl] = await Promise.all([
         campaignsApi.getOverview().catch(() => null),
         campaignsApi.getDrips().catch(() => null),
         campaignsApi.getAutomations().catch(() => null),
@@ -258,12 +265,24 @@ export function CampaignsView({
         fetch('/api/inbox/threads', { credentials: 'include' })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
+        fetch('/api/public-links', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
       ]);
       if (ov) setOverview(ov);
       if (dr?.drips) setDrips(dr.drips);
       if (au?.automations) setAutomations(au.automations);
       if (tp?.templates) setTemplates(tp.templates);
       if (lg?.runs) setRuns(lg.runs);
+      if (Array.isArray(pl)) {
+        const nextSlugs: Partial<Record<'book' | 'quote', string>> = {};
+        for (const row of pl as Array<{ kind?: string; slug?: string }>) {
+          if ((row?.kind === 'book' || row?.kind === 'quote') && typeof row?.slug === 'string' && row.slug) {
+            nextSlugs[row.kind] = row.slug;
+          }
+        }
+        setCustomSlugs(nextSlugs);
+      }
       if (Array.isArray(ib?.threads)) {
         setThreads(ib.threads);
         setSelectedThreadKey((prev) =>
@@ -282,7 +301,7 @@ export function CampaignsView({
   }, [loadAll]);
 
   const copyText = (key: string, label: string, val: string) => {
-    void navigator.clipboard?.writeText(val);
+    void navigator.clipboard?.writeText(val).catch(() => {});
     setCopiedKey(key);
     window.setTimeout(() => setCopiedKey((p) => (p === key ? null : p)), 1600);
     onToast?.(`${label} copied`, val, 'success');
@@ -561,8 +580,8 @@ export function CampaignsView({
   const activeCount = (sum?.activeCount) ?? (drips.filter((d) => d.active).length + automations.filter((a) => a.active).length);
 
   const funnelItems = [
-    { key: 'book', title: 'Public Booking Link', badge: 'Live page', badgeTone: 'pill-ok', desc: 'Clients schedule directly into your calendar, AI Call Center queue, and trigger Appointment Booked automations.', url: bookUrl, openable: true, Icon: CalendarCheck },
-    { key: 'quote', title: '60-Second Quote Funnel', badge: 'Live page', badgeTone: 'pill-ok', desc: 'Mobile-first quote capture page built for social bios, referrals, and paid campaigns.', url: quoteUrl, openable: true, Icon: Sparkles },
+    { key: 'book', title: 'Public Booking Link', badge: customSlugs.book ? 'Custom link' : 'Live page', badgeTone: 'pill-ok', desc: 'Clients schedule directly into your calendar, AI Call Center queue, and trigger Appointment Booked automations.', url: bookUrl, openable: true, Icon: CalendarCheck },
+    { key: 'quote', title: '60-Second Quote Funnel', badge: customSlugs.quote ? 'Custom link' : 'Live page', badgeTone: 'pill-ok', desc: 'Mobile-first quote capture page built for social bios, referrals, and paid campaigns.', url: quoteUrl, openable: true, Icon: Sparkles },
     { key: 'webhook', title: 'Lead Source Webhook', badge: 'POST endpoint', badgeTone: 'pill-neutral', desc: 'Route Facebook Ads or web forms straight into your queue and fire New Lead automations.', url: webhookUrl, openable: false, Icon: Webhook },
   ];
 
@@ -629,11 +648,11 @@ export function CampaignsView({
     { value: 'templates', label: 'Templates', badge: templates.length },
     { value: 'inbox', label: 'Inbox', badge: threads.length },
     { value: 'logs', label: 'Run Logs', badge: runs.length },
+    { value: 'settings', label: 'Settings' },
   ];
 
   return (
     <div className="flex flex-col gap-6 pb-20 animate-in">
-      <PublicSlugEditor />
       <PageHeader
         eyebrow="Growth, Funnels & Custom Automation"
         title="Campaigns"
@@ -672,6 +691,20 @@ export function CampaignsView({
             </button>
             <button
               type="button"
+              onClick={() => setSub(sub === 'settings' ? 'overview' : 'settings')}
+              aria-pressed={sub === 'settings'}
+              aria-label="Campaign settings"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full h-9 w-9 sm:w-auto sm:px-3.5 text-[13px] font-medium cursor-pointer transition-colors ${
+                sub === 'settings'
+                  ? 'bg-[var(--bg-fill-hover)] text-[var(--text-primary)] border border-[var(--text-primary)]/25 shadow-sm'
+                  : 'glass-btn'
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Settings</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setEditingAutomation(null)}
               className="primary-glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-4 text-[13px] font-semibold cursor-pointer"
             >
@@ -702,7 +735,7 @@ export function CampaignsView({
             >
               <span>{t.label}</span>
               {t.badge !== undefined && t.badge > 0 && (
-                <span className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-[var(--bg-fill)] text-[var(--text-muted)]'}`}>
+                <span className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${active ? 'bg-[var(--accent-fg)]/15 text-[var(--accent-fg)]' : 'bg-[var(--bg-fill)] text-[var(--text-muted)]'}`}>
                   {t.badge}
                 </span>
               )}
@@ -1238,9 +1271,20 @@ export function CampaignsView({
                       {isCopied ? <><Check className="h-3.5 w-3.5 text-[var(--status-ok)]" /> Copied</> : <><Copy className="h-3.5 w-3.5" /> Copy URL</>}
                     </button>
                     {openable && (
-                      <a href={url} target="_blank" rel="noreferrer" className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-4 text-[13px] font-medium">
-                        <ExternalLink className="h-3.5 w-3.5" /> Open
-                      </a>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setSub('settings')}
+                          className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-3 text-[13px] font-medium cursor-pointer"
+                          title="Customize public link slug"
+                          aria-label={`Customize ${title}`}
+                        >
+                          <Settings className="h-3.5 w-3.5" />
+                        </button>
+                        <a href={url} target="_blank" rel="noreferrer" className="glass-btn inline-flex items-center justify-center gap-1.5 rounded-full h-9 px-4 text-[13px] font-medium">
+                          <ExternalLink className="h-3.5 w-3.5" /> Open
+                        </a>
+                      </>
                     )}
                   </div>
                 </GlassCard>
@@ -1565,6 +1609,85 @@ export function CampaignsView({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* =================================================================
+          8. CAMPAIGNS SETTINGS (Customer Public Links & Webhook)
+          ================================================================= */}
+      {sub === 'settings' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-7">
+            <PublicSlugEditor
+              agentId={activeUser.id}
+              initialSlugs={customSlugs}
+              onSaved={({ kind: savedKind, slug: savedSlug }) => {
+                setCustomSlugs((prev) => ({ ...prev, [savedKind]: savedSlug }));
+              }}
+              onToast={onToast}
+            />
+          </div>
+
+          <div className="xl:col-span-5 flex flex-col gap-4">
+            <GlassCard className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-[12px] bg-[var(--bg-fill)] border border-[var(--divider)] flex items-center justify-center text-[var(--text-primary)] shrink-0">
+                  <Webhook className="h-[18px] w-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">
+                    Lead source webhook
+                  </h2>
+                  <p className="text-[13px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    Send form submissions or ad leads straight into your AI Call Center queue.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-[12px] bg-[var(--bg-fill)] border border-[var(--divider)] px-3 py-2.5 font-mono text-[12px] text-[var(--text-secondary)] overflow-x-auto whitespace-nowrap select-all">
+                {webhookUrl}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => copyText('settings-webhook', 'Webhook URL', webhookUrl)}
+                  className="glass-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-full h-9 px-4 text-[13px] font-medium cursor-pointer"
+                >
+                  {copiedKey === 'settings-webhook' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--status-ok)]" /> Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" /> Copy webhook URL
+                    </>
+                  )}
+                </button>
+              </div>
+            </GlassCard>
+
+            <GlassCard variant="subtle" className="p-5 space-y-3">
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                <Shield className="h-4 w-4 text-[var(--accent)]" />
+                How public links work
+              </div>
+              <ul className="space-y-2 text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
+                <li className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                  <span>Your booking and quote URLs stay synced across Funnels, Settings, and shared cards.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                  <span>Default fallback paths (<code className="font-mono text-[11.5px] text-[var(--text-primary)]">/book/:id</code> and <code className="font-mono text-[11.5px] text-[var(--text-primary)]">/quote/:id</code>) remain active.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                  <span>Renaming a slug automatically preserves old links via permanent 301 redirects with query params intact.</span>
+                </li>
+              </ul>
+            </GlassCard>
+          </div>
         </div>
       )}
 
