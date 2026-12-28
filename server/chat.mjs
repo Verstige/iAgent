@@ -1374,18 +1374,19 @@ export function mountChat(app, pool, requireDb, requireAuth) {
       const audience = await getAuthorizedAudienceIds(pool, ctx, ch);
       pushToUsers(ctx.workspaceOwnerId, audience, 'message.created', { channelId, message });
 
-      // Fire notifications asynchronously (DMs, @mentions, replies, announcements)
-      const notifySet = new Set();
+      // Fire notifications asynchronously (DMs, @mentions, replies, announcements, and regular agency chat messages)
+      const directNotifySet = new Set();
+      const regularMemberSet = new Set();
       const snippet = body.length > 140 ? `${body.slice(0, 140)}…` : body;
       const isMod = await isChannelModerator(ctx, access.memberRow);
 
       if (ch.kind === 'dm') {
         for (const uid of audience) {
-          if (uid !== ctx.userId) notifySet.add(uid);
+          if (uid !== ctx.userId) directNotifySet.add(uid);
         }
       } else if (ch.kind === 'announcement' && isMod) {
         for (const uid of audience) {
-          if (uid !== ctx.userId) notifySet.add(uid);
+          if (uid !== ctx.userId) directNotifySet.add(uid);
         }
       } else {
         const mentioned = extractMentionedUserIds(
@@ -1394,13 +1395,19 @@ export function mountChat(app, pool, requireDb, requireAuth) {
           ctx.userId,
           isMod
         );
-        for (const uid of mentioned) notifySet.add(uid);
+        for (const uid of mentioned) directNotifySet.add(uid);
         if (parentSenderId && String(parentSenderId) !== ctx.userId && audience.includes(String(parentSenderId))) {
-          notifySet.add(String(parentSenderId));
+          directNotifySet.add(String(parentSenderId));
+        }
+        // Regular agency chat messages notify other authorized members who haven't muted this channel
+        for (const uid of audience) {
+          if (uid !== ctx.userId && !directNotifySet.has(uid)) {
+            regularMemberSet.add(uid);
+          }
         }
       }
 
-      if (notifySet.size > 0) {
+      if (directNotifySet.size > 0 || regularMemberSet.size > 0) {
         // Respect per-channel mute for non-DM notifications
         const mutedQ = await safeQuery(
           pool,
@@ -1409,28 +1416,57 @@ export function mountChat(app, pool, requireDb, requireAuth) {
         );
         const mutedUsers = new Set(mutedQ.rows.map((r) => String(r.user_id)));
 
-        const title =
+        const directTitle =
           ch.kind === 'dm'
-            ? `Message from ${senderName}`
+            ? `Direct message from ${senderName}`
             : ch.kind === 'announcement'
             ? `Announcement in #${ch.name}`
-            : `${senderName} in #${ch.name}`;
+            : `${senderName} mentioned you in #${ch.name}`;
 
-        for (const uid of notifySet) {
+        for (const uid of directNotifySet) {
           if (ch.kind !== 'dm' && mutedUsers.has(uid)) continue;
           void createNotification(pool, {
             userId: uid,
             category: 'chat',
             eventType: ch.kind === 'dm' ? 'chat.dm' : ch.kind === 'announcement' ? 'chat.announcement' : 'chat.mention',
-            title,
+            title: directTitle,
             body: snippet,
             deepLinkTab: 'chat',
             deepLinkEntityType: 'channel',
             deepLinkEntityId: channelId,
             severity: ch.kind === 'announcement' ? 'warning' : 'info',
             dedupeKey: `chat:${id}:${uid}`,
-            meta: { channelId, messageId: id, senderId: ctx.userId },
+            meta: { channelId, messageId: id, senderId: ctx.userId, channelKind: ch.kind, channelName: ch.name },
           }).catch(() => {});
+        }
+
+        if (regularMemberSet.size > 0) {
+          // Check chat_all_messages preference per recipient (defaults to TRUE when column/row absent)
+          const prefDisabledQ = await safeQuery(
+            pool,
+            `SELECT user_id FROM notification_preferences
+             WHERE user_id = ANY($1::text[]) AND chat_all_messages = FALSE`,
+            [Array.from(regularMemberSet)]
+          );
+          const optedOutUsers = new Set((prefDisabledQ.rows || []).map((r) => String(r.user_id)));
+          const regularTitle = `${senderName} in #${ch.name}`;
+
+          for (const uid of regularMemberSet) {
+            if (mutedUsers.has(uid) || optedOutUsers.has(uid)) continue;
+            void createNotification(pool, {
+              userId: uid,
+              category: 'chat',
+              eventType: 'chat.message',
+              title: regularTitle,
+              body: snippet,
+              deepLinkTab: 'chat',
+              deepLinkEntityType: 'channel',
+              deepLinkEntityId: channelId,
+              severity: 'info',
+              dedupeKey: `chat:${id}:${uid}`,
+              meta: { channelId, messageId: id, senderId: ctx.userId, channelKind: ch.kind, channelName: ch.name },
+            }).catch(() => {});
+          }
         }
       }
 

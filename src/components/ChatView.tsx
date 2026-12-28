@@ -125,6 +125,8 @@ export function ChatView({
   activeUser,
   team,
   isCloud,
+  initialChannelId,
+  onInitialChannelHandled,
   onUnreadChange,
   onThreadOpenChange,
   onToast,
@@ -132,6 +134,8 @@ export function ChatView({
   activeUser: TeamMember;
   team: TeamMember[];
   isCloud: boolean;
+  initialChannelId?: string | null;
+  onInitialChannelHandled?: () => void;
   onUnreadChange?: (count: number) => void;
   onThreadOpenChange?: (open: boolean) => void;
   onToast?: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
@@ -275,6 +279,16 @@ export function ChatView({
   useEffect(() => {
     activeChannelIdRef.current = activeChannelId;
   }, [activeChannelId]);
+
+  // Honor deep-link channel selection (from push notification or in-app bell)
+  useEffect(() => {
+    if (!initialChannelId) return;
+    if (channels.some((c) => c.id === initialChannelId)) {
+      setActiveChannelId(initialChannelId);
+      setMobileShowThread(true);
+      onInitialChannelHandled?.();
+    }
+  }, [initialChannelId, channels, onInitialChannelHandled]);
 
   const activeChannel = useMemo(
     () => channels.find((c) => c.id === activeChannelId) || null,

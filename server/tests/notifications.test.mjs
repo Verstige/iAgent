@@ -30,7 +30,7 @@ function createMockPool({ users = [], tasks = [], clients = [], bookings = [], m
       const q = sql.replace(/\s+/g, ' ').trim();
 
       // notification_preferences SELECT
-      if (q.startsWith('SELECT muted_categories FROM notification_preferences')) {
+      if (q.startsWith('SELECT muted_categories') && q.includes('FROM notification_preferences')) {
         const uid = params[0];
         if (!prefs.has(uid)) return { rows: [], rowCount: 0 };
         return { rows: [{ muted_categories: prefs.get(uid) }], rowCount: 1 };

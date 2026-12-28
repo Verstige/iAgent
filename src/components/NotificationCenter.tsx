@@ -10,12 +10,14 @@ import {
   CreditCard,
   GitBranch,
   Handshake,
+  Mail,
   MailOpen,
   MessageCircle,
   MessageSquare,
   RefreshCw,
   Send,
   SlidersHorizontal,
+  Smartphone,
   Trash2,
   Users,
   Workflow,
@@ -26,13 +28,22 @@ import {
   formatRelativeTime,
   notificationsApi,
   type AppNotification,
+  type ChannelPrefsMap,
+  type EmailDigestMode,
   type NotificationCategory,
   type NotificationCategoryMeta,
 } from '../services/notificationsApi';
 import type { AppTab, CrmClient, CrmTask } from '../types';
 import { getNotificationPermission, showAppNotification } from '../utils/notifications';
 import { isClientWriting } from '../utils/productionMetrics';
+import {
+  clearDeepLinkSearch,
+  parseDeepLinkFromSearch,
+  setAppBadgeCount,
+  type NotificationDeepLink,
+} from '../utils/push';
 import { todayISO } from '../utils/storage';
+import { PushPermissionPrompt } from './PushPermissionPrompt';
 
 const DEMO_READ_KEY = 'iagent_demo_notif_read_v1';
 const DEMO_MUTED_KEY = 'iagent_demo_notif_muted_v1';
@@ -60,6 +71,7 @@ const CATEGORY_DISPLAY_LABELS: Record<NotificationCategory, string> = {
   tasks: 'Tasks',
   appointments: 'Appointments',
   inbox: 'Inbox',
+  email: 'Email',
   chat: 'Chat',
   workflows: 'Workflows',
   affiliates: 'Affiliates',
@@ -77,6 +89,8 @@ function getCategoryIcon(category: NotificationCategory) {
       return Calendar;
     case 'inbox':
       return MessageSquare;
+    case 'email':
+      return Mail;
     case 'chat':
       return MessageCircle;
     case 'workflows':
@@ -277,6 +291,7 @@ export function NotificationCenter({
   onEnableAlerts,
   onOpenClient,
   onNavigate,
+  onDeepLink,
   onToast,
   compact = false,
 }: {
@@ -289,6 +304,7 @@ export function NotificationCenter({
   onSnoozeTask?: (taskId: string, days: number) => void;
   onOpenClient: (clientId: string) => void;
   onNavigate: (tab: AppTab) => void;
+  onDeepLink?: (link: NotificationDeepLink) => void;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
   compact?: boolean;
 }) {
@@ -303,6 +319,12 @@ export function NotificationCenter({
   const [cloudItems, setCloudItems] = useState<AppNotification[]>([]);
   const [cloudUnread, setCloudUnread] = useState<number>(0);
   const [cloudMuted, setCloudMuted] = useState<NotificationCategory[]>([]);
+  const [pushEnabled, setPushEnabled] = useState<boolean>(true);
+  const [emailMode, setEmailMode] = useState<EmailDigestMode>('daily');
+  const [chatAllMessages, setChatAllMessages] = useState<boolean>(true);
+  const [channelPrefs, setChannelPrefs] = useState<ChannelPrefsMap>({});
+  const [emailProviderConfigured, setEmailProviderConfigured] = useState<boolean>(false);
+  const [testingEmail, setTestingEmail] = useState<boolean>(false);
   const [categories, setCategories] = useState<NotificationCategoryMeta[]>(DEFAULT_NOTIFICATION_CATEGORIES);
 
   // Demo state
@@ -312,6 +334,7 @@ export function NotificationCenter({
   );
 
   const backfilledOnceRef = useRef(false);
+  const deepLinkHandledRef = useRef(false);
   const perm = getNotificationPermission();
 
   const fetchCloudNotifications = useCallback(
@@ -431,14 +454,95 @@ export function NotificationCenter({
     };
   }, [isCloud, fetchCloudNotifications]);
 
+  const fetchPreferences = useCallback(async () => {
+    if (!isCloud) return;
+    try {
+      const p = await notificationsApi.getPreferences();
+      setCloudMuted(p.mutedCategories || []);
+      setPushEnabled(p.pushEnabled !== false);
+      setEmailMode(p.emailMode || 'daily');
+      setChatAllMessages(p.chatAllMessages !== false);
+      setChannelPrefs(p.channelPrefs || {});
+      setEmailProviderConfigured(Boolean(p.emailProviderConfigured));
+      if (Array.isArray(p.categories) && p.categories.length > 0) {
+        setCategories(p.categories);
+      }
+    } catch {
+      // ignore
+    }
+  }, [isCloud]);
+
   // Refresh when panel opens in cloud mode
   const handleOpen = () => {
     setShowPrefs(false);
     setOpen(true);
     if (isCloud) {
       void fetchCloudNotifications({ silent: cloudItems.length > 0 });
+      void fetchPreferences();
     }
   };
+
+  // Sync Home Screen / App Icon badge whenever unread count changes
+  const activeUnreadForBadge = isCloud
+    ? cloudUnread
+    : buildDemoNotifications(tasks, clients, demoReadIds, demoMuted).reduce(
+        (sum, n) => sum + (n.read ? 0 : 1),
+        0
+      );
+  useEffect(() => {
+    if (!isCloud) return;
+    void setAppBadgeCount(activeUnreadForBadge);
+  }, [isCloud, activeUnreadForBadge]);
+
+  // Dispatch deep links cleanly via callback or fallback navigation
+  const routeDeepLink = useCallback(
+    (link: NotificationDeepLink) => {
+      if (onDeepLink) {
+        onDeepLink(link);
+        return;
+      }
+      if (link.tab === 'crm' && link.entityType === 'client' && link.entityId) {
+        onOpenClient(link.entityId);
+        return;
+      }
+      onNavigate(link.tab || 'home');
+    },
+    [onDeepLink, onOpenClient, onNavigate]
+  );
+
+  // Handle URL query deep link when launched from a closed-state push notification
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return;
+    const link = parseDeepLinkFromSearch(window.location.search);
+    if (!link) return;
+    deepLinkHandledRef.current = true;
+    clearDeepLinkSearch();
+    routeDeepLink(link);
+  }, [routeDeepLink]);
+
+  // Listen to Service Worker push & deep-link messages when app is open/backgrounded
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (ev: MessageEvent) => {
+      const msg = ev.data || {};
+      if (msg.type === 'PUSH_RECEIVED') {
+        if (typeof msg.unreadCount === 'number') {
+          setCloudUnread(msg.unreadCount);
+          void setAppBadgeCount(msg.unreadCount);
+        }
+        if (isCloud) void fetchCloudNotifications({ silent: true });
+      } else if (msg.type === 'NOTIFICATION_DEEP_LINK' && msg.deepLink?.tab) {
+        routeDeepLink({
+          tab: msg.deepLink.tab,
+          entityType: msg.deepLink.entityType || '',
+          entityId: msg.deepLink.entityId || '',
+          subTab: msg.deepLink.subTab || '',
+        });
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [isCloud, fetchCloudNotifications, routeDeepLink]);
 
   const handleClose = () => {
     setOpen(false);
@@ -576,16 +680,78 @@ export function NotificationCenter({
     }
   };
 
+  const handleToggleChannelPref = async (
+    catId: NotificationCategory,
+    channel: 'inApp' | 'push' | 'email'
+  ) => {
+    const existing = channelPrefs[catId] || {
+      inApp: !mutedCategories.includes(catId),
+      push: !mutedCategories.includes(catId),
+      email: !mutedCategories.includes(catId),
+    };
+    const nextEntry = { ...existing, [channel]: !existing[channel] };
+    const nextMap: ChannelPrefsMap = { ...channelPrefs, [catId]: nextEntry };
+    setChannelPrefs(nextMap);
+    if (isCloud) {
+      try {
+        await notificationsApi.savePreferences({ channelPrefs: nextMap });
+      } catch (err) {
+        onToast('Could not save channel preference', err instanceof Error ? err.message : undefined, 'danger');
+        void fetchPreferences();
+      }
+    }
+  };
+
+  const handleSaveGlobalPref = async (patch: {
+    pushEnabled?: boolean;
+    emailMode?: EmailDigestMode;
+    chatAllMessages?: boolean;
+  }) => {
+    if (patch.pushEnabled !== undefined) setPushEnabled(patch.pushEnabled);
+    if (patch.emailMode !== undefined) setEmailMode(patch.emailMode);
+    if (patch.chatAllMessages !== undefined) setChatAllMessages(patch.chatAllMessages);
+    if (isCloud) {
+      try {
+        await notificationsApi.savePreferences(patch);
+        onToast('Preferences saved', undefined, 'success');
+      } catch (err) {
+        onToast('Could not save preferences', err instanceof Error ? err.message : undefined, 'danger');
+        void fetchPreferences();
+      }
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setTestingEmail(true);
+    try {
+      const res = await notificationsApi.sendTestEmail();
+      if (res.ok) {
+        onToast('Test email sent', 'Check your inbox.', 'success');
+      } else {
+        onToast(
+          res.configured ? 'Could not send email' : 'Email provider not configured',
+          res.error || 'Add RESEND_API_KEY and RESEND_FROM_EMAIL on Railway to send emails.',
+          'warning'
+        );
+      }
+    } catch (err) {
+      onToast('Test email failed', err instanceof Error ? err.message : undefined, 'danger');
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
   const handleOpenNotification = (item: AppNotification) => {
     if (!item.read) {
       void markRead(item, true);
     }
     setOpen(false);
-    if (item.deepLinkTab === 'crm' && item.deepLinkEntityType === 'client' && item.deepLinkEntityId) {
-      onOpenClient(item.deepLinkEntityId);
-      return;
-    }
-    onNavigate(item.deepLinkTab || 'home');
+    routeDeepLink({
+      tab: item.deepLinkTab || 'home',
+      entityType: item.deepLinkEntityType || '',
+      entityId: item.deepLinkEntityId || '',
+      subTab: typeof item.meta?.subTab === 'string' ? item.meta.subTab : '',
+    });
   };
 
   const handleSyncBackfill = async () => {
@@ -742,68 +908,187 @@ export function NotificationCenter({
                 {showPrefs ? (
                   /* Inline Preferences View */
                   <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5 safe-pb">
-                    {/* OS Browser Alerts */}
-                    <div className="rounded-[18px] bg-[var(--bg-fill)] p-4 flex flex-col gap-3">
+                    {/* Web Push PWA (VAPID) + iOS Home Screen guide */}
+                    <PushPermissionPrompt
+                      isCloud={isCloud}
+                      variant="card"
+                      onToast={onToast}
+                    />
+
+                    {/* Global Delivery Controls */}
+                    <div className="rounded-[18px] bg-[var(--bg-fill)] p-4 flex flex-col gap-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">Browser OS alerts</p>
-                          <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
-                            Status:{' '}
-                            <strong
-                              className={
-                                perm === 'granted' && browserAlertsEnabled
-                                  ? 'text-[var(--status-ok)]'
-                                  : 'text-[var(--text-secondary)]'
-                              }
-                            >
-                              {perm === 'unsupported'
-                                ? 'Not supported'
-                                : perm === 'granted' && browserAlertsEnabled
-                                ? 'Active'
-                                : perm === 'denied'
-                                ? 'Blocked in browser'
-                                : 'Off'}
-                            </strong>
+                          <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">Push alerts</p>
+                          <p className="text-[12px] text-[var(--text-muted)]">
+                            Deliver alerts to your connected phones &amp; browsers
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          {perm !== 'granted' || !browserAlertsEnabled ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveGlobalPref({ pushEnabled: !pushEnabled })}
+                          className={`relative w-10 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
+                            pushEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--bg-fill-hover)]'
+                          }`}
+                          aria-label="Toggle push alerts"
+                        >
+                          <span
+                            className={`absolute top-0.5 w-5 h-5 rounded-full bg-[var(--bg-elevated)] shadow-sm transition-transform ${
+                              pushEnabled ? 'left-[18px]' : 'left-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--divider)]">
+                        <div>
+                          <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                            All agency chat messages
+                          </p>
+                          <p className="text-[12px] text-[var(--text-muted)]">
+                            Notify for every channel message, not just @mentions &amp; DMs
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveGlobalPref({ chatAllMessages: !chatAllMessages })}
+                          className={`relative w-10 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
+                            chatAllMessages ? 'bg-[var(--accent)]' : 'bg-[var(--bg-fill-hover)]'
+                          }`}
+                          aria-label="Toggle all agency chat notifications"
+                        >
+                          <span
+                            className={`absolute top-0.5 w-5 h-5 rounded-full bg-[var(--bg-elevated)] shadow-sm transition-transform ${
+                              chatAllMessages ? 'left-[18px]' : 'left-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="pt-3 border-t border-[var(--divider)] flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                              Email alerts &amp; digests
+                            </p>
+                            <p className="text-[12px] text-[var(--text-muted)]">
+                              {emailProviderConfigured
+                                ? 'Choose how often to receive email summaries'
+                                : 'Set RESEND_API_KEY & RESEND_FROM_EMAIL on server to deliver'}
+                            </p>
+                          </div>
+                          {isCloud ? (
                             <button
                               type="button"
-                              onClick={onEnableAlerts}
-                              className="primary-glass-btn rounded-full px-3.5 py-1.5 text-[12px] font-medium cursor-pointer"
+                              onClick={handleSendTestEmail}
+                              disabled={testingEmail}
+                              className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
                             >
-                              Enable
+                              <Mail className="w-3 h-3" />
+                              {testingEmail ? 'Sending…' : 'Test'}
                             </button>
                           ) : null}
-                          <button
-                            type="button"
-                            onClick={handleTestNotification}
-                            className="glass-btn rounded-full px-3 py-1.5 text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Send className="w-3 h-3" /> Test
-                          </button>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {(
+                            [
+                              { id: 'instant', label: 'Instant' },
+                              { id: 'hourly', label: 'Hourly' },
+                              { id: 'daily', label: 'Daily' },
+                              { id: 'off', label: 'Off' },
+                            ] as Array<{ id: EmailDigestMode; label: string }>
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => void handleSaveGlobalPref({ emailMode: opt.id })}
+                              className={`rounded-full py-1.5 text-[12px] font-medium cursor-pointer transition-colors ${
+                                emailMode === opt.id
+                                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
                         </div>
                       </div>
                     </div>
 
-                    {/* Category Mute Switches */}
+                    {/* Local Browser Alert Fallback */}
+                    <div className="rounded-[18px] bg-[var(--bg-fill)] px-4 py-3 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                          In-tab browser alerts:{' '}
+                          <span
+                            className={
+                              perm === 'granted' && browserAlertsEnabled
+                                ? 'text-[var(--status-ok)]'
+                                : 'text-[var(--text-muted)]'
+                            }
+                          >
+                            {perm === 'unsupported'
+                              ? 'Unsupported'
+                              : perm === 'granted' && browserAlertsEnabled
+                              ? 'Active'
+                              : perm === 'denied'
+                              ? 'Blocked'
+                              : 'Off'}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {perm !== 'granted' || !browserAlertsEnabled ? (
+                          <button
+                            type="button"
+                            onClick={onEnableAlerts}
+                            className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-medium cursor-pointer"
+                          >
+                            Enable
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={handleTestNotification}
+                          className="glass-btn rounded-full px-3 py-1 text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Send className="w-3 h-3" /> Test
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Per-Category Channel Switches (Mute + In-App / Push / Email) */}
                     <div className="flex flex-col gap-2">
-                      <p className="text-[12px] font-semibold text-[var(--text-muted)] px-1">
-                        Notification categories
-                      </p>
+                      <div className="flex items-center justify-between px-1">
+                        <p className="text-[12px] font-semibold text-[var(--text-muted)]">
+                          Notification categories
+                        </p>
+                        <div className="flex items-center gap-3 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                          <span title="In-app bell"><Bell className="w-3 h-3 inline" /></span>
+                          <span title="Push alert"><Smartphone className="w-3 h-3 inline" /></span>
+                          <span title="Email"><Mail className="w-3 h-3 inline" /></span>
+                        </div>
+                      </div>
                       <div className="list-group">
                         {categories.map((cat) => {
                           const muted = mutedCategories.includes(cat.id);
+                          const chPref = channelPrefs[cat.id] || {
+                            inApp: !muted,
+                            push: !muted,
+                            email: !muted,
+                          };
                           const Icon = getCategoryIcon(cat.id);
                           return (
-                            <button
+                            <div
                               key={cat.id}
-                              type="button"
-                              onClick={() => handleToggleMute(cat.id)}
-                              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-fill)] cursor-pointer transition-colors"
+                              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[var(--bg-fill)] transition-colors"
                             >
-                              <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleMute(cat.id)}
+                                className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                                title={muted ? `Unmute ${cat.label}` : `Mute ${cat.label}`}
+                              >
                                 <div
                                   className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${
                                     muted
@@ -815,29 +1100,41 @@ export function NotificationCenter({
                                 </div>
                                 <div className="min-w-0">
                                   <p
-                                    className={`text-[13.5px] font-medium truncate ${
-                                      muted ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+                                    className={`text-[13px] font-medium truncate ${
+                                      muted ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]'
                                     }`}
                                   >
                                     {cat.label}
                                   </p>
-                                  <p className="text-[12px] text-[var(--text-muted)] truncate">
+                                  <p className="text-[11.5px] text-[var(--text-muted)] truncate">
                                     {cat.description}
                                   </p>
                                 </div>
+                              </button>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {(['inApp', 'push', 'email'] as const).map((chKey) => {
+                                  const enabled = !muted && chPref[chKey] !== false;
+                                  const ChIcon = chKey === 'inApp' ? Bell : chKey === 'push' ? Smartphone : Mail;
+                                  return (
+                                    <button
+                                      key={chKey}
+                                      type="button"
+                                      onClick={() => void handleToggleChannelPref(cat.id, chKey)}
+                                      disabled={muted}
+                                      aria-label={`Toggle ${chKey} for ${cat.label}`}
+                                      title={`${chKey === 'inApp' ? 'In-app' : chKey === 'push' ? 'Push' : 'Email'}: ${enabled ? 'On' : 'Off'}`}
+                                      className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors disabled:opacity-35 ${
+                                        enabled
+                                          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                                          : 'bg-[var(--bg-fill)] text-[var(--text-muted)] hover:bg-[var(--bg-fill-hover)]'
+                                      }`}
+                                    >
+                                      <ChIcon className="w-3.5 h-3.5" />
+                                    </button>
+                                  );
+                                })}
                               </div>
-                              <span
-                                className={`relative w-10 h-6 rounded-full transition-colors shrink-0 ${
-                                  muted ? 'bg-[var(--bg-fill-hover)]' : 'bg-[var(--accent)]'
-                                }`}
-                              >
-                                <span
-                                  className={`absolute top-0.5 w-5 h-5 rounded-full bg-[var(--bg-elevated)] shadow-sm transition-transform ${
-                                    muted ? 'left-0.5' : 'left-[18px]'
-                                  }`}
-                                />
-                              </span>
-                            </button>
+                            </div>
                           );
                         })}
                       </div>
@@ -861,6 +1158,8 @@ export function NotificationCenter({
                         [
                           { id: 'all', label: 'All' },
                           { id: 'unread', label: unreadCount > 0 ? `Unread (${unreadCount})` : 'Unread' },
+                          { id: 'chat', label: 'Chat & DMs' },
+                          { id: 'email', label: 'Email' },
                           { id: 'crm', label: 'CRM' },
                           { id: 'tasks', label: 'Tasks' },
                           { id: 'appointments', label: 'Appts' },

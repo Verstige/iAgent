@@ -4,6 +4,7 @@ import { Bell, Camera, Check, ClipboardCopy, Download, LogOut, Moon, RefreshCw, 
 import { ACCENT_THEMES } from '../data/accentThemes';
 import type { AgentSettings } from '../types';
 import { GlassCard } from './GlassUI';
+import { PushPermissionPrompt } from './PushPermissionPrompt';
 
 function resizeAvatar(file: File, maxSize = 280): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -402,10 +403,11 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--divider)]">
+        <div className="flex flex-col gap-3 pt-2 border-t border-[var(--divider)]">
           <p className="text-[12px] font-bold uppercase text-[var(--text-muted)]">
-            Alerts &amp; Backup
+            Push Alerts &amp; Backup
           </p>
+          <PushPermissionPrompt isCloud={Boolean(isCloud)} variant="card" />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -413,7 +415,7 @@ export function SettingsModal({
               className="glass-btn rounded-full px-4 min-h-[44px] sm:min-h-0 sm:px-3.5 sm:py-2 text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5 text-[var(--accent)]" />
-              {settings.browserAlertsEnabled ? 'Browser Alerts Enabled' : 'Enable Browser Alerts'}
+              {settings.browserAlertsEnabled ? 'In-Tab Alerts Enabled' : 'Enable In-Tab Alerts'}
             </button>
             <button
               type="button"

@@ -36,6 +36,8 @@ import {
   mountNotifications,
   notifyAuthorizedAgencyAudience,
 } from './notifications.mjs';
+import { initPushSchema } from './push.mjs';
+import { initEmailAlertSchema, startNotificationDigestScheduler } from './emailAlerts.mjs';
 import {
   isPlatformOwnerUser,
   registerAgencySettingsRoutes,
@@ -832,12 +834,15 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         }).catch(() => {});
       }
     } else if (nextPolicyStatus === 'issued' && prevPolicyStatus !== 'issued' || (nextStage === 'issued' && prevStage !== 'issued')) {
+      const carrierLabel = String(cleanData.policy?.carrierName || cleanData.contract?.recommendedCarrier || '').trim();
+      const productLabel = String(cleanData.policy?.productName || cleanData.recommendedProduct || 'Policy').trim();
+      const apText = ap > 0 ? `$${ap.toLocaleString('en-US')} AP` : '';
       emitNotificationSafely(pool, {
         userId: ownerId,
         category: 'crm',
         eventType: 'crm.policy_issued',
-        title: `Policy issued: ${clientName}`,
-        body: ap > 0 ? `$${ap.toLocaleString('en-US')} AP (${cleanData.policy?.productName || 'Policy'})` : 'Issued policy saved in CRM.',
+        title: `Policy closed: ${clientName}${apText ? ` · ${apText}` : ''}`,
+        body: [carrierLabel, productLabel].filter(Boolean).join(' · ') || 'Issued policy saved in CRM.',
         deepLinkTab: 'crm',
         deepLinkEntityType: 'client',
         deepLinkEntityId: clientId,
@@ -849,8 +854,8 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         includeAdmins: true,
         category: 'agency',
         eventType: 'agency.downline_policy_issued',
-        title: `Downline policy issued`,
-        body: `${req.user.name} issued ${ap > 0 ? `$${ap.toLocaleString('en-US')} AP` : 'a policy'}.`,
+        title: `Downline policy closed: ${req.user.name}${apText ? ` · ${apText}` : ''}`,
+        body: [carrierLabel, productLabel].filter(Boolean).join(' · ') || `${req.user.name} issued a policy.`,
         deepLinkTab: 'downline',
         deepLinkEntityType: 'member',
         deepLinkEntityId: ownerId,
@@ -1572,10 +1577,13 @@ async function start() {
     await initCampaignsSchema(pool);
     await initCampaignPresetsSchema(pool);
     await initNotificationSchema(pool);
+    await initPushSchema(pool);
+    await initEmailAlertSchema(pool);
     await initChatSchema(pool);
     await initCoachSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);
+    startNotificationDigestScheduler(pool);
     if (pool) {
       await initDripDelivery(pool);
       await initDripProviders(pool);

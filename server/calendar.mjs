@@ -1,4 +1,5 @@
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import { emitNotificationSafely } from './notifications.mjs';
 import {
   completeComposioOAuthCallback,
   createComposioClient,
@@ -555,6 +556,18 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
           { client: composioClient }
         );
       }
+      emitNotificationSafely(pool, {
+        userId: req.user.id,
+        category: 'appointments',
+        eventType: 'appointment.created',
+        title: `Appointment scheduled: ${clientName}`,
+        body: `${date}${time ? ` at ${time}` : ''} · ${durationMin} min`,
+        deepLinkTab: 'calendar',
+        deepLinkEntityType: 'booking',
+        deepLinkEntityId: id,
+        severity: 'success',
+        dedupeKey: `ev:appt:${id}`,
+      });
       return res.json({
         ok: true,
         booking: {
@@ -584,9 +597,23 @@ export function mountCalendar(app, pool, requireDb, requireAuth, { composioClien
     try {
       const targetId = String(req.params.id || '').trim();
       const q = await pool.query(
-        `DELETE FROM public_bookings WHERE id = $1 AND agent_id = $2 RETURNING google_event_id`,
+        `DELETE FROM public_bookings WHERE id = $1 AND agent_id = $2 RETURNING google_event_id, client_name, booking_date, booking_time`,
         [targetId, req.user.id]
       );
+      if (q.rowCount > 0) {
+        const deletedRow = q.rows[0];
+        emitNotificationSafely(pool, {
+          userId: req.user.id,
+          category: 'appointments',
+          eventType: 'appointment.cancelled',
+          title: `Appointment cancelled: ${deletedRow.client_name || 'Client'}`,
+          body: `${deletedRow.booking_date || ''}${deletedRow.booking_time ? ` at ${deletedRow.booking_time}` : ''}`.trim() || 'Removed from your calendar.',
+          deepLinkTab: 'calendar',
+          deepLinkEntityType: 'booking',
+          deepLinkEntityId: targetId,
+          severity: 'warning',
+        });
+      }
       let googleDeleted = false;
       const googleEventId = q.rowCount ? q.rows[0].google_event_id : targetId;
       if (googleEventId) {

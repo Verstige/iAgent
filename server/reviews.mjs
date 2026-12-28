@@ -1,5 +1,6 @@
 import { getAppUrl } from './appUrl.mjs';
 import { randomBytes, createHash } from 'node:crypto';
+import { emitNotificationSafely } from './notifications.mjs';
 export function mountReviews(app,pool,requireDb,requireAuth,limit) {
   const hash=t=>createHash('sha256').update(t).digest('hex');
   app.post('/api/clients/:id/review-link',requireDb,requireAuth,async(req,res)=>{
@@ -42,9 +43,22 @@ export function mountReviews(app,pool,requireDb,requireAuth,limit) {
       const q=await db.query('UPDATE client_review_links l SET responded_at=NOW() WHERE token_hash=$1 AND expires_at>NOW() AND responded_at IS NULL AND EXISTS(SELECT 1 FROM users WHERE id=l.user_id AND active=TRUE) RETURNING *',[hash(String(req.params.token))]);
       if(!q.rowCount){await db.query('ROLLBACK');return res.status(410).json({error:'This review has expired or already received a response.'});}
       const l=q.rows[0];const activity={id:randomBytes(16).toString('hex'),type:'note',text:`Client coverage review: ${response.replaceAll('_',' ')}${note?' — '+note:''}`,timestamp:new Date().toISOString()};
-      const updated=await db.query("UPDATE clients SET data=jsonb_set(data,'{activity}',COALESCE(data->'activity','[]'::jsonb) || $3::jsonb),updated_at=NOW() WHERE id=$1 AND owner_id=$2",[l.client_id,l.user_id,JSON.stringify([activity])]);
+      const updated=await db.query("UPDATE clients SET data=jsonb_set(data,'{activity}',COALESCE(data->'activity','[]'::jsonb) || $3::jsonb),updated_at=NOW() WHERE id=$1 AND owner_id=$2 RETURNING data->>'name' AS client_name",[l.client_id,l.user_id,JSON.stringify([activity])]);
       if(!updated.rowCount)throw new Error('Client unavailable');
-      await db.query('COMMIT');res.json({ok:true});
+      await db.query('COMMIT');
+      const clientName = updated.rows[0]?.client_name || 'Client';
+      emitNotificationSafely(pool, {
+        userId: l.user_id,
+        category: 'crm',
+        eventType: 'crm.review_responded',
+        title: `Coverage review: ${clientName} (${response.replaceAll('_', ' ')})`,
+        body: note ? note.slice(0, 180) : 'Open CRM to review client feedback.',
+        deepLinkTab: 'crm',
+        deepLinkEntityType: 'client',
+        deepLinkEntityId: l.client_id,
+        severity: response === 'request_call' ? 'warning' : 'success',
+      });
+      res.json({ok:true});
     }catch {await db.query('ROLLBACK');res.status(500).json({error:'Unable to save review response.'});}finally{db.release();}
   });
 }

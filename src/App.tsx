@@ -52,6 +52,7 @@ import { LeaderboardView } from './components/LeaderboardView';
 import { LookupView } from './components/LookupView';
 import { MobileNavDrawer } from './components/MobileNavDrawer';
 import { NotificationCenter } from './components/NotificationCenter';
+import { PushPermissionPrompt } from './components/PushPermissionPrompt';
 import { OnboardingView } from './components/OnboardingView';
 import { PaymentsView } from './components/PaymentsView';
 import { RankingsView } from './components/RankingsView';
@@ -87,6 +88,7 @@ import {
 } from './utils/kanbanColumns';
 import { computeBusinessMetrics } from './utils/assistantEngine';
 import { dispatchDueTaskNotifications } from './utils/notifications';
+import { parseDeepLinkFromSearch, type NotificationDeepLink } from './utils/push';
 import { computeUserProduction } from './utils/productionMetrics';
 import {
   exportJsonBackup,
@@ -138,6 +140,10 @@ export default function App() {
   const [tasks, setTasks] = useState<CrmTask[]>(() => loadTasks());
   const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
   const [tab, setTabState] = useState<AppTab>(() => {
+    const ntfLink = parseDeepLinkFromSearch(location.search);
+    if (ntfLink) {
+      return ntfLink.tab === 'funnels' ? 'campaigns' : ntfLink.tab;
+    }
     const params = new URLSearchParams(location.search);
     const path = location.pathname.toLowerCase();
     const t = (params.get('tab') || '').toLowerCase();
@@ -158,6 +164,7 @@ export default function App() {
     setTabState(resolved);
   }, []);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [chatTargetChannelId, setChatTargetChannelId] = useState<string | null>(null);
   const [kanbanColumnsState, setKanbanColumnsState] = useState<KanbanColumnsState>(() =>
     createDefaultColumnsState()
   );
@@ -720,6 +727,23 @@ export default function App() {
     setSelectedClientId(clientId);
     setTab('crm');
   };
+
+  const handleNotificationDeepLink = useCallback(
+    (link: NotificationDeepLink) => {
+      if (link.tab === 'crm' && link.entityType === 'client' && link.entityId) {
+        setSelectedClientId(link.entityId);
+        setTab('crm');
+        return;
+      }
+      if (link.tab === 'chat' && link.entityType === 'channel' && link.entityId) {
+        setChatTargetChannelId(link.entityId);
+        setTab('chat');
+        return;
+      }
+      setTab(link.tab || 'home');
+    },
+    [setTab]
+  );
 
   const handleRequestBrowserAlerts = async () => {
     if (!('Notification' in window)) {
@@ -1390,6 +1414,7 @@ export default function App() {
                 onSnoozeTask={handleSnoozeTask}
                 onOpenClient={handleOpenClient}
                 onNavigate={setTab}
+                onDeepLink={handleNotificationDeepLink}
                 onToast={pushToast}
               />
             </div>
@@ -1430,6 +1455,7 @@ export default function App() {
                 onSnoozeTask={handleSnoozeTask}
                 onOpenClient={handleOpenClient}
                 onNavigate={setTab}
+                onDeepLink={handleNotificationDeepLink}
                 onToast={pushToast}
               />
               <button
@@ -1802,12 +1828,19 @@ export default function App() {
             />
           ) : null}
 
+          {/* Subtle Web Push / iOS Home Screen install prompt (user-gesture only, cooldown on dismiss) */}
+          {isCloud && !(tab === 'chat' && chatThreadActive) && activeUser.onboardingCompleted !== false ? (
+            <PushPermissionPrompt isCloud={isCloud} variant="banner" onToast={pushToast} />
+          ) : null}
+
           {tab === 'chat' ? (
             canSeeChat ? (
               <ChatView
                 activeUser={activeUser}
                 team={team}
                 isCloud={isCloud}
+                initialChannelId={chatTargetChannelId}
+                onInitialChannelHandled={() => setChatTargetChannelId(null)}
                 onUnreadChange={setChatUnreadCount}
                 onThreadOpenChange={setChatThreadActive}
                 onToast={pushToast}

@@ -1,5 +1,6 @@
 import { getAppUrl } from './appUrl.mjs';
 import { randomBytes } from 'node:crypto';
+import { emitNotificationSafely } from './notifications.mjs';
 import {
   COMPOSIO_TOOLKITS,
   completeComposioOAuthCallback,
@@ -1027,8 +1028,25 @@ export function mountMail(app, pool, requireDb, requireAuth, { composioClient = 
             },
           });
           const rawMessages = extractGmailMessages(gmailRes).map(normalizeGmailMessage);
+          let emailNotifCount = 0;
           for (const m of rawMessages) {
             const tKey = `gmail:${m.threadId || m.id}`;
+            if (m.unread && m.direction !== 'out' && emailNotifCount < 5) {
+              emailNotifCount += 1;
+              emitNotificationSafely(pool, {
+                userId: req.user.id,
+                category: 'email',
+                eventType: 'email.received',
+                title: `Email from ${m.fromName || m.fromAddr || 'Unknown sender'}`,
+                body: `${m.subject || '(No subject)'}${m.snippet ? ` — ${String(m.snippet).slice(0, 120)}` : ''}`,
+                deepLinkTab: 'inbox',
+                deepLinkEntityType: 'thread',
+                deepLinkEntityId: tKey,
+                severity: 'info',
+                dedupeKey: `email:gmail:${m.id}`,
+                meta: { subTab: 'email', threadId: tKey, senderAddr: m.fromAddr || '' },
+              });
+            }
             if (!rawThreads.has(tKey)) {
               rawThreads.set(tKey, {
                 id: tKey,

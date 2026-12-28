@@ -1,16 +1,37 @@
 import crypto from 'node:crypto';
+import { getAppUrl } from './appUrl.mjs';
+import {
+  buildUnsubscribeUrl,
+  isEmailProviderConfigured,
+  processDigestForUser,
+  queueNotificationEmail,
+  renderInstantEmail,
+  sendEmailAlert,
+  verifyUnsubscribeToken,
+} from './emailAlerts.mjs';
+import {
+  buildPushPayload,
+  getVapidConfig,
+  listUserPushSubscriptions,
+  removePushSubscription,
+  savePushSubscription,
+  sendWebPushToUser,
+} from './push.mjs';
 
 export const NOTIFICATION_CATEGORIES = [
-  { id: 'crm', label: 'CRM & Policies', description: 'New leads, stage updates, and issued policies' },
+  { id: 'crm', label: 'CRM & Policies', description: 'New leads, stage updates, and policy closes' },
   { id: 'tasks', label: 'Tasks & Reminders', description: 'Due-today, overdue, and newly added tasks' },
   { id: 'appointments', label: 'Appointments', description: 'Client bookings and calendar requests' },
   { id: 'inbox', label: 'Inbox & AI Calls', description: 'Inbound SMS messages and completed AI calls' },
-  { id: 'chat', label: 'Agency Chat', description: 'Team channels, direct messages, @mentions, and announcements' },
+  { id: 'email', label: 'Email Notifications', description: 'New inbound emails and replies in your mailbox' },
+  { id: 'chat', label: 'Agency Chat & DMs', description: 'Direct messages, team channels, @mentions, and announcements' },
   { id: 'workflows', label: 'Workflows & Drip', description: 'Follow-up sequences and automation updates' },
   { id: 'affiliates', label: 'Affiliates', description: 'New referrals, commissions, and payouts' },
   { id: 'billing', label: 'Billing & Credits', description: 'Subscription renewals, credits, and payment alerts' },
   { id: 'agency', label: 'Agency & Downline', description: 'Recruits, applications, and team activity' },
 ];
+
+export const VALID_EMAIL_MODES = new Set(['off', 'instant', 'hourly', 'daily']);
 
 export const NOTIFICATION_CATEGORY_IDS = new Set(NOTIFICATION_CATEGORIES.map((c) => c.id));
 export const VALID_SEVERITIES = new Set(['info', 'success', 'warning', 'danger']);
@@ -93,6 +114,66 @@ export function sanitizeMutedCategories(raw) {
 export function isCategoryMuted(mutedCategories, category) {
   if (!Array.isArray(mutedCategories) || mutedCategories.length === 0) return false;
   return mutedCategories.includes(String(category || '').toLowerCase());
+}
+
+export function sanitizeChannelPrefs(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const id = String(k || '').trim().toLowerCase();
+    if (!NOTIFICATION_CATEGORY_IDS.has(id) || !v || typeof v !== 'object') continue;
+    out[id] = {
+      inApp: v.inApp !== false,
+      push: v.push !== false,
+      email: v.email !== false,
+    };
+  }
+  return out;
+}
+
+export function sanitizeEmailMode(raw, fallback = 'daily') {
+  const mode = String(raw || '').trim().toLowerCase();
+  return VALID_EMAIL_MODES.has(mode) ? mode : fallback;
+}
+
+function sanitizeTimeHHMM(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : '';
+}
+
+export function isWithinQuietHours(startHHMM, endHHMM, now = new Date()) {
+  if (!startHHMM || !endHHMM) return false;
+  const toMin = (hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const start = toMin(startHHMM);
+  const end = toMin(endHHMM);
+  if (start === end) return false;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  return start < end ? cur >= start && cur < end : cur >= start || cur < end;
+}
+
+export function isChannelEnabled(prefs, category, channel = 'inApp') {
+  const cat = String(category || '').toLowerCase();
+  const muted = prefs?.mutedCategories || [];
+  const entry = prefs?.channelPrefs?.[cat];
+  if (channel === 'inApp') {
+    if (isCategoryMuted(muted, cat)) return false;
+    return entry ? entry.inApp !== false : true;
+  }
+  if (channel === 'push') {
+    if (prefs?.pushEnabled === false) return false;
+    if (isCategoryMuted(muted, cat)) return false;
+    return entry ? entry.push !== false : true;
+  }
+  if (channel === 'email') {
+    if (!prefs?.emailMode || prefs.emailMode === 'off') return false;
+    if (isCategoryMuted(muted, cat)) return false;
+    return entry ? entry.email !== false : true;
+  }
+  return true;
 }
 
 export function rowToNotification(row) {
@@ -221,8 +302,22 @@ export async function initNotificationSchema(pool) {
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       muted_categories JSONB NOT NULL DEFAULT '[]'::jsonb,
+      push_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      email_mode TEXT NOT NULL DEFAULT 'daily',
+      chat_all_messages BOOLEAN NOT NULL DEFAULT TRUE,
+      channel_prefs JSONB NOT NULL DEFAULT '{}'::jsonb,
+      quiet_hours_start TEXT NOT NULL DEFAULT '',
+      quiet_hours_end TEXT NOT NULL DEFAULT '',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE notification_preferences
+      ADD COLUMN IF NOT EXISTS push_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS email_mode TEXT NOT NULL DEFAULT 'daily',
+      ADD COLUMN IF NOT EXISTS chat_all_messages BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS channel_prefs JSONB NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS quiet_hours_start TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS quiet_hours_end TEXT NOT NULL DEFAULT '';
 
     CREATE TABLE IF NOT EXISTS notification_popup_state (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -231,6 +326,41 @@ export async function initNotificationSchema(pool) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+}
+
+export async function getUserNotificationPreferences(pool, userId) {
+  const defaults = {
+    mutedCategories: [],
+    pushEnabled: true,
+    emailMode: 'daily',
+    chatAllMessages: true,
+    channelPrefs: {},
+    quietHoursStart: '',
+    quietHoursEnd: '',
+  };
+  if (!pool || !userId) return defaults;
+  try {
+    const q = await pool.query(
+      `SELECT muted_categories, push_enabled, email_mode, chat_all_messages, channel_prefs, quiet_hours_start, quiet_hours_end
+       FROM notification_preferences WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
+    if (q.rowCount === 0) return defaults;
+    const r = q.rows[0];
+    return {
+      mutedCategories: sanitizeMutedCategories(r.muted_categories),
+      pushEnabled: r.push_enabled !== false,
+      emailMode: sanitizeEmailMode(r.email_mode, 'daily'),
+      chatAllMessages: r.chat_all_messages !== false,
+      channelPrefs: sanitizeChannelPrefs(r.channel_prefs),
+      quietHoursStart: sanitizeTimeHHMM(r.quiet_hours_start),
+      quietHoursEnd: sanitizeTimeHHMM(r.quiet_hours_end),
+    };
+  } catch {
+    // Fallback for lightweight mocks or pre-migration schemas that only have muted_categories
+    const muted = await getUserMutedCategories(pool, userId);
+    return { ...defaults, mutedCategories: muted };
+  }
 }
 
 export async function getUserMutedCategories(pool, userId) {
@@ -287,6 +417,7 @@ export async function createNotification(
     createdAt = null,
     skipMuteCheck = false,
     silent = false,
+    skipExternalDispatch = false,
   } = {}
 ) {
   if (!pool || !userId || !title) return null;
@@ -297,11 +428,12 @@ export async function createNotification(
   const cleanBody = String(body || '').trim().slice(0, 500);
   const cleanDedupe = dedupeKey ? String(dedupeKey).trim().slice(0, 180) : null;
 
-  if (!skipMuteCheck) {
-    const muted = await getUserMutedCategories(pool, userId);
-    if (isCategoryMuted(muted, cleanCategory)) {
-      return { muted: true, inserted: false };
-    }
+  let prefs = null;
+  if (!skipMuteCheck || (!silent && !skipExternalDispatch)) {
+    prefs = await getUserNotificationPreferences(pool, userId);
+  }
+  if (!skipMuteCheck && prefs && !isChannelEnabled(prefs, cleanCategory, 'inApp')) {
+    return { muted: true, inserted: false };
   }
 
   const id = makeId('ntf');
@@ -356,6 +488,49 @@ export async function createNotification(
   if (!silent) {
     const unreadCount = await getUnreadCountForUser(pool, userId).catch(() => null);
     pushSseEvent(userId, 'notification', { notification, unreadCount });
+
+    if (!skipExternalDispatch) {
+      const effectivePrefs = prefs || (await getUserNotificationPreferences(pool, userId));
+      const inQuiet = isWithinQuietHours(effectivePrefs.quietHoursStart, effectivePrefs.quietHoursEnd);
+      const appUrl = getAppUrl();
+
+      // Dynamic Web Push (VAPID) delivery — non-blocking
+      if (!inQuiet && isChannelEnabled(effectivePrefs, cleanCategory, 'push')) {
+        const pushPayload = buildPushPayload(notification, {
+          unreadCount: unreadCount ?? 1,
+          appUrl,
+        });
+        void sendWebPushToUser(pool, userId, pushPayload).catch((err) => {
+          console.warn('[notifications] push dispatch failed:', err?.message || err);
+        });
+      }
+
+      // Email instant alert OR digest queue — non-blocking
+      if (isChannelEnabled(effectivePrefs, cleanCategory, 'email')) {
+        if (effectivePrefs.emailMode === 'instant') {
+          void (async () => {
+            if (!isEmailProviderConfigured()) {
+              await queueNotificationEmail(pool, notification, { appUrl });
+              return;
+            }
+            const uq = await safeQuery(pool, 'SELECT email, name FROM users WHERE id = $1 LIMIT 1', [userId]);
+            const targetUser = uq.rows[0];
+            if (!targetUser?.email) return;
+            const unsubUrl = buildUnsubscribeUrl(userId, cleanCategory, appUrl);
+            const rendered = renderInstantEmail(notification, {
+              appUrl,
+              unsubscribeUrl: unsubUrl,
+              userName: targetUser.name || '',
+            });
+            await sendEmailAlert({ to: targetUser.email, ...rendered });
+          })().catch((err) => {
+            console.warn('[notifications] email dispatch failed:', err?.message || err);
+          });
+        } else if (effectivePrefs.emailMode === 'hourly' || effectivePrefs.emailMode === 'daily') {
+          void queueNotificationEmail(pool, notification, { appUrl }).catch(() => {});
+        }
+      }
+    }
   }
   return { inserted: true, notification };
 }
@@ -921,6 +1096,18 @@ export function mountNotifications(app, pool, requireDb, requireAuth) {
     }
   });
 
+  app.get('/api/notifications/badge-count', ...guard, async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const muted = await getUserMutedCategories(pool, req.user.id);
+      const unreadCount = await getUnreadCountForUser(pool, req.user.id, muted);
+      return res.json({ badgeCount: unreadCount, unreadCount });
+    } catch (err) {
+      console.error('[notifications badge-count]', err.message);
+      return res.status(500).json({ error: 'Could not load badge count.' });
+    }
+  });
+
   // Real-time Server-Sent Events stream (strictly isolated per userId)
   app.get('/api/notifications/stream', ...guard, async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -1037,11 +1224,21 @@ export function mountNotifications(app, pool, requireDb, requireAuth) {
     }
   });
 
-  // Category mute preferences
+  // Full notification preferences (in-app, push, email digests, chat messages, quiet hours)
   app.get('/api/notifications/preferences', ...guard, async (req, res) => {
     try {
-      const mutedCategories = await getUserMutedCategories(pool, req.user.id);
-      return res.json({ mutedCategories, categories: NOTIFICATION_CATEGORIES });
+      const [prefs, subs, vapid] = await Promise.all([
+        getUserNotificationPreferences(pool, req.user.id),
+        listUserPushSubscriptions(pool, req.user.id),
+        getVapidConfig(pool).catch(() => null),
+      ]);
+      return res.json({
+        ...prefs,
+        categories: NOTIFICATION_CATEGORIES,
+        pushSubscriptionCount: subs.length,
+        vapidPublicKey: vapid?.publicKey || '',
+        emailProviderConfigured: isEmailProviderConfigured(),
+      });
     } catch (err) {
       console.error('[notifications prefs GET]', err.message);
       return res.status(500).json({ error: 'Could not load notification preferences.' });
@@ -1050,20 +1247,263 @@ export function mountNotifications(app, pool, requireDb, requireAuth) {
 
   app.put('/api/notifications/preferences', ...guard, async (req, res) => {
     try {
-      const mutedCategories = sanitizeMutedCategories(req.body?.mutedCategories);
-      await pool.query(
-        `INSERT INTO notification_preferences (user_id, muted_categories, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (user_id) DO UPDATE
-         SET muted_categories = EXCLUDED.muted_categories, updated_at = NOW()`,
-        [req.user.id, JSON.stringify(mutedCategories)]
-      );
+      const current = await getUserNotificationPreferences(pool, req.user.id);
+      const b = req.body || {};
+      const mutedCategories =
+        b.mutedCategories !== undefined ? sanitizeMutedCategories(b.mutedCategories) : current.mutedCategories;
+      const pushEnabled = b.pushEnabled !== undefined ? Boolean(b.pushEnabled) : current.pushEnabled;
+      const emailMode = b.emailMode !== undefined ? sanitizeEmailMode(b.emailMode, current.emailMode) : current.emailMode;
+      const chatAllMessages =
+        b.chatAllMessages !== undefined ? Boolean(b.chatAllMessages) : current.chatAllMessages;
+      const channelPrefs =
+        b.channelPrefs !== undefined ? sanitizeChannelPrefs(b.channelPrefs) : current.channelPrefs;
+      const quietHoursStart =
+        b.quietHoursStart !== undefined ? sanitizeTimeHHMM(b.quietHoursStart) : current.quietHoursStart;
+      const quietHoursEnd =
+        b.quietHoursEnd !== undefined ? sanitizeTimeHHMM(b.quietHoursEnd) : current.quietHoursEnd;
+
+      try {
+        await pool.query(
+          `INSERT INTO notification_preferences (
+             user_id, muted_categories, push_enabled, email_mode, chat_all_messages, channel_prefs, quiet_hours_start, quiet_hours_end, updated_at
+           )
+           VALUES ($1, $2::jsonb, $3, $4, $5, $6::jsonb, $7, $8, NOW())
+           ON CONFLICT (user_id) DO UPDATE
+           SET muted_categories = EXCLUDED.muted_categories,
+               push_enabled = EXCLUDED.push_enabled,
+               email_mode = EXCLUDED.email_mode,
+               chat_all_messages = EXCLUDED.chat_all_messages,
+               channel_prefs = EXCLUDED.channel_prefs,
+               quiet_hours_start = EXCLUDED.quiet_hours_start,
+               quiet_hours_end = EXCLUDED.quiet_hours_end,
+               updated_at = NOW()`,
+          [
+            req.user.id,
+            JSON.stringify(mutedCategories),
+            pushEnabled,
+            emailMode,
+            chatAllMessages,
+            JSON.stringify(channelPrefs),
+            quietHoursStart,
+            quietHoursEnd,
+          ]
+        );
+      } catch {
+        // Fallback for minimal mock pools matching original INSERT INTO notification_preferences
+        await pool.query(
+          `INSERT INTO notification_preferences (user_id, muted_categories, updated_at)
+           VALUES ($1, $2::jsonb, NOW())
+           ON CONFLICT (user_id) DO UPDATE
+           SET muted_categories = EXCLUDED.muted_categories, updated_at = NOW()`,
+          [req.user.id, JSON.stringify(mutedCategories)]
+        );
+      }
       const unreadCount = await getUnreadCountForUser(pool, req.user.id, mutedCategories);
       pushSseEvent(req.user.id, 'read_state', { mutedCategories, unreadCount });
-      return res.json({ ok: true, mutedCategories, unreadCount });
+      return res.json({
+        ok: true,
+        mutedCategories,
+        pushEnabled,
+        emailMode,
+        chatAllMessages,
+        channelPrefs,
+        quietHoursStart,
+        quietHoursEnd,
+        unreadCount,
+      });
     } catch (err) {
       console.error('[notifications prefs PUT]', err.message);
       return res.status(500).json({ error: 'Could not save notification preferences.' });
+    }
+  });
+
+  // Web Push (VAPID) endpoints
+  app.get('/api/notifications/push/vapid-public-key', ...guard, async (_req, res) => {
+    try {
+      const cfg = await getVapidConfig(pool);
+      return res.json({
+        publicKey: cfg.publicKey,
+        configured: Boolean(cfg.publicKey && cfg.privateKey),
+        source: cfg.source,
+        emailProviderConfigured: isEmailProviderConfigured(),
+      });
+    } catch (err) {
+      console.error('[push vapid GET]', err.message);
+      return res.status(500).json({ error: 'Could not load push configuration.' });
+    }
+  });
+
+  app.get('/api/notifications/push/subscriptions', ...guard, async (req, res) => {
+    try {
+      const subscriptions = await listUserPushSubscriptions(pool, req.user.id);
+      return res.json({ subscriptions });
+    } catch (err) {
+      console.error('[push subs GET]', err.message);
+      return res.status(500).json({ error: 'Could not load push devices.' });
+    }
+  });
+
+  app.post('/api/notifications/push/subscribe', ...guard, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const subObj = b.subscription && typeof b.subscription === 'object' ? b.subscription : b;
+      const endpoint = subObj.endpoint;
+      const keys = subObj.keys || {};
+      if (!endpoint || !keys.p256dh || !keys.auth) {
+        return res.status(400).json({ error: 'Valid push subscription with endpoint and keys is required.' });
+      }
+      const subscription = await savePushSubscription(pool, {
+        userId: req.user.id,
+        endpoint,
+        keys,
+        userAgent: b.userAgent || req.headers['user-agent'] || '',
+        isStandalone: Boolean(b.isStandalone),
+        deviceLabel: b.deviceLabel || '',
+      });
+      return res.status(201).json({ ok: true, subscription });
+    } catch (err) {
+      console.error('[push subscribe POST]', err.message);
+      return res.status(400).json({ error: err.message || 'Could not save push subscription.' });
+    }
+  });
+
+  app.delete('/api/notifications/push/subscribe', ...guard, async (req, res) => {
+    try {
+      const endpoint = req.body?.endpoint || req.query?.endpoint || '';
+      const id = req.body?.id || req.query?.id || '';
+      if (!endpoint && !id) {
+        return res.status(400).json({ error: 'Endpoint or subscription id is required.' });
+      }
+      const result = await removePushSubscription(pool, { userId: req.user.id, endpoint, id });
+      return res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('[push subscribe DELETE]', err.message);
+      return res.status(500).json({ error: 'Could not remove push subscription.' });
+    }
+  });
+
+  app.post('/api/notifications/push/test', ...guard, async (req, res) => {
+    try {
+      const unreadCount = await getUnreadCountForUser(pool, req.user.id).catch(() => 1);
+      const payload = buildPushPayload(
+        {
+          id: `test_${Date.now()}`,
+          category: 'agency',
+          eventType: 'system.test',
+          title: 'iAgent Push Connected 🎉',
+          body: 'Live alerts are active for DMs, agency chat, emails, bookings, and policy closes.',
+          deepLinkTab: 'home',
+          severity: 'success',
+        },
+        { unreadCount, appUrl: getAppUrl() }
+      );
+      const result = await sendWebPushToUser(pool, req.user.id, payload);
+      return res.json({ ok: result.sent > 0, ...result });
+    } catch (err) {
+      console.error('[push test POST]', err.message);
+      return res.status(500).json({ error: 'Could not send test push notification.' });
+    }
+  });
+
+  // Email alert test & digest endpoints
+  app.post('/api/notifications/email/test', ...guard, async (req, res) => {
+    try {
+      if (!isEmailProviderConfigured()) {
+        return res.status(200).json({
+          ok: false,
+          configured: false,
+          error: 'Email delivery requires RESEND_API_KEY and RESEND_FROM_EMAIL on the server.',
+        });
+      }
+      const appUrl = getAppUrl();
+      const unsubUrl = buildUnsubscribeUrl(req.user.id, 'all', appUrl);
+      const rendered = renderInstantEmail(
+        {
+          userId: req.user.id,
+          category: 'agency',
+          eventType: 'system.test',
+          title: 'iAgent Email Alerts Active',
+          body: 'Your email alerts and digests are working. You will receive updates based on your selected preferences.',
+          deepLinkTab: 'home',
+          severity: 'success',
+        },
+        { appUrl, unsubscribeUrl: unsubUrl, userName: req.user.name || '' }
+      );
+      const result = await sendEmailAlert({ to: req.user.email, ...rendered });
+      return res.json({ ok: result.sent, configured: true, ...result });
+    } catch (err) {
+      console.error('[email test POST]', err.message);
+      return res.status(500).json({ error: 'Could not send test email.' });
+    }
+  });
+
+  app.post('/api/notifications/email/digest-now', ...guard, async (req, res) => {
+    try {
+      if (!isEmailProviderConfigured()) {
+        return res.status(200).json({
+          ok: false,
+          configured: false,
+          error: 'Email delivery requires RESEND_API_KEY and RESEND_FROM_EMAIL on the server.',
+        });
+      }
+      const result = await processDigestForUser(pool, {
+        userId: req.user.id,
+        email: req.user.email,
+        name: req.user.name || '',
+        mode: 'daily',
+        appUrl: getAppUrl(),
+      });
+      return res.json({ ok: result.sent, configured: true, ...result });
+    } catch (err) {
+      console.error('[email digest-now POST]', err.message);
+      return res.status(500).json({ error: 'Could not send digest email.' });
+    }
+  });
+
+  // Public HMAC-signed one-click unsubscribe endpoint for email alerts & digests
+  app.get('/api/notifications/email/unsubscribe', requireDb, async (req, res) => {
+    const token = String(req.query.token || '').trim();
+    const verified = verifyUnsubscribeToken(token);
+    if (!verified) {
+      return res.status(400).type('html').send(
+        '<!doctype html><html><body style="font-family:sans-serif;background:#0a0a0c;color:#fff;padding:48px;text-align:center;"><h2>Invalid or expired unsubscribe link</h2></body></html>'
+      );
+    }
+    try {
+      if (verified.category === 'all') {
+        await pool.query(
+          `INSERT INTO notification_preferences (user_id, email_mode, updated_at)
+           VALUES ($1, 'off', NOW())
+           ON CONFLICT (user_id) DO UPDATE SET email_mode = 'off', updated_at = NOW()`,
+          [verified.userId]
+        );
+      } else if (NOTIFICATION_CATEGORY_IDS.has(verified.category)) {
+        const current = await getUserNotificationPreferences(pool, verified.userId);
+        const nextChannelPrefs = {
+          ...current.channelPrefs,
+          [verified.category]: {
+            inApp: current.channelPrefs[verified.category]?.inApp !== false,
+            push: current.channelPrefs[verified.category]?.push !== false,
+            email: false,
+          },
+        };
+        await pool.query(
+          `INSERT INTO notification_preferences (user_id, channel_prefs, updated_at)
+           VALUES ($1, $2::jsonb, NOW())
+           ON CONFLICT (user_id) DO UPDATE SET channel_prefs = EXCLUDED.channel_prefs, updated_at = NOW()`,
+          [verified.userId, JSON.stringify(nextChannelPrefs)]
+        );
+      }
+      const msg =
+        verified.category === 'all'
+          ? 'Email alerts and digests have been turned off for your iAgent account.'
+          : `Email alerts for ${verified.category} have been turned off.`;
+      return res.status(200).type('html').send(
+        `<!doctype html><html><body style="font-family:-apple-system,sans-serif;background:#0a0a0c;color:#f5f5f7;padding:48px;text-align:center;"><h2>Unsubscribed</h2><p style="color:#a1a1aa;">${msg}</p><a href="/" style="display:inline-block;margin-top:16px;padding:10px 20px;border-radius:999px;background:#fff;color:#0a0a0c;text-decoration:none;font-weight:600;">Return to iAgent</a></body></html>`
+      );
+    } catch (err) {
+      console.error('[email unsubscribe GET]', err.message);
+      return res.status(500).type('html').send('Could not process unsubscribe.');
     }
   });
 

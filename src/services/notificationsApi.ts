@@ -5,6 +5,7 @@ export type NotificationCategory =
   | 'tasks'
   | 'appointments'
   | 'inbox'
+  | 'email'
   | 'chat'
   | 'workflows'
   | 'affiliates'
@@ -12,6 +13,44 @@ export type NotificationCategory =
   | 'agency';
 
 export type NotificationSeverity = 'info' | 'success' | 'warning' | 'danger';
+export type EmailDigestMode = 'off' | 'instant' | 'hourly' | 'daily';
+
+export interface CategoryChannelPref {
+  inApp: boolean;
+  push: boolean;
+  email: boolean;
+}
+
+export type ChannelPrefsMap = Partial<Record<NotificationCategory, CategoryChannelPref>>;
+
+export interface PushSubscriptionInfo {
+  id: string;
+  userId: string;
+  endpoint: string;
+  platform: string;
+  isIos: boolean;
+  isStandalone: boolean;
+  deviceLabel: string;
+  active: boolean;
+  lastError: string;
+  lastSentAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface NotificationPreferencesResponse {
+  mutedCategories: NotificationCategory[];
+  pushEnabled: boolean;
+  emailMode: EmailDigestMode;
+  chatAllMessages: boolean;
+  channelPrefs: ChannelPrefsMap;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+  categories: NotificationCategoryMeta[];
+  pushSubscriptionCount: number;
+  vapidPublicKey: string;
+  emailProviderConfigured: boolean;
+}
 
 export interface NotificationCategoryMeta {
   id: NotificationCategory;
@@ -54,11 +93,12 @@ export interface AffiliatePopupStateResponse {
 }
 
 export const DEFAULT_NOTIFICATION_CATEGORIES: NotificationCategoryMeta[] = [
-  { id: 'crm', label: 'CRM & Policies', description: 'New leads, stage updates, and issued policies' },
+  { id: 'crm', label: 'CRM & Policies', description: 'New leads, stage updates, and policy closes' },
   { id: 'tasks', label: 'Tasks', description: 'Due-today, overdue, and newly added tasks' },
   { id: 'appointments', label: 'Appointments', description: 'Client bookings and calendar requests' },
   { id: 'inbox', label: 'Inbox & AI Calls', description: 'Inbound SMS messages and completed AI calls' },
-  { id: 'chat', label: 'Agency Chat', description: 'Team channels, direct messages, @mentions, and announcements' },
+  { id: 'email', label: 'Email Notifications', description: 'New inbound emails and replies in your mailbox' },
+  { id: 'chat', label: 'Agency Chat & DMs', description: 'Direct messages, team channels, @mentions, and announcements' },
   { id: 'workflows', label: 'Workflows', description: 'Follow-up sequences and automation updates' },
   { id: 'affiliates', label: 'Affiliates', description: 'New referrals, commissions, and payouts' },
   { id: 'billing', label: 'Billing', description: 'Subscription renewals, credits, and payment alerts' },
@@ -113,6 +153,9 @@ export const notificationsApi = {
   unreadCount() {
     return request<{ unreadCount: number }>('/api/notifications/unread-count');
   },
+  badgeCount() {
+    return request<{ badgeCount: number; unreadCount: number }>('/api/notifications/badge-count');
+  },
   setRead(id: string, read = true) {
     return request<{ notification: AppNotification; unreadCount: number }>(
       `/api/notifications/${encodeURIComponent(id)}/read`,
@@ -132,14 +175,81 @@ export const notificationsApi = {
     );
   },
   getPreferences() {
-    return request<{ mutedCategories: NotificationCategory[]; categories: NotificationCategoryMeta[] }>(
-      '/api/notifications/preferences'
+    return request<NotificationPreferencesResponse>('/api/notifications/preferences');
+  },
+  savePreferences(
+    payload:
+      | NotificationCategory[]
+      | {
+          mutedCategories?: NotificationCategory[];
+          pushEnabled?: boolean;
+          emailMode?: EmailDigestMode;
+          chatAllMessages?: boolean;
+          channelPrefs?: ChannelPrefsMap;
+          quietHoursStart?: string;
+          quietHoursEnd?: string;
+        }
+  ) {
+    const body = Array.isArray(payload) ? { mutedCategories: payload } : payload;
+    return request<{
+      ok: boolean;
+      mutedCategories: NotificationCategory[];
+      pushEnabled: boolean;
+      emailMode: EmailDigestMode;
+      chatAllMessages: boolean;
+      channelPrefs: ChannelPrefsMap;
+      quietHoursStart: string;
+      quietHoursEnd: string;
+      unreadCount: number;
+    }>('/api/notifications/preferences', { method: 'PUT', body: JSON.stringify(body) });
+  },
+  getVapidPublicKey() {
+    return request<{
+      publicKey: string;
+      configured: boolean;
+      source: string;
+      emailProviderConfigured: boolean;
+    }>('/api/notifications/push/vapid-public-key');
+  },
+  listPushSubscriptions() {
+    return request<{ subscriptions: PushSubscriptionInfo[] }>('/api/notifications/push/subscriptions');
+  },
+  subscribePush(payload: {
+    subscription: PushSubscriptionJSON;
+    isStandalone: boolean;
+    userAgent?: string;
+    deviceLabel?: string;
+  }) {
+    return request<{ ok: boolean; subscription: PushSubscriptionInfo }>(
+      '/api/notifications/push/subscribe',
+      { method: 'POST', body: JSON.stringify(payload) }
     );
   },
-  savePreferences(mutedCategories: NotificationCategory[]) {
-    return request<{ ok: boolean; mutedCategories: NotificationCategory[]; unreadCount: number }>(
-      '/api/notifications/preferences',
-      { method: 'PUT', body: JSON.stringify({ mutedCategories }) }
+  unsubscribePush(payload: { endpoint?: string; id?: string }) {
+    return request<{ ok: boolean; removed: number }>('/api/notifications/push/subscribe', {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+    });
+  },
+  sendTestPush() {
+    return request<{
+      ok: boolean;
+      sent: number;
+      failed: number;
+      removed: number;
+      total: number;
+    }>('/api/notifications/push/test', { method: 'POST' });
+  },
+  sendTestEmail() {
+    return request<{ ok: boolean; configured: boolean; error?: string }>(
+      '/api/notifications/email/test',
+      { method: 'POST' }
+    );
+  },
+  sendDigestNow() {
+    return request<{ ok: boolean; configured: boolean; itemCount?: number; error?: string }>(
+      '/api/notifications/email/digest-now',
+      { method: 'POST' }
     );
   },
   backfill() {
