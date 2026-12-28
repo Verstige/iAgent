@@ -50,7 +50,6 @@ export const DEFAULT_MONTHLY_CREDIT_CAP = Number(process.env.COACH_DEFAULT_MONTH
 
 function isOwnerUser(user) {
   return (
-    user?.role === 'owner' ||
     String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com'
   );
 }

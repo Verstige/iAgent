@@ -23,7 +23,7 @@ test('Starter basic and Growth full access matrix uses active provider billing',
     assert.equal(await userHasBasicCopilotAccess(poolFor(row),user),basic,JSON.stringify(row));
     assert.equal(await userHasFullCopilotAccess(poolFor(row),user),full,JSON.stringify(row));
   }
-  assert.equal(await userHasBasicCopilotAccess(null,{id:'owner',role:'owner'}),true);
+  assert.equal(await userHasBasicCopilotAccess(null,{id:'owner',role:'owner'}),false);
   assert.equal(await userHasBasicCopilotAccess(null,null),false);
 });
 test('basic gate denies unpaid requests with Starter upgrade response',async()=>{

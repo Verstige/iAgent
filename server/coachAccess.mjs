@@ -4,7 +4,6 @@ const COACH_TIERS = ['growth', 'pro', 'agency'];
 
 function isOwnerUser(user) {
   return (
-    user?.role === 'owner' ||
     String(user?.email || '').toLowerCase() === 'julylan.johnson@gmail.com'
   );
 }

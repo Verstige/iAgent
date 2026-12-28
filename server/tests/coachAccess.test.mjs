@@ -12,7 +12,7 @@ test('only active Growth and above can use Live Coach', () => {
     }
   }
   assert.equal(hasLiveCoachAccess({}, undefined), false);
-  assert.equal(hasLiveCoachAccess({ role: 'owner' }, undefined), true);
+  assert.equal(hasLiveCoachAccess({ role: 'owner' }, undefined), false);
   assert.equal(hasLiveCoachAccess({ email: 'julylan.johnson@gmail.com' }, undefined), true);
 });
 

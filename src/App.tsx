@@ -958,12 +958,10 @@ export default function App() {
 
   const canSeeAiOutreach =
     hasPaidProAccess ||
-    activeUser.role === 'owner' ||
     String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
 
   const hasCoachAccess =
     hasCoachPlanAccess ||
-    activeUser.role === 'owner' ||
     String(activeUser.email || '').toLowerCase() === 'julylan.johnson@gmail.com';
 
   const canSeeDownline = Boolean(
