@@ -1,3 +1,4 @@
+import { userHasProAccess } from './billing.mjs';
 import { audit, permissions, SOURCES } from './aiPermissions.mjs';
 
 /**
@@ -28,7 +29,7 @@ export const AI_READ_TOOLS = [
     type: 'function',
     function: {
       name: 'get_my_permissions',
-      description: 'Check which read-only personal data sources the signed-in user has enabled in AI Permissions.',
+      description: 'Check personal data source permissions, Growth+ action access, and separate confirmation-based action permissions.',
       parameters: {
         type: 'object',
         properties: {},
@@ -281,7 +282,7 @@ export async function executeAiReadTool(pool, user, toolName, rawArgs = {}) {
   if (!Object.prototype.hasOwnProperty.call(TOOL_SOURCE_MAP, name)) {
     return {
       ok: false,
-      error: `Tool "${name}" is not allowed. Only read-only personal data tools are enabled.`,
+      error: `Tool "${name}" is not allowed. Use an advertised personal data tool or a separate advertised action proposal tool. Actions require permission and user confirmation.`,
       code: 'tool_not_allowed',
     };
   }
@@ -343,15 +344,20 @@ export async function executeAiReadTool(pool, user, toolName, rawArgs = {}) {
   if (name === 'get_my_permissions') {
     const permState = pool ? await permissions(pool, ownerId) : { permissions: {} };
     const map = permState?.permissions || {};
+    const growthAccess = await userHasProAccess(pool, user);
+    const writeState = pool ? await pool.query('SELECT permissions FROM ai_write_permissions WHERE owner_id=$1', [ownerId]) : { rows: [] };
+    const writePermissions = Object.fromEntries(['tasks','crm','calendar','messages','email'].map(source => [source, growthAccess && writeState.rows[0]?.permissions?.[source] === true]));
     const status = Object.fromEntries(SOURCES.map((s) => [s, map[s] === 'read' ? 'read' : 'off']));
     return {
       ok: true,
       readOnly: true,
       data: {
         permissions: status,
+        growthAccess,
+        writePermissions,
         enabledSources: SOURCES.filter((s) => status[s] === 'read'),
         disabledSources: SOURCES.filter((s) => status[s] !== 'read'),
-        note: 'All sources are strictly read-only and scoped exclusively to your personal account.',
+        note: 'These source toggles authorize personal data reads. Separate action permissions authorize Growth+ proposals to create tasks, edit client contact details, reschedule local meetings, and text or email customers. Every action requires a confirmation card before execution. Deletion is unavailable. All access is limited to your own account.',
       },
     };
   }

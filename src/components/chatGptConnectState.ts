@@ -142,7 +142,7 @@ export function getChatGptPhasePresentation(
         tone: 'active',
         eyebrow: 'Almost ready',
         title: isApiKey ? 'Verifying your API key' : 'Verifying access & models',
-        subtitle: 'Confirming your connection and applying read-only workspace permissions.',
+        subtitle: 'Confirming your connection and applying your workspace permissions.',
         progress: clampProgress(options.progress, 88),
         isActive: true,
         isTerminal: false,
@@ -162,8 +162,8 @@ export function getChatGptPhasePresentation(
         eyebrow: 'Connected',
         title: 'ChatGPT is ready',
         subtitle: options.accountLabel
-          ? `Linked to ${options.accountLabel} with read-only personal data access.`
-          : 'Your account is linked with read-only personal data access.',
+          ? `Linked to ${options.accountLabel} with personal workspace access.`
+          : 'Your account is linked with personal workspace access.',
         progress: 100,
         isActive: false,
         isTerminal: true,
@@ -244,7 +244,7 @@ export function getChatGptPhasePresentation(
         tone: 'neutral',
         eyebrow: 'ChatGPT Connect',
         title: 'Connect your ChatGPT account',
-        subtitle: 'Use your own ChatGPT account inside iAgent with read-only access to your personal workspace.',
+        subtitle: 'Use your own ChatGPT account inside iAgent with access to your personal workspace and permission-controlled actions.',
         progress: clampProgress(options.progress, 0),
         isActive: false,
         isTerminal: false,

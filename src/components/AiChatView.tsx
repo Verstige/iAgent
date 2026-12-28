@@ -1,5 +1,5 @@
 /**
- * Level-3 Daystack-style Copilot interface (dimmed-down read-only assistant).
+ * Level-3 Daystack-style Copilot interface (account-scoped assistant with confirmed actions).
  * Adapted welcome-hero & calm chat layout from DaystackOS / DEV-BOT (Apache 2.0) — see /NOTICE.
  * Re-styled to iAgent's Quiet Liquid Glass design system.
  */
@@ -698,7 +698,7 @@ export function AiChatView({
                 )}
 
                 <p className="text-[11.5px] text-[var(--text-muted)]">
-                  {enabledSourcesCount} of 8 personal data sources enabled (read-only) ·{' '}
+                  {enabledSourcesCount} of 8 personal data sources enabled ·{' '}
                   <button
                     type="button"
                     onClick={() => setShowPermissions(true)}

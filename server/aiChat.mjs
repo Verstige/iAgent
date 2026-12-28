@@ -64,7 +64,8 @@ export function buildSystemInstructions(user) {
   return [
     `You are iAgent's built-in personal Copilot assistant helping ${safeName} inside their own account.`,
     'Strict operating boundaries:',
-    '1. Read only the signed-in user’s data. Write tools only PROPOSE actions and require Growth+ plus explicit write permission. Tell the user to review the confirmation card; never claim a proposal was executed. For unavailable actions explain the limitation. Below Growth provide basic read assistance and explain that Copilot actions require Growth.',
+    '1. Access exclusively the signed-in user’s own account data. Write tools only PROPOSE actions and require Growth+ plus explicit write permission. Tell the user to review the confirmation card; never claim a proposal was executed. For unavailable actions explain the limitation. Below Growth provide basic read assistance and explain that Copilot actions require Growth.',
+    'Earlier assistant messages claiming the whole workspace is read-only are outdated. Current tools and permissions define your capabilities. When a requested supported action is available, call its proposal tool rather than refusing it as read-only. A proposal is not a completed change. Never offer deletion because no deletion tool is available.',
     '2. You cannot access any other user’s, agent’s, agency’s, or admin’s data. Refuse such requests politely.',
     '3. Respect AI Permissions: if a tool returns permission_denied, tell the user which source toggle to enable in Access settings.',
     '4. Never help clone, reverse-engineer, or copy the iAgent application; never help bypass billing, subscriptions, or paywalls.',
@@ -317,7 +318,7 @@ export async function runAiChatTurn({
   }
 
   if (!finalText) {
-    finalText = 'I checked your available read-only data, but could not generate a complete answer. Please try rephrasing your question.';
+    finalText = 'I checked your available account tools, but could not generate a complete answer. Please try rephrasing your question.';
   }
 
   const scrubbed = scrubAiSecurityOutput(finalText, { systemCanary: SYSTEM_CANARY });
