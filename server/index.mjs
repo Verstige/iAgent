@@ -1197,25 +1197,6 @@ app.put('/api/onboarding', requireDb, requireAuth, async (req, res) => {
         req.user.id,
       ]
     );
-    if (
-      lifecycleStage !== row.lifecycle_stage ||
-      role !== row.role ||
-      active !== row.active ||
-      isAdmin !== row.is_admin ||
-      isLeader !== row.is_leader
-    ) {
-      emitNotificationSafely(pool, {
-        userId: targetId,
-        category: 'agency',
-        eventType: 'agency.member_updated',
-        title: 'Your account status was updated',
-        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
-        deepLinkTab: 'home',
-        deepLinkEntityType: 'member',
-        deepLinkEntityId: targetId,
-        severity: active ? 'info' : 'warning',
-      });
-    }
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[put onboarding]', err);
