@@ -141,6 +141,7 @@ export function AiChatView({
   }, [isCloud]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Start asynchronous workspace bootstrap for the current session.
     void loadBootstrap();
   }, [loadBootstrap]);
 
@@ -189,7 +190,7 @@ export function AiChatView({
 
   // Device-code OAuth polling loop (Daystack pattern)
   const pollOAuthStatus = useCallback(
-    async (loginId: string, expiresAtMs: number) => {
+    async function pollOAuthStatus(loginId: string, expiresAtMs: number) {
       if (activeLoginIdRef.current !== loginId) return;
       if (Date.now() >= expiresAtMs) {
         activeLoginIdRef.current = null;
@@ -280,6 +281,7 @@ export function AiChatView({
   useEffect(() => {
     if (loadingConn || !connection || !isCloud || autoConnectStartedRef.current) return;
     autoConnectStartedRef.current = true;
+    // oxlint-disable-next-line react/set-state-in-effect -- Start the external OAuth flow once connection discovery completes.
     if (!connection.connected || connection.reconnectRequired) void startChatGptConnect();
   }, [loadingConn, connection, isCloud, startChatGptConnect]);
 
@@ -436,7 +438,7 @@ export function AiChatView({
         setSending(false);
       }
     },
-    [activeThreadId, composer, connection?.defaultModel, isCloud, sending]
+    [activeThreadId, composer, connection, isCloud, sending]
   );
 
   const enabledSourcesCount = useMemo(() => {

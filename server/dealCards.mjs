@@ -149,6 +149,7 @@ export function sanitizeStateCode(rawState) {
 
 export function sanitizeProductName(rawProduct) {
   const s = String(rawProduct || '')
+    // oxlint-disable-next-line no-control-regex -- Deliberately strip non-printable control characters from user content.
     .replace(/[\x00-\x1F\x7F]/g, '')
     .trim()
     .slice(0, 64);
@@ -165,6 +166,7 @@ export function resolveCarrierMeta(carrierIdOrName) {
   if (CARRIER_META[key]) return { ...CARRIER_META[key] };
   const mappedId = CARRIER_NAME_LOOKUP.get(key);
   if (mappedId && CARRIER_META[mappedId]) return { ...CARRIER_META[mappedId] };
+  // oxlint-disable-next-line no-control-regex -- Deliberately strip non-printable control characters from user content.
   const safeName = raw.replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 48);
   if (!safeName || safeName.includes('@')) return null;
   return {

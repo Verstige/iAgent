@@ -171,6 +171,7 @@ export default function App() {
     }
     return 'home';
   });
+  const [chatThreadActive, setChatThreadActive] = useState(false);
   const setTab = useCallback((next: AppTab) => {
     const resolved = next === 'funnels' ? 'campaigns' : next;
     if (resolved !== 'chat') setChatThreadActive(false);
@@ -184,7 +185,6 @@ export default function App() {
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
   const [gateView, setGateView] = useState<'onboarding' | 'affiliates'>('onboarding');
   const [showSettings, setShowSettings] = useState(false);
-  const [chatThreadActive, setChatThreadActive] = useState(false);
   const [walkthrough, setWalkthrough] = useState<WalkthroughState>(() =>
     createInitialWalkthrough(loadSettings().defaultMode)
   );
@@ -198,7 +198,6 @@ export default function App() {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    setSystemDark(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -319,6 +318,7 @@ export default function App() {
   // Hydrate local/demo Kanban column customizations when not in cloud mode
   useEffect(() => {
     if (authMode === 'demo') {
+      // oxlint-disable-next-line react/set-state-in-effect -- Hydrate persisted Kanban configuration when the local account changes.
       setKanbanColumnsState(loadLocalKanbanColumnsState(activeUser, settings.agencyName));
     }
   }, [authMode, activeUser, settings.agencyName]);
@@ -978,6 +978,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isCloud || !activeUser?.id) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Clear server-derived chat access when the authenticated session ends.
       setCloudChatEligible(false);
       setChatUnreadCount(0);
       return;

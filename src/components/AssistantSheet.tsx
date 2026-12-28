@@ -279,10 +279,11 @@ export function AssistantSheet({
     };
     window.addEventListener('open-assistant', onOpen);
     return () => window.removeEventListener('open-assistant', onOpen);
-  }, []);
+  }, [onNavigate]);
 
   // Re-initialize welcome card if plan tier switches (e.g., billing loaded)
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Refresh the initial welcome card when the externally loaded plan changes.
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].id.startsWith('welcome')) {
         return [buildWelcomeMessage(firstName, isCoach, coachSnap)];
@@ -395,6 +396,7 @@ export function AssistantSheet({
   // Cycle gentle status text while typing bubble stays visible
   useEffect(() => {
     if (!isTyping) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Reset the timer-driven status cycle when streaming ends.
       setTypingStatusIdx(0);
       return;
     }

@@ -68,7 +68,7 @@ export function ChatGptLogoMark({
 function ConnectionMotion({ phase }: { phase: ChatGptConnectPhase }) {
   const scene = useRef<SVGSVGElement>(null);
   const target = useRef(phase);
-  target.current = phase;
+  useEffect(() => { target.current = phase; }, [phase]);
   useEffect(() => {
     const svg = scene.current;
     if (!svg) return;

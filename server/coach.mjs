@@ -1575,60 +1575,7 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
 
   // One-click real-time action execution (strictly scoped to req.user.id)
   app.post('/api/coach/actions/execute', requireDb, requireAuth, async (req, res) => {
-    try {
-      return res.status(403).json({ error: 'AI action permissions are not enabled.' });
-      const actionType = String(req.body?.type || '').trim();
-      const payload = req.body?.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
-
-      if (actionType === 'create_task' || actionType === 'schedule_call') {
-        const isCall = actionType === 'schedule_call';
-        const title = String(payload.title || (isCall ? 'Follow-up call' : 'Coach task')).trim().slice(0, 160);
-        const dueDate = safeDateKey(payload.dueDate) || todayKey();
-        const dueTime = String(payload.dueTime || (isCall ? '10:00' : '')).slice(0, 20);
-        const priority = ['high', 'medium', 'low'].includes(payload.priority) ? payload.priority : isCall ? 'high' : 'medium';
-        const task = {
-          id: makeId('task'),
-          clientId: payload.clientId ? String(payload.clientId) : undefined,
-          title,
-          dueDate,
-          dueTime,
-          completed: false,
-          priority,
-          category: isCall ? 'call' : String(payload.category || 'follow_up'),
-          notes: String(payload.notes || 'Created via iAgent Enterprise Coach').slice(0, 500),
-          createdAt: new Date().toISOString(),
-        };
-        await pool.query(
-          `INSERT INTO tasks (id, owner_id, data, updated_at) VALUES ($1, $2, $3::jsonb, NOW())`,
-          [task.id, req.user.id, JSON.stringify(task)]
-        );
-        return res.json({ ok: true, kind: 'task', task });
-      }
-
-      if (actionType === 'create_goal') {
-        const title = String(payload.title || 'New Goal').trim().slice(0, 140);
-        const category = GOAL_CATEGORIES.has(payload.category) ? payload.category : 'business';
-        const target = Math.max(1, Number(payload.target) || 100);
-        const current = Math.max(0, Number(payload.current) || 0);
-        const unit = String(payload.unit || '').trim().slice(0, 24);
-        const deadline = safeDateKey(payload.deadline) || null;
-        const id = makeId('goal');
-        const q = await pool.query(
-          `
-          INSERT INTO coach_goals (id, owner_id, title, category, target, current, unit, deadline, status)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-          RETURNING *
-          `,
-          [id, req.user.id, title, category, target, current, unit, deadline, current >= target ? 'completed' : 'active']
-        );
-        return res.json({ ok: true, kind: 'goal', goal: rowToGoal(q.rows[0]) });
-      }
-
-      return res.status(400).json({ error: 'Unsupported action type.' });
-    } catch (err) {
-      console.error('[coach/actions/execute]', err);
-      return res.status(500).json({ error: 'Could not execute coach action.' });
-    }
+    return res.status(403).json({ error: 'AI action permissions are not enabled.' });
   });
 
   // Goals CRUD

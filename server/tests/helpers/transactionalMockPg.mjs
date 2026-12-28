@@ -22,12 +22,6 @@ function cloneVal(v) {
   return v;
 }
 
-function cloneTable(map) {
-  const out = new Map();
-  for (const [k, row] of map.entries()) out.set(k, cloneVal(row));
-  return out;
-}
-
 function iso(v) {
   if (!v) return null;
   if (v instanceof Date) return v.toISOString();
@@ -130,20 +124,6 @@ export function createTransactionalMockPool({ nowFn = () => new Date() } = {}) {
         waiters.delete(k);
         for (const fn of list) fn();
       }
-    }
-  }
-
-  function snapshotAll() {
-    const snap = {};
-    for (const [k, v] of Object.entries(state)) {
-      snap[k] = v instanceof Map ? cloneTable(v) : cloneVal(v);
-    }
-    return snap;
-  }
-
-  function restoreAll(snap) {
-    for (const [k, v] of Object.entries(snap)) {
-      state[k] = v;
     }
   }
 

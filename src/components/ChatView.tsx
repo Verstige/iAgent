@@ -284,6 +284,7 @@ export function ChatView({
   useEffect(() => {
     if (!initialChannelId) return;
     if (channels.some((c) => c.id === initialChannelId)) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Apply a notification deep link after server channels become available.
       setActiveChannelId(initialChannelId);
       setMobileShowThread(true);
       onInitialChannelHandled?.();
@@ -415,6 +416,7 @@ export function ChatView({
 
   useEffect(() => {
     if (isCloud) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Bootstrap server chat for the current session.
       void loadBootstrap(true);
     } else {
       setLoading(false);
@@ -451,6 +453,7 @@ export function ChatView({
 
   useEffect(() => {
     if (!activeChannelId) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Reset channel-specific composer state and synchronize the newly selected server channel.
     setReplyTo(null);
     setEditingMsg(null);
     setPinnedOnly(false);

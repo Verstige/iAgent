@@ -258,20 +258,24 @@ export function InboxView({
   }, [isCloud]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Fetch external mailbox connection status.
     void loadStatus();
   }, [loadStatus]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Fetch server threads when mailbox filters change.
     void loadThreads();
   }, [loadThreads]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Fetch persisted rules when the rules panel opens.
     if (rulesOpen) void loadRules();
   }, [rulesOpen, loadRules]);
 
   // Load thread detail when selected
   useEffect(() => {
     if (!selectedThreadId) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Synchronize selected thread details from the mailbox or demo source.
       setThreadMessages([]);
       return;
     }

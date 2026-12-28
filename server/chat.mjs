@@ -60,6 +60,7 @@ export function sanitizeMessageBody(raw) {
   return String(raw || '')
     .replace(/\r\n/g, '\n')
     // Strip non-printable ASCII control chars except newline & tab
+    // oxlint-disable-next-line no-control-regex -- Deliberately strip non-printable control characters from user content.
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
     .trim()
     .slice(0, MAX_BODY_LENGTH);

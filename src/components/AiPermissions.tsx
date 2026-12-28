@@ -11,6 +11,7 @@ export function AiPermissions() {
     if(!r.ok || !ct.includes('application/json')) throw new Error('Sign in to manage AI permissions.');
     setState(await r.json());
   }
+  // oxlint-disable-next-line react/set-state-in-effect -- Fetch persisted consent from the server on mount.
   useEffect(()=>{load().catch(e=>setError(e.message));},[]);
   async function save(p:Record<string,string>) {
     setBusy(true);setError('');

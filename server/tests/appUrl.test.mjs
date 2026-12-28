@@ -12,6 +12,9 @@ test('canonical public origin defaults and APP_URL precedence', () => {
     process.env.APP_URL = 'javascript:alert(1)';
     assert.throws(getAppUrl);
   } finally {
-    for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });

@@ -171,6 +171,7 @@ export function CalendarView({
   }, [isCloud]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Fetch bookings and external calendar status for the current session.
     void loadBookings();
     void loadCalendarStatusAndEvents();
   }, [loadBookings, loadCalendarStatusAndEvents]);

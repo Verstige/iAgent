@@ -155,6 +155,7 @@ export function ComposeDialog({
 
   useEffect(() => {
     if (!open) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Reset the draft and release attachment object URLs whenever the compose dialog opens.
     setToList([]);
     setToInput('');
     setShowCc(false);
