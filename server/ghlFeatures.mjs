@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { emitNotificationSafely } from './notifications.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -89,6 +90,18 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
         `,
         [id, req.user.id, name, triggerStage, active, JSON.stringify(steps)]
       );
+      emitNotificationSafely(pool, {
+        userId: req.user.id,
+        category: 'workflows',
+        eventType: 'workflow.campaign_saved',
+        title: `Workflow ${active ? 'active' : 'paused'}: ${name}`,
+        body: `${steps.length} step${steps.length === 1 ? '' : 's'} · Trigger: ${triggerStage.replace(/_/g, ' ')}`,
+        deepLinkTab: 'funnels',
+        deepLinkEntityType: 'campaign',
+        deepLinkEntityId: id,
+        severity: active ? 'success' : 'info',
+        meta: { subTab: 'workflows' },
+      });
       return res.json({ ok: true, id, name, triggerStage, active, steps });
     } catch (err) {
       console.error('[workflows/campaigns POST]', err.message);
@@ -165,6 +178,17 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
       } catch (qErr) {
         console.error('[public/book queue]', qErr.message);
       }
+      emitNotificationSafely(pool, {
+        userId: agentId,
+        category: 'appointments',
+        eventType: 'appointment.booked',
+        title: `New appointment: ${clientName}`,
+        body: `${bookingDate} at ${bookingTime}${clientPhone ? ` · ${clientPhone}` : ''}`,
+        deepLinkTab: 'calendar',
+        deepLinkEntityType: 'booking',
+        deepLinkEntityId: id,
+        severity: 'success',
+      });
       return res.json({
         ok: true,
         id,
@@ -235,6 +259,17 @@ export function mountGhlFeatures(app, pool, requireDb, requireAuth) {
           console.error('[intake/webhook queue]', qErr.message);
         }
       }
+      emitNotificationSafely(pool, {
+        userId: agentId,
+        category: 'crm',
+        eventType: 'crm.inbound_lead',
+        title: `New inbound lead: ${clientName}`,
+        body: `${source}${state ? ` · ${state}` : ''}${clientPhone ? ` · ${clientPhone}` : ''}`,
+        deepLinkTab: clientPhone ? 'ai_outreach' : 'crm',
+        deepLinkEntityType: 'lead',
+        deepLinkEntityId: id,
+        severity: 'info',
+      });
       return res.json({ ok: true, id, queued: Boolean(clientPhone) });
     } catch (err) {
       console.error('[intake/webhook]', err.message);

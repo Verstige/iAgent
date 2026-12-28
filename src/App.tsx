@@ -28,6 +28,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AdminView } from './components/AdminView';
+import { AffiliateOptInPopup } from './components/AffiliateOptInPopup';
 import { AffiliatesView } from './components/AffiliatesView';
 import { AiOutreachView } from './components/AiOutreachView';
 import { AssistantSheet } from './components/AssistantSheet';
@@ -1079,17 +1080,6 @@ export default function App() {
             {/* Bottom Controls */}
             <div className="flex flex-col gap-2.5 pt-3 border-t border-[var(--divider)] shrink-0">
               <div className="flex items-center gap-1.5">
-                <NotificationCenter
-                  tasks={tasks}
-                  clients={clients}
-                  browserAlertsEnabled={settings.browserAlertsEnabled}
-                  onEnableAlerts={handleRequestBrowserAlerts}
-                  onToggleTask={handleToggleTask}
-                  onSnoozeTask={handleSnoozeTask}
-                  onOpenClient={handleOpenClient}
-                  onNavigate={setTab}
-                  onToast={pushToast}
-                />
                 <button
                   type="button"
                   onClick={() =>
@@ -1175,6 +1165,24 @@ export default function App() {
 
         {/* Main Content Area — generous breathing room on mobile & desktop */}
         <main className="flex-1 min-w-0 px-4 pt-4 pb-32 md:px-8 md:py-7 lg:px-10 lg:py-8 max-w-[1280px] mx-auto w-full">
+          {/* Desktop top-right utility bar (notification bell lives top-right everywhere) */}
+          <div className="hidden md:flex items-center justify-end gap-2 mb-4 sticky top-4 z-30 pointer-events-none">
+            <div className="pointer-events-auto flex items-center gap-2">
+              <NotificationCenter
+                isCloud={isCloud}
+                tasks={tasks}
+                clients={clients}
+                browserAlertsEnabled={settings.browserAlertsEnabled}
+                onEnableAlerts={handleRequestBrowserAlerts}
+                onToggleTask={handleToggleTask}
+                onSnoozeTask={handleSnoozeTask}
+                onOpenClient={handleOpenClient}
+                onNavigate={setTab}
+                onToast={pushToast}
+              />
+            </div>
+          </div>
+
           {/* Mobile top header */}
           <header className="md:hidden flex items-center justify-between mb-6 safe-pt">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1197,6 +1205,7 @@ export default function App() {
             <div className="flex items-center gap-1.5 shrink-0">
               <NotificationCenter
                 compact
+                isCloud={isCloud}
                 tasks={tasks}
                 clients={clients}
                 browserAlertsEnabled={settings.browserAlertsEnabled}
@@ -1421,6 +1430,7 @@ export default function App() {
             <AiOutreachView
               clients={clients}
               ownerName={activeUser.name}
+              onOpenAffiliates={() => setTab('affiliates')}
               onAddCalendarCallback={({ clientId, clientName, clientPhone, notes }) => {
                 const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
                 upsertTask({
@@ -1649,6 +1659,13 @@ export default function App() {
         onNavigate={setTab}
         onOpenClient={handleOpenClient}
         onToast={pushToast}
+      />
+
+      <AffiliateOptInPopup
+        activeUser={activeUser}
+        isCloud={isCloud}
+        currentTab={tab}
+        onGoToAffiliates={() => setTab('affiliates')}
       />
 
       <ToastHost

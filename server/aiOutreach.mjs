@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { CREDIT_COSTS, consumeCredits, userHasProAccess } from './billing.mjs';
+import { emitNotificationSafely } from './notifications.mjs';
 import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
@@ -1450,6 +1451,17 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
           row.id,
         ]
       );
+      emitNotificationSafely(pool, {
+        userId: row.owner_id,
+        category: 'inbox',
+        eventType: 'inbox.call_completed',
+        title: `AI call completed: ${row.client_name || row.client_phone || 'Lead'}`,
+        body: summaryData.summary ? String(summaryData.summary).slice(0, 180) : `Duration: ${durationSec}s`,
+        deepLinkTab: 'ai_outreach',
+        deepLinkEntityType: 'call',
+        deepLinkEntityId: row.id,
+        severity: 'success',
+      });
       return res.json({ ok: true, matched: true });
     } catch (err) {
       console.error('[ai-outreach/webhooks/elevenlabs]', err);
@@ -1685,6 +1697,21 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
         [nextStatus, Math.round(durationSec), answeredBy || 'unknown', isDone, callSid, String(b.To || '').trim()]
       );
 
+      if (q.rowCount > 0 && isDone) {
+        const callRow = q.rows[0];
+        emitNotificationSafely(pool, {
+          userId: callRow.owner_id,
+          category: 'inbox',
+          eventType: `inbox.call_${nextStatus}`,
+          title: `AI call ${nextStatus.replace(/_/g, ' ')}: ${callRow.client_name || callRow.client_phone || 'Lead'}`,
+          body: durationSec > 0 ? `Duration: ${Math.round(durationSec)}s` : 'Open AI Outreach for details.',
+          deepLinkTab: 'ai_outreach',
+          deepLinkEntityType: 'call',
+          deepLinkEntityId: callRow.id,
+          severity: nextStatus === 'completed' ? 'success' : nextStatus === 'failed' ? 'warning' : 'info',
+        });
+      }
+
       // Missed-Call Text-Back (fires only when auto_sms_enabled master override is ON)
       if (q.rowCount > 0 && (nextStatus === 'no_answer' || nextStatus === 'voicemail')) {
         const callRow = q.rows[0];
@@ -1744,6 +1771,19 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
         `,
         [makeId('msg'), ownerId, clientId, clientName, from, body, String(req.body?.MessageSid || '')]
       );
+
+      emitNotificationSafely(pool, {
+        userId: ownerId,
+        category: 'inbox',
+        eventType: 'inbox.sms_inbound',
+        title: `New SMS from ${clientName}`,
+        body: body.slice(0, 180),
+        deepLinkTab: 'funnels',
+        deepLinkEntityType: 'thread',
+        deepLinkEntityId: from,
+        severity: 'info',
+        meta: { subTab: 'inbox' },
+      });
 
       if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(body)) {
         await pool.query(

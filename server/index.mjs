@@ -9,8 +9,14 @@ import {
   initAffiliateSchema,
   mountAffiliates,
 } from './affiliates.mjs';
-import { handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
+import { createStripeMigrationActions, handleStripeWebhook, handleWhopWebhook, initBillingSchema, mountBilling } from './billing.mjs';
 import { initGhlSchema, mountGhlFeatures } from './ghlFeatures.mjs';
+import {
+  emitNotificationSafely,
+  initNotificationSchema,
+  mountNotifications,
+  notifyAuthorizedAgencyAudience,
+} from './notifications.mjs';
 import {
   isPlatformOwnerUser,
   registerAgencySettingsRoutes,
@@ -125,8 +131,9 @@ mountReviews(app, pool, requireDb, requireAuth, authRateLimit);
 mountIntake(app, pool, requireDb, requireAuth, authRateLimit);
 mountAiOutreach(app, pool, requireDb, requireAuth);
 mountBilling(app, pool, requireDb, requireAuth);
-mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit);
+mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit, createStripeMigrationActions());
 mountGhlFeatures(app, pool, requireDb, requireAuth);
+mountNotifications(app, pool, requireDb, requireAuth);
 
 // Native Policy -> Discord submission endpoint (client-safe embed, no SSN/phone/health info)
 app.post('/api/discord/submit-policy', requireDb, requireAuth, async (req, res) => {
@@ -516,6 +523,22 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
     const token = await createSession(pool, userId);
     setSessionCookie(res, token);
 
+    notifyAuthorizedAgencyAudience(pool, {
+      subjectUserId: userId,
+      directLeaderId: uplineId,
+      excludeUserIds: [userId],
+      includeAdmins: true,
+      category: 'agency',
+      eventType: 'agency.member_joined',
+      title: `New team member joined: ${name}`,
+      body: `${finalAgency}${role === 'agent' && uplineId ? ' · Added to your downline' : ''}.`,
+      deepLinkTab: 'downline',
+      deepLinkEntityType: 'member',
+      deepLinkEntityId: userId,
+      severity: 'success',
+      dedupeKeyPrefix: `ev:member_joined:${userId}`,
+    }).catch(() => {});
+
     return res.status(201).json({
       user: rowToUser(created.rows[0]),
     });
@@ -629,6 +652,25 @@ app.patch('/api/me', requireDb, requireAuth, async (req, res) => {
         req.user.id,
       ]
     );
+    if (
+      lifecycleStage !== row.lifecycle_stage ||
+      role !== row.role ||
+      active !== row.active ||
+      isAdmin !== row.is_admin ||
+      isLeader !== row.is_leader
+    ) {
+      emitNotificationSafely(pool, {
+        userId: targetId,
+        category: 'agency',
+        eventType: 'agency.member_updated',
+        title: 'Your account status was updated',
+        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
+        deepLinkTab: 'home',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: targetId,
+        severity: active ? 'info' : 'warning',
+      });
+    }
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[patch me]', err);
@@ -678,10 +720,12 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
 
   try {
     const downlineIds = await getDownlineIds(pool, req.user.id);
-    const existing = await pool.query('SELECT owner_id FROM clients WHERE id = $1', [clientId]);
+    const existing = await pool.query('SELECT owner_id, data FROM clients WHERE id = $1', [clientId]);
+    const isNew = existing.rowCount === 0;
+    const prevData = isNew ? null : existing.rows[0].data || {};
 
     let ownerId = req.user.id;
-    if (existing.rowCount > 0) {
+    if (!isNew) {
       ownerId = existing.rows[0].owner_id;
       if (!downlineIds.includes(ownerId)) {
         return res.status(403).json({ error: 'Not authorized to update this client.' });
@@ -700,6 +744,66 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
       `,
       [clientId, ownerId, JSON.stringify(cleanData)]
     );
+
+    const clientName = String(cleanData.name || 'Client').trim();
+    const prevStage = String(prevData?.stage || '');
+    const nextStage = String(cleanData.stage || '');
+    const prevPolicyStatus = String(prevData?.policy?.status || '');
+    const nextPolicyStatus = String(cleanData.policy?.status || '');
+    const monthly = Number(cleanData.policy?.monthlyPremium || 0);
+    const ap = Math.round(monthly * 12);
+
+    if (isNew) {
+      emitNotificationSafely(pool, {
+        userId: ownerId,
+        category: 'crm',
+        eventType: 'crm.client_created',
+        title: `New client added: ${clientName}`,
+        body: `${cleanData.state ? `${cleanData.state} · ` : ''}Stage: ${nextStage.replace(/_/g, ' ') || 'new lead'}`,
+        deepLinkTab: 'crm',
+        deepLinkEntityType: 'client',
+        deepLinkEntityId: clientId,
+        severity: 'info',
+      });
+    } else if (nextPolicyStatus === 'issued' && prevPolicyStatus !== 'issued' || (nextStage === 'issued' && prevStage !== 'issued')) {
+      emitNotificationSafely(pool, {
+        userId: ownerId,
+        category: 'crm',
+        eventType: 'crm.policy_issued',
+        title: `Policy issued: ${clientName}`,
+        body: ap > 0 ? `$${ap.toLocaleString('en-US')} AP (${cleanData.policy?.productName || 'Policy'})` : 'Issued policy saved in CRM.',
+        deepLinkTab: 'crm',
+        deepLinkEntityType: 'client',
+        deepLinkEntityId: clientId,
+        severity: 'success',
+      });
+      notifyAuthorizedAgencyAudience(pool, {
+        subjectUserId: ownerId,
+        excludeUserIds: [ownerId],
+        includeAdmins: true,
+        category: 'agency',
+        eventType: 'agency.downline_policy_issued',
+        title: `Downline policy issued`,
+        body: `${req.user.name} issued ${ap > 0 ? `$${ap.toLocaleString('en-US')} AP` : 'a policy'}.`,
+        deepLinkTab: 'downline',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: ownerId,
+        severity: 'success',
+        dedupeKeyPrefix: `ev:policy_issued:${clientId}`,
+      }).catch(() => {});
+    } else if (nextStage && nextStage !== prevStage) {
+      emitNotificationSafely(pool, {
+        userId: ownerId,
+        category: 'crm',
+        eventType: 'crm.stage_changed',
+        title: `Stage updated: ${clientName}`,
+        body: `Moved to ${nextStage.replace(/_/g, ' ')}.`,
+        deepLinkTab: 'crm',
+        deepLinkEntityType: 'client',
+        deepLinkEntityId: clientId,
+        severity: 'info',
+      });
+    }
 
     return res.json({ client: cleanData });
   } catch (err) {
@@ -736,7 +840,8 @@ app.put('/api/tasks/:id', requireDb, requireAuth, async (req, res) => {
 
   try {
     const existing = await pool.query('SELECT owner_id FROM tasks WHERE id = $1', [taskId]);
-    if (existing.rowCount > 0 && existing.rows[0].owner_id !== req.user.id) {
+    const isNewTask = existing.rowCount === 0;
+    if (!isNewTask && existing.rows[0].owner_id !== req.user.id) {
       return res.status(403).json({ error: 'Not authorized to edit this task.' });
     }
     const cleanData = { ...payload, id: taskId };
@@ -749,6 +854,21 @@ app.put('/api/tasks/:id', requireDb, requireAuth, async (req, res) => {
       `,
       [taskId, req.user.id, JSON.stringify(cleanData)]
     );
+    if (isNewTask && !cleanData.completed && cleanData.title) {
+      const today = new Date().toISOString().slice(0, 10);
+      const due = String(cleanData.dueDate || '').slice(0, 10);
+      emitNotificationSafely(pool, {
+        userId: req.user.id,
+        category: 'tasks',
+        eventType: due && due < today ? 'task.overdue' : due === today ? 'task.due_today' : 'task.created',
+        title: due && due < today ? `Overdue task: ${cleanData.title}` : due === today ? `Due today: ${cleanData.title}` : `New task: ${cleanData.title}`,
+        body: due ? `Due ${due}${cleanData.dueTime ? ` at ${cleanData.dueTime}` : ''}.` : 'Added to your task list.',
+        deepLinkTab: 'tasks',
+        deepLinkEntityType: 'task',
+        deepLinkEntityId: taskId,
+        severity: due && due < today ? 'danger' : due === today ? 'warning' : 'info',
+      });
+    }
     return res.json({ task: cleanData });
   } catch (err) {
     console.error('[put task]', err);
@@ -782,6 +902,19 @@ app.patch('/api/team/:id', requireDb, requireAuth, async (req, res) => {
       [compLevel, targetId]
     );
     if (updated.rowCount === 0) return res.status(404).json({ error: 'Member not found' });
+    if (targetId !== req.user.id) {
+      emitNotificationSafely(pool, {
+        userId: targetId,
+        category: 'agency',
+        eventType: 'agency.member_updated',
+        title: `Account level updated`,
+        body: `${req.user.name} updated your profile settings.`,
+        deepLinkTab: 'business',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: targetId,
+        severity: 'info',
+      });
+    }
     return res.json({ member: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[patch team]', err);
@@ -839,6 +972,20 @@ app.post('/api/applications', authRateLimit, requireDb, async (req, res) => {
         availability, experience, finalReferredBy, validLeaderId, monthlyIncomeGoal, whyInsurance,
       ]
     );
+    notifyAuthorizedAgencyAudience(pool, {
+      directLeaderId: validLeaderId,
+      includeAdmins: true,
+      category: 'agency',
+      eventType: 'agency.application_received',
+      title: `New agent application: ${fullName}`,
+      body: `${state} · ${licensedStatus}${finalReferredBy ? ` · Referred by ${finalReferredBy}` : ''}`,
+      deepLinkTab: 'admin',
+      deepLinkEntityType: 'application',
+      deepLinkEntityId: id,
+      severity: 'info',
+      dedupeKeyPrefix: `ev:app_new:${id}`,
+    }).catch(() => {});
+
     return res.status(201).json({ application: rowToApplication(created.rows[0]) });
   } catch (err) {
     console.error('[create application]', err);
@@ -911,6 +1058,25 @@ app.put('/api/onboarding', requireDb, requireAuth, async (req, res) => {
         req.user.id,
       ]
     );
+    if (
+      lifecycleStage !== row.lifecycle_stage ||
+      role !== row.role ||
+      active !== row.active ||
+      isAdmin !== row.is_admin ||
+      isLeader !== row.is_leader
+    ) {
+      emitNotificationSafely(pool, {
+        userId: targetId,
+        category: 'agency',
+        eventType: 'agency.member_updated',
+        title: 'Your account status was updated',
+        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
+        deepLinkTab: 'home',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: targetId,
+        severity: active ? 'info' : 'warning',
+      });
+    }
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[put onboarding]', err);
@@ -980,6 +1146,25 @@ app.put('/api/passport', requireDb, requireAuth, async (req, res) => {
         req.user.id,
       ]
     );
+    if (
+      lifecycleStage !== row.lifecycle_stage ||
+      role !== row.role ||
+      active !== row.active ||
+      isAdmin !== row.is_admin ||
+      isLeader !== row.is_leader
+    ) {
+      emitNotificationSafely(pool, {
+        userId: targetId,
+        category: 'agency',
+        eventType: 'agency.member_updated',
+        title: 'Your account status was updated',
+        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
+        deepLinkTab: 'home',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: targetId,
+        severity: active ? 'info' : 'warning',
+      });
+    }
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[put passport]', err);
@@ -1005,6 +1190,25 @@ app.put('/api/study', requireDb, requireAuth, async (req, res) => {
       'UPDATE users SET study_progress = $1::jsonb WHERE id = $2 RETURNING *',
       [JSON.stringify(clean), req.user.id]
     );
+    if (
+      lifecycleStage !== row.lifecycle_stage ||
+      role !== row.role ||
+      active !== row.active ||
+      isAdmin !== row.is_admin ||
+      isLeader !== row.is_leader
+    ) {
+      emitNotificationSafely(pool, {
+        userId: targetId,
+        category: 'agency',
+        eventType: 'agency.member_updated',
+        title: 'Your account status was updated',
+        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
+        deepLinkTab: 'home',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: targetId,
+        severity: active ? 'info' : 'warning',
+      });
+    }
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[put study]', err);
@@ -1082,6 +1286,22 @@ app.patch('/api/admin/applications/:id', requireDb, requireAuth, requireAdmin, a
       `UPDATE applications SET status = $1, admin_notes = $2, updated_at = NOW() WHERE id = $3 RETURNING *`,
       [status, adminNotes, appId]
     );
+    if (status !== row.status) {
+      const targetRecipients = [row.referred_by_leader_id, row.linked_user_id].filter(Boolean);
+      for (const recipientId of new Set(targetRecipients)) {
+        emitNotificationSafely(pool, {
+          userId: recipientId,
+          category: 'agency',
+          eventType: 'agency.application_updated',
+          title: `Application ${status}: ${row.full_name}`,
+          body: `Status updated from ${row.status} to ${status}.`,
+          deepLinkTab: recipientId === row.referred_by_leader_id ? 'downline' : 'onboarding',
+          deepLinkEntityType: 'application',
+          deepLinkEntityId: appId,
+          severity: status === 'approved' ? 'success' : status === 'rejected' ? 'warning' : 'info',
+        });
+      }
+    }
     return res.json({ application: rowToApplication(updated.rows[0]) });
   } catch (err) {
     console.error('[admin patch app]', err);
@@ -1160,6 +1380,25 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
         targetId,
       ]
     );
+    if (
+      lifecycleStage !== row.lifecycle_stage ||
+      role !== row.role ||
+      active !== row.active ||
+      isAdmin !== row.is_admin ||
+      isLeader !== row.is_leader
+    ) {
+      emitNotificationSafely(pool, {
+        userId: targetId,
+        category: 'agency',
+        eventType: 'agency.member_updated',
+        title: 'Your account status was updated',
+        body: `Stage: ${lifecycleStage} · Role: ${role}${!active ? ' · Paused' : ''}`,
+        deepLinkTab: 'home',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: targetId,
+        severity: active ? 'info' : 'warning',
+      });
+    }
     return res.json({ user: rowToUser(updated.rows[0]) });
   } catch (err) {
     console.error('[admin patch user]', err);
@@ -1186,6 +1425,7 @@ async function start() {
     await initBillingSchema(pool);
     await initAffiliateSchema(pool);
     await initGhlSchema(pool);
+    await initNotificationSchema(pool);
     startAiOutreachScheduler(pool);
     const server = app.listen(PORT, '0.0.0.0', () => {
       console.log(`[iAgent] Server listening on http://0.0.0.0:${PORT} (db: ${pool ? 'connected' : 'disabled'})`);
