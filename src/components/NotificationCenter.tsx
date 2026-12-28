@@ -43,7 +43,6 @@ import {
   type NotificationDeepLink,
 } from '../utils/push';
 import { todayISO } from '../utils/storage';
-import { PushPermissionPrompt } from './PushPermissionPrompt';
 
 const DEMO_READ_KEY = 'iagent_demo_notif_read_v1';
 const DEMO_MUTED_KEY = 'iagent_demo_notif_muted_v1';
@@ -910,13 +909,6 @@ export function NotificationCenter({
                 {showPrefs ? (
                   /* Inline Preferences View */
                   <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5 safe-pb">
-                    {/* Web Push PWA (VAPID) + iOS Home Screen guide */}
-                    <PushPermissionPrompt
-                      isCloud={isCloud}
-                      variant="card"
-                      onToast={onToast}
-                    />
-
                     {/* Global Delivery Controls */}
                     <div className="rounded-[18px] bg-[var(--bg-fill)] p-4 flex flex-col gap-3.5">
                       <div className="flex items-center justify-between gap-2">

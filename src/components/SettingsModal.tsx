@@ -1,4 +1,3 @@
-import { AiPermissions } from './AiPermissions';
 import React, { useRef, useState } from 'react';
 import { Bell, Camera, Check, ClipboardCopy, Download, Layers, LogOut, Monitor, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from 'lucide-react';
 import { ACCENT_THEMES } from '../data/accentThemes';
@@ -154,7 +153,6 @@ export function SettingsModal({
           </button>
         </div>
 
-        <AiPermissions />
 
         {/* Profile Photo Uploader (always accessible here after camera badge hides on Passport) */}
         <div className="glass-subtle rounded-2xl p-3.5 flex items-center justify-between gap-3">
