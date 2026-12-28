@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   Link2,
@@ -18,7 +20,6 @@ import {
   affiliatesApi,
   formatCents,
   type AffiliateMePayload,
-  type AffiliatePayoutMethod,
 } from '../services/affiliatesApi';
 import type { TeamMember } from '../types';
 import {
@@ -89,12 +90,14 @@ function makeDemoAffiliatePayload(user: TeamMember): AffiliateMePayload {
       commissionRate: 20,
       tier: 'standard',
       status: 'active',
+      optedIn: true,
+      migrationStatus: 'none',
       suspendReason: '',
       whopUsername: 'iagent_partner',
       whopAffiliateId: '',
       whopReferralUrl: '',
       payoutMethod: 'whop',
-      payoutDestination: 'whop:@iagent_partner',
+      payoutDestination: '',
       taxFormStatus: 'verified',
       adminNotes: '',
     },
@@ -347,12 +350,31 @@ function makeDemoAffiliatePayload(user: TeamMember): AffiliateMePayload {
       creditPacksEligible: false,
       holdDays: 30,
       minPayoutUsd: 50,
-      payoutCadence: 'Monthly (after 30-day hold period)',
-      payoutOwners: 'Whop-native referrals are paid directly by Whop (crypto withdrawals available where supported). Stripe and manual referrals are tracked and paid by iAgent.',
+      payoutCadence: 'Monthly via Whop (after Whop withdrawal hold period)',
+      payoutOwners: 'Affiliates must opt in and run their iAgent subscription through Whop (not Stripe) so attribution and payouts stay in one place. Credit top-ups remain Stripe for everyone. Whop handles all payout details and transfers directly via its processor (bank account, ACH, or crypto where supported) — iAgent collects no payout details.',
       attributionNote: 'Proposed 30-day referral window, locked at first paid subscription. Final Whop cookie window and cross-device rules should be verified in your Whop dashboard before advertising publicly.',
       selfReferralRule: 'Self-referrals are strictly prohibited, including duplicate accounts, matching emails/aliases, phone numbers, or related billing entities. Shared agency IPs trigger manual review rather than automatic rejection.',
       agencyOverridesNote: 'No multilevel downline overrides at launch. Rewards apply strictly to paid iAgent software subscriptions—never to insurance premiums, policy sales, or recruiting.',
-      taxAndDisclosure: 'Affiliates must disclose compensation clearly near links (FTC endorsement guidelines). Form 1099-NEC / W-9 or W-8 documentation may be required prior to payouts.',
+      taxAndDisclosure: 'Affiliates must disclose compensation clearly near links (FTC endorsement guidelines). Whop collects identity verification (KYC) and tax forms (W-9 / W-8) directly through its processor before payouts.',
+    },
+    whopPayoutsUrl: 'https://whop.com/dashboard/balances',
+    payoutCollectionOwner: 'whop',
+    billingRouting: {
+      subscriptionProvider: 'whop',
+      topUpProvider: 'stripe',
+      hasActiveStripeSubscription: false,
+      hasActiveWhopMembership: true,
+      stripeCancelAtPeriodEnd: false,
+      currentPlanId: 'growth',
+      billingStatus: 'active',
+      cycleEndsAt: '2027-01-20T00:00:00Z',
+      addonCredits: 250,
+      whopPlanUrls: {
+        starter: 'https://whop.com/iagent/?plan=starter',
+        growth: 'https://whop.com/iagent/?plan=growth',
+        pro: 'https://whop.com/iagent/?plan=pro',
+        agency: 'https://whop.com/iagent/?plan=agency',
+      },
     },
     whopStatus: {
       apiConfigured: false,
@@ -388,18 +410,22 @@ export function AffiliatesView({
   const [shareOpen, setShareOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Payout settings form state
-  const [payoutMethod, setPayoutMethod] = useState<AffiliatePayoutMethod>('whop');
-  const [payoutDestination, setPayoutDestination] = useState('');
+  // Whop username setting ONLY (Whop collects all tax forms, KYC & bank/crypto payout details)
   const [whopUsername, setWhopUsername] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Opt-in & Stripe -> Whop migration state
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [migrationMode, setMigrationMode] = useState<'at_renewal' | 'immediate'>('at_renewal');
+  const [activating, setActivating] = useState(false);
+  const [cancelingMigration, setCancelingMigration] = useState(false);
+  const [optInBlockers, setOptInBlockers] = useState<string[]>([]);
+  const [optInWarnings, setOptInWarnings] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     if (!isCloud) {
       const demo = makeDemoAffiliatePayload(activeUser);
       setData(demo);
-      setPayoutMethod(demo.profile.payoutMethod);
-      setPayoutDestination(demo.profile.payoutDestination);
       setWhopUsername(demo.profile.whopUsername);
       setLoading(false);
       return;
@@ -409,8 +435,6 @@ export function AffiliatesView({
     try {
       const payload = await affiliatesApi.getMe();
       setData(payload);
-      setPayoutMethod(payload.profile.payoutMethod);
-      setPayoutDestination(payload.profile.payoutDestination);
       setWhopUsername(payload.profile.whopUsername);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load affiliate dashboard.');
@@ -427,8 +451,6 @@ export function AffiliatesView({
       .then((payload) => {
         if (!active) return;
         setData(payload);
-        setPayoutMethod(payload.profile.payoutMethod);
-        setPayoutDestination(payload.profile.payoutDestination);
         setWhopUsername(payload.profile.whopUsername);
         setError('');
       })
@@ -478,26 +500,123 @@ export function AffiliatesView({
     if (!isCloud) {
       setData({
         ...data,
-        profile: { ...data.profile, payoutMethod, payoutDestination, whopUsername },
+        profile: { ...data.profile, whopUsername },
       });
       setSettingsOpen(false);
-      onToast('Saved (demo)', 'Payout preferences updated locally.', 'success');
+      onToast('Saved (demo)', 'Whop username updated locally.', 'success');
       return;
     }
     setSavingSettings(true);
     try {
-      const res = await affiliatesApi.updateMyPayoutSettings({
-        payoutMethod,
-        payoutDestination,
-        whopUsername,
-      });
-      setData((prev) => (prev ? { ...prev, profile: res.profile, links: res.links } : prev));
+      const res = await affiliatesApi.updateMyPayoutSettings({ whopUsername });
+      setData((prev) =>
+        prev ? { ...prev, profile: res.profile, links: res.links, whopPayoutsUrl: res.whopPayoutsUrl } : prev
+      );
       setSettingsOpen(false);
-      onToast('Payout settings saved', 'Changes are logged for review before payouts.', 'success');
+      onToast('Whop username saved', 'Tax forms and payout details are managed directly in Whop.', 'success');
     } catch (err) {
       onToast('Save failed', err instanceof Error ? err.message : 'Error', 'danger');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleActivateAffiliate = async () => {
+    if (!data) return;
+    if (!acceptTerms) {
+      onToast('Confirm terms first', 'Check the box confirming Whop subscription & affiliate terms.', 'warning');
+      return;
+    }
+    setOptInBlockers([]);
+    setOptInWarnings([]);
+    const hasActiveStripe = Boolean(data.billingRouting?.hasActiveStripeSubscription && !data.billingRouting?.hasActiveWhopMembership);
+
+    if (!isCloud) {
+      setData({
+        ...data,
+        profile: {
+          ...data.profile,
+          optedIn: true,
+          optedInAt: new Date().toISOString(),
+          migrationStatus: hasActiveStripe ? (migrationMode === 'at_renewal' ? 'scheduled_at_renewal' : 'pending_whop_checkout') : 'none',
+        },
+        billingRouting: data.billingRouting
+          ? {
+              ...data.billingRouting,
+              subscriptionProvider: 'whop',
+              stripeCancelAtPeriodEnd: hasActiveStripe && migrationMode === 'at_renewal',
+            }
+          : undefined,
+      });
+      onToast('Affiliate status activated (demo)', 'Subscriptions now route through Whop. Top-ups stay Stripe.', 'success');
+      return;
+    }
+
+    setActivating(true);
+    try {
+      const res = await fetch('/api/affiliates/opt-in', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          acceptTerms: true,
+          migrationMode: hasActiveStripe ? migrationMode : 'none',
+          targetPlanId: data.billingRouting?.currentPlanId || 'starter',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (Array.isArray(json.blockers) && json.blockers.length > 0) {
+          setOptInBlockers(json.blockers);
+        }
+        if (Array.isArray(json.warnings) && json.warnings.length > 0) {
+          setOptInWarnings(json.warnings);
+        }
+        onToast('Could not complete opt-in', json.error || 'Please review the blockers below.', 'danger');
+        return;
+      }
+      if (Array.isArray(json.migration?.warnings) && json.migration.warnings.length > 0) {
+        setOptInWarnings(json.migration.warnings);
+      }
+      onToast(
+        hasActiveStripe ? 'Migration started' : 'Affiliate status activated',
+        hasActiveStripe
+          ? migrationMode === 'at_renewal'
+            ? 'Stripe is set to end at renewal. Complete Whop checkout when ready — no double charge.'
+            : 'Complete Whop checkout below. Your Stripe plan stays active until Whop confirms.'
+          : 'Your subscriptions now route through Whop. Credit top-ups stay Stripe.',
+        'success'
+      );
+      await load();
+    } catch (err) {
+      onToast('Activation failed', err instanceof Error ? err.message : 'Please try again.', 'danger');
+    } finally {
+      setActivating(false);
+    }
+  };
+
+  const handleCancelMigration = async () => {
+    if (!data) return;
+    if (!isCloud) {
+      setData({
+        ...data,
+        profile: { ...data.profile, optedIn: false, migrationStatus: 'canceled' },
+        billingRouting: data.billingRouting
+          ? { ...data.billingRouting, subscriptionProvider: 'stripe', stripeCancelAtPeriodEnd: false }
+          : undefined,
+      });
+      onToast('Migration canceled (demo)', 'Your subscription remains on Stripe.', 'info');
+      return;
+    }
+    setCancelingMigration(true);
+    try {
+      await affiliatesApi.cancelMigration();
+      onToast('Migration canceled', 'Your subscription stays on Stripe and affiliate status is turned off.', 'info');
+      await load();
+    } catch (err) {
+      onToast('Could not cancel migration', err instanceof Error ? err.message : 'Error', 'danger');
+    } finally {
+      setCancelingMigration(false);
     }
   };
 
@@ -547,15 +666,187 @@ export function AffiliatesView({
   if (!data) return null;
 
   const { profile, links, stats, balances, terms, whopStatus } = data;
+  const whopPayoutsUrl = data.whopPayoutsUrl || 'https://whop.com/dashboard/balances';
+  const billingRouting = data.billingRouting;
+  const isOptedIn = Boolean(profile.optedIn);
+  const hasActiveStripeToMigrate = Boolean(
+    billingRouting?.hasActiveStripeSubscription && !billingRouting?.hasActiveWhopMembership
+  );
+  const targetPlanKey = billingRouting?.currentPlanId && ['starter', 'growth', 'pro', 'agency'].includes(billingRouting.currentPlanId)
+    ? billingRouting.currentPlanId
+    : 'starter';
+  const targetWhopCheckoutUrl = billingRouting?.whopPlanUrls?.[targetPlanKey] || '';
   const minPct = Math.min(100, Math.max(0, (Math.max(0, balances.iagentAvailableCents) / balances.minPayoutCents) * 100));
   const promoText = `Check out iAgent — the operating system for life insurance agencies (AI outreach, CRM, and 5-carrier Rx underwriting). Sign up with my partner link: ${links.platformLink}\n\nDisclosure: This is an affiliate link; I may earn a recurring commission on eligible paid subscriptions.`;
+
+  // NOT OPTED IN STATE -> Opt-in explainer + safe Stripe-to-Whop migration path (if applicable) + activate button
+  if (!isOptedIn) {
+    return (
+      <div className="flex flex-col gap-7 animate-in max-w-4xl">
+        <PageHeader
+          eyebrow={`Partner Program · Not activated${!isCloud ? ' · Demo preview' : ''}`}
+          title="Become an iAgent Affiliate"
+          subtitle="Earn recurring commissions by referring agents and agencies to iAgent. Activate once to switch your subscription routing to Whop so tracking and payouts stay in one place."
+        />
+
+        <GlassCard variant="strong" className="p-6 sm:p-8 flex flex-col gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-[16px] bg-[var(--bg-fill)] p-4">
+              <p className="text-[12px] font-medium text-[var(--text-muted)]">Commission</p>
+              <p className="text-[28px] font-bold tracking-tight tabular-nums mt-1">{terms.standardRatePct}%</p>
+              <p className="text-[12px] text-[var(--text-secondary)] mt-1">Recurring on paid subscriptions ({terms.preferredRatePct}% preferred)</p>
+            </div>
+            <div className="rounded-[16px] bg-[var(--bg-fill)] p-4">
+              <p className="text-[12px] font-medium text-[var(--text-muted)]">Subscriptions</p>
+              <p className="text-[22px] font-bold tracking-tight mt-2">Whop only</p>
+              <p className="text-[12px] text-[var(--text-secondary)] mt-1">Tracking & payouts live in one place. No split Stripe-sub + Whop-payout setup.</p>
+            </div>
+            <div className="rounded-[16px] bg-[var(--bg-fill)] p-4">
+              <p className="text-[12px] font-medium text-[var(--text-muted)]">Tax & payouts</p>
+              <p className="text-[22px] font-bold tracking-tight mt-2">Handled by Whop</p>
+              <p className="text-[12px] text-[var(--text-secondary)] mt-1">Whop collects W-9/W-8 & bank/crypto details directly. iAgent collects none.</p>
+            </div>
+          </div>
+
+          <div className="border-t border-[var(--divider)] pt-5 space-y-2.5 text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
+            <p className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)] shrink-0 mt-0.5" />
+              <span><strong className="text-[var(--text-primary)]">Default subscribers stay on Stripe.</strong> Traditional users only see Stripe checkout unless they opt in as an affiliate.</span>
+            </p>
+            <p className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)] shrink-0 mt-0.5" />
+              <span><strong className="text-[var(--text-primary)]">Credit top-ups stay Stripe for everyone.</strong> One-time AI credit packs never move to Whop.</span>
+            </p>
+            <p className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-[var(--status-ok)] shrink-0 mt-0.5" />
+              <span><strong className="text-[var(--text-primary)]">No payout details stored in iAgent.</strong> After opting in, you link straight out to Whop for bank account, crypto withdrawals, and tax forms.</span>
+            </p>
+          </div>
+
+          {/* Existing Stripe subscriber migration path */}
+          {hasActiveStripeToMigrate ? (
+            <div className="rounded-[18px] border border-[var(--divider)] bg-[var(--bg-fill)] p-5 flex flex-col gap-4">
+              <div>
+                <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--accent)]">Existing Stripe subscription detected</p>
+                <p className="text-[15px] font-semibold text-[var(--text-primary)] mt-1">
+                  Safe switch from Stripe ({PLAN_LABELS[billingRouting?.currentPlanId || 'starter'] || 'Active'}) to Whop — zero double-charging
+                </p>
+                <p className="text-[12.5px] text-[var(--text-secondary)] mt-1 leading-relaxed">
+                  Your access and {billingRouting?.addonCredits?.toLocaleString() || 0} add-on credits are preserved throughout the switch. Choose how to move your subscription:
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMigrationMode('at_renewal')}
+                  className={`text-left rounded-[14px] p-4 border transition cursor-pointer ${
+                    migrationMode === 'at_renewal'
+                      ? 'border-[var(--accent)] bg-[var(--bg-elevated)] shadow-sm'
+                      : 'border-[var(--divider)] hover:bg-[var(--bg-fill-hover)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">Switch at renewal</span>
+                    <span className="pill-ok rounded-full px-2 py-0.5 text-[11px] font-medium">Recommended</span>
+                  </div>
+                  <p className="text-[12px] text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                    Schedules Stripe to cancel at the end of your current paid period
+                    {billingRouting?.cycleEndsAt ? ` (${new Date(billingRouting.cycleEndsAt).toLocaleDateString()})` : ''}.
+                    Start Whop anytime before then — no overlap billing.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMigrationMode('immediate')}
+                  className={`text-left rounded-[14px] p-4 border transition cursor-pointer ${
+                    migrationMode === 'immediate'
+                      ? 'border-[var(--accent)] bg-[var(--bg-elevated)] shadow-sm'
+                      : 'border-[var(--divider)] hover:bg-[var(--bg-fill-hover)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">Switch immediately</span>
+                    <span className="pill-neutral rounded-full px-2 py-0.5 text-[11px] font-medium">Instant</span>
+                  </div>
+                  <p className="text-[12px] text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                    Keeps Stripe active until Whop confirms your checkout, then cancels Stripe automatically (prorated credit) so you never lose access or get double-charged.
+                  </p>
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {optInBlockers.length > 0 || profile.migrationBlocker ? (
+            <div className="rounded-[16px] p-4 border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger)] text-[13px] space-y-1.5">
+              <p className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                Automated migration needs configuration before switching
+              </p>
+              {(optInBlockers.length > 0 ? optInBlockers : [profile.migrationBlocker || '']).filter(Boolean).map((b, i) => (
+                <p key={i} className="opacity-95 leading-snug">{b}</p>
+              ))}
+              <p className="text-[12px] opacity-85 pt-1">Your current Stripe subscription and credits were NOT changed.</p>
+            </div>
+          ) : null}
+
+          {optInWarnings.length > 0 ? (
+            <div className="rounded-[16px] p-4 border border-[var(--status-warn-border,rgba(245,158,11,0.35))] bg-[var(--status-warn-bg,rgba(245,158,11,0.08))] text-[var(--text-primary)] text-[12.5px] space-y-1">
+              {optInWarnings.map((w, i) => (
+                <p key={i}>{w}</p>
+              ))}
+            </div>
+          ) : null}
+
+          <label className="flex items-start gap-3 rounded-[14px] bg-[var(--bg-fill)] p-4 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+            />
+            <span className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+              I understand that affiliate subscriptions run through <strong className="text-[var(--text-primary)]">Whop</strong> (credit top-ups stay Stripe), that <strong className="text-[var(--text-primary)]">Whop</strong> handles tax forms and payouts directly, and I agree to the FTC disclosure and no self-referral rules.
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <a
+              href={whopPayoutsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5"
+            >
+              Preview Whop payouts dashboard <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              disabled={activating || !acceptTerms}
+              onClick={handleActivateAffiliate}
+              className="primary-glass-btn rounded-full px-6 h-11 text-[13.5px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {activating
+                ? 'Activating…'
+                : hasActiveStripeToMigrate
+                ? migrationMode === 'at_renewal'
+                  ? 'Activate & Schedule Switch'
+                  : 'Activate & Move to Whop'
+                : 'Activate Affiliate Status'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </GlassCard>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-7 animate-in">
       <PageHeader
-        eyebrow={`Partner Program · ${profile.commissionRate}% recurring${profile.tier === 'preferred' ? ' · Preferred partner' : ''}${!isCloud ? ' · Demo preview' : ''}${activeUser.affiliateOnly ? ' · Affiliate-only access' : ''}`}
+        eyebrow={`Partner Program · Active · ${profile.commissionRate}% recurring${profile.tier === 'preferred' ? ' · Preferred partner' : ''}${!isCloud ? ' · Demo preview' : ''}${activeUser.affiliateOnly ? ' · Affiliate-only access' : ''}`}
         title="Affiliates"
-        subtitle="Share iAgent with agents and agencies. Earn recurring commissions on eligible paid software subscriptions."
+        subtitle="Share iAgent with agents and agencies. Your subscription runs through Whop; credit top-ups stay Stripe."
         actions={
           <>
             <button
@@ -563,7 +854,7 @@ export function AffiliatesView({
               onClick={() => setSettingsOpen(true)}
               className="glass-btn rounded-full px-4 h-10 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Wallet className="w-4 h-4" /> Payout settings
+              <Wallet className="w-4 h-4" /> Whop payouts & tax
             </button>
             <button
               type="button"
@@ -584,6 +875,50 @@ export function AffiliatesView({
           </>
         }
       />
+
+      {/* Migration status banner (opted-in affiliate finishing Stripe -> Whop switch) */}
+      {hasActiveStripeToMigrate || profile.migrationStatus === 'manual_cancel_required' ? (
+        <GlassCard className="p-4 sm:p-5 border border-[var(--status-warn-border,rgba(245,158,11,0.35))] bg-[var(--status-warn-bg,rgba(245,158,11,0.08))] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 text-[13px]">
+            <p className="font-semibold text-[var(--text-primary)]">
+              {profile.migrationStatus === 'manual_cancel_required'
+                ? 'Action required: finish canceling Stripe to avoid double-charging'
+                : profile.migrationStatus === 'scheduled_at_renewal'
+                ? 'Stripe cancellation scheduled — complete your Whop plan checkout'
+                : 'Finish switching your subscription to Whop'}
+            </p>
+            <p className="text-[var(--text-secondary)] leading-relaxed">
+              {profile.migrationBlocker
+                ? profile.migrationBlocker
+                : profile.migrationEffectiveAt
+                ? `Your Stripe plan and credits stay active through ${new Date(profile.migrationEffectiveAt).toLocaleDateString()}. Subscribe on Whop anytime before then — no double charge.`
+                : 'Your existing Stripe plan and credits stay active until Whop confirms your checkout, then Stripe cancels automatically.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {targetWhopCheckoutUrl ? (
+              <a
+                href={targetWhopCheckoutUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="primary-glass-btn rounded-full px-4 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5"
+              >
+                Open Whop checkout <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            ) : null}
+            {!billingRouting?.hasActiveWhopMembership ? (
+              <button
+                type="button"
+                disabled={cancelingMigration}
+                onClick={handleCancelMigration}
+                className="glass-btn rounded-full px-4 h-9 text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                {cancelingMigration ? 'Canceling…' : 'Cancel & stay on Stripe'}
+              </button>
+            ) : null}
+          </div>
+        </GlassCard>
+      ) : null}
 
       {/* Suspended warning */}
       {profile.status === 'suspended' ? (
@@ -997,15 +1332,16 @@ export function AffiliatesView({
         <section className="flex flex-col gap-4">
           <SectionHeader
             title="Payout history"
-            subtitle={`Current method: ${METHOD_LABELS[profile.payoutMethod] || profile.payoutMethod}${profile.payoutDestination ? ` · ${profile.payoutDestination}` : ''}`}
+            subtitle="Tax forms (W-9 / W-8) and bank or crypto payouts are handled directly inside Whop. iAgent collects no payout details."
             action={
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium cursor-pointer"
+              <a
+                href={whopPayoutsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5"
               >
-                Update method
-              </button>
+                Open Whop payouts <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             }
           />
           {data.payouts.length === 0 ? (
@@ -1182,12 +1518,12 @@ export function AffiliatesView({
         </div>
       </Sheet>
 
-      {/* Payout Settings Sheet */}
+      {/* Whop Payouts & Tax Setup Sheet (iAgent collects NO payout/bank/tax details) */}
       <Sheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        title="Payout & Whop settings"
-        subtitle="Connect your Whop username for native tracking or set your preferred payout method for iAgent-managed commissions."
+        title="Whop payouts & tax setup"
+        subtitle="Whop handles your tax forms (W-9 / W-8), identity verification, and bank or crypto payouts directly via its processor."
         footer={
           <div className="flex items-center justify-end gap-2">
             <button
@@ -1195,7 +1531,7 @@ export function AffiliatesView({
               onClick={() => setSettingsOpen(false)}
               className="glass-btn rounded-full px-4 h-10 text-[13px] font-medium cursor-pointer"
             >
-              Cancel
+              Close
             </button>
             <button
               type="button"
@@ -1203,15 +1539,32 @@ export function AffiliatesView({
               onClick={savePayoutSettings}
               className="primary-glass-btn rounded-full px-5 h-10 text-[13px] font-medium cursor-pointer disabled:opacity-50"
             >
-              {savingSettings ? 'Saving…' : 'Save settings'}
+              {savingSettings ? 'Saving…' : 'Save Whop username'}
             </button>
           </div>
         }
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5">
+          <div className="rounded-[16px] bg-[var(--bg-fill)] p-4 space-y-3">
+            <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+              Manage bank account, crypto withdrawals & tax forms on Whop
+            </p>
+            <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
+              iAgent does not collect bank accounts, wallet addresses, or W-9/W-8 tax forms. Everything is handled securely inside your Whop dashboard.
+            </p>
+            <a
+              href={whopPayoutsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="primary-glass-btn rounded-full px-4 h-10 text-[13px] font-medium inline-flex items-center gap-1.5"
+            >
+              Open Whop Payouts & Tax Setup <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
           <div>
             <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
-              Whop username <span className="text-[var(--text-muted)] font-normal">(for native ?a= referral links)</span>
+              Whop username <span className="text-[var(--text-muted)] font-normal">(optional — builds native ?a= referral links)</span>
             </label>
             <input
               className="glass-input"
@@ -1219,37 +1572,8 @@ export function AffiliatesView({
               value={whopUsername}
               onChange={(e) => setWhopUsername(e.target.value)}
             />
-          </div>
-
-          <div>
-            <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
-              Preferred payout method (for Stripe/manual referrals)
-            </label>
-            <select
-              className="glass-input"
-              value={payoutMethod}
-              onChange={(e) => setPayoutMethod(e.target.value as AffiliatePayoutMethod)}
-            >
-              <option value="whop">Whop balance (crypto where supported)</option>
-              <option value="crypto_usdc_base">USDC on Base (manual batch)</option>
-              <option value="crypto_usdc_solana">USDC on Solana (manual batch)</option>
-              <option value="bank_ach">Bank / ACH</option>
-              <option value="manual">Manual / Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">
-              Payout destination / wallet address
-            </label>
-            <input
-              className="glass-input font-mono text-[12.5px]"
-              placeholder={payoutMethod.startsWith('crypto') ? '0x... (Base) or Solana address' : 'Whop email or bank note'}
-              value={payoutDestination}
-              onChange={(e) => setPayoutDestination(e.target.value)}
-            />
             <p className="text-[12px] text-[var(--text-muted)] mt-1.5 leading-snug">
-              For your security, payout address changes are reviewed before funds are sent. Do not send bridged tokens — native USDC only.
+              Used solely to construct shareable Whop referral URLs — never used as a bank or payout destination.
             </p>
           </div>
         </div>

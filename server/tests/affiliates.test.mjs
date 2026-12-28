@@ -186,6 +186,7 @@ function createMockPool() {
       plan_id: '',
       commission_rate: 20,
       aff_status: 'active',
+      aff_opted_in: true,
       aff_active: true,
       aff_email: 'aff@example.com',
       aff_phone: '',

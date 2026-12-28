@@ -23,6 +23,7 @@ import { GlassCard } from './GlassUI';
 interface AiOutreachViewProps {
   clients: CrmClient[];
   ownerName: string;
+  onOpenAffiliates?: () => void;
   onAddCalendarCallback?: (payload: {
     clientId?: string | null;
     clientName: string;
@@ -251,6 +252,21 @@ interface BillingState {
   totalRemaining: number;
   cycleEndsAt: string;
   limitReached: boolean;
+  subscriptionProvider?: 'stripe' | 'whop';
+  topUpProvider?: 'stripe';
+  affiliateOptedIn?: boolean;
+  affiliateStatus?: 'not_opted_in' | 'active' | 'suspended';
+  hasActiveStripeSubscription?: boolean;
+  hasActiveWhopMembership?: boolean;
+  hasSplitSetup?: boolean;
+  stripeCancelAtPeriodEnd?: boolean;
+  migration?: {
+    status: string;
+    targetPlanId: string;
+    effectiveAt?: string | null;
+    blocker?: string;
+  };
+  whopPayoutsUrl?: string;
 }
 
 interface VoiceOption {
@@ -277,7 +293,7 @@ interface AdminCustomerRow {
   remaining: number;
 }
 
-export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncCallToCrm, onAddCalendarCallback }) => {
+export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onOpenAffiliates, onSyncCallToCrm, onAddCalendarCallback }) => {
   const [subTab, setSubTab] = useState<SubTab>('queue');
   const [providers, setProviders] = useState<ProviderStatus>({
     openai: false,
@@ -1541,8 +1557,10 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
         </div>
       )}
 
-      {/* BILLING & WHOP PLANS TAB */}
-      {subTab === 'billing' && (
+      {/* BILLING & PLANS TAB */}
+      {subTab === 'billing' && (() => {
+        const isAffiliateBilling = billing?.affiliateOptedIn === true || billing?.subscriptionProvider === 'whop';
+        return (
         <div className="space-y-4">
           {billing && (
             <GlassCard className="p-5">
@@ -1559,9 +1577,14 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                       : `${billing.totalRemaining.toLocaleString()} credits remaining · Resets ${new Date(billing.cycleEndsAt).toLocaleDateString()}`}
                   </div>
                 </div>
-                <GlassBadge tone={billing.unlimited ? 'violet' : billing.limitReached ? 'red' : 'green'}>
-                  {billing.unlimited ? 'Owner Unlimited' : billing.limitReached ? 'Limit Reached' : 'Active'}
-                </GlassBadge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <GlassBadge tone={isAffiliateBilling ? 'green' : 'blue'}>
+                    {isAffiliateBilling ? 'Affiliate · Subscriptions via Whop' : 'Subscriptions via Stripe'}
+                  </GlassBadge>
+                  <GlassBadge tone={billing.unlimited ? 'violet' : billing.limitReached ? 'red' : 'green'}>
+                    {billing.unlimited ? 'Owner Unlimited' : billing.limitReached ? 'Limit Reached' : 'Active'}
+                  </GlassBadge>
+                </div>
               </div>
               {!billing.unlimited && (
                 <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-fill-hover)]">
@@ -1584,9 +1607,34 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </GlassCard>
           )}
 
+          {isAffiliateBilling && billing?.hasSplitSetup && (
+            <GlassCard className="p-4 border border-[var(--status-warn-border,rgba(245,158,11,0.35))] bg-[var(--status-warn-bg,rgba(245,158,11,0.08))]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                    {billing.stripeCancelAtPeriodEnd
+                      ? 'Stripe cancellation scheduled — finish switching to Whop'
+                      : 'Complete your move from Stripe to Whop'}
+                  </p>
+                  <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
+                    {billing.stripeCancelAtPeriodEnd && billing.cycleEndsAt
+                      ? `Your Stripe plan and credits stay active through ${new Date(billing.cycleEndsAt).toLocaleDateString()}. Pick your Whop plan below — Stripe will not double-charge you.`
+                      : 'Affiliate subscriptions run on Whop. Once your Whop plan activates, your Stripe subscription cancels automatically so you are never double-charged.'}
+                  </p>
+                </div>
+                {onOpenAffiliates && (
+                  <GlassButton variant="secondary" onClick={onOpenAffiliates}>
+                    View migration
+                  </GlassButton>
+                )}
+              </div>
+            </GlassCard>
+          )}
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             {plans.map((p) => {
-              const isCurrent = billing?.planId === p.id;
+              const isCurrent = billing?.planId === p.id && billing?.status === 'active';
+              const isCurrentOnStripe = isCurrent && billing?.hasActiveStripeSubscription && !billing?.hasActiveWhopMembership;
               return (
                 <GlassCard key={p.id} className={`flex flex-col justify-between p-6 ${isCurrent ? 'ring-1 ring-[var(--accent)]' : ''}`}>
                   <div>
@@ -1611,51 +1659,70 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     </ul>
                   </div>
                   <div className="mt-5 flex flex-col gap-2">
-                    <GlassButton
-                      className="w-full"
-                      variant={isCurrent ? 'secondary' : 'primary'}
-                      onClick={async () => {
-                        try {
-                          const endpoint = isCurrent
-                            ? '/api/billing/stripe/portal'
-                            : '/api/billing/stripe/checkout';
-                          const res = await fetch(endpoint, {
-                            method: 'POST',
-                            credentials: 'include',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(isCurrent ? {} : { planId: p.id }),
-                          });
-                          const data = await res.json().catch(() => ({}));
-                          if (res.ok && data.url) {
-                            window.location.href = data.url;
-                            return;
-                          }
-                          alert(data.error || 'Stripe checkout is not configured yet.');
-                        } catch {
-                          alert('Could not start Stripe checkout. Please try again.');
-                        }
-                      }}
-                    >
-                      {isCurrent ? 'Manage on Stripe' : 'Pay with Stripe'}
-                    </GlassButton>
-                    {p.checkoutUrl ? (
-                      <a
-                        href={p.checkoutUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="glass-btn inline-flex w-full items-center justify-center rounded-full px-4 h-9 text-[13px] font-medium"
-                      >
-                        {isCurrent ? 'Manage on Whop' : 'Pay with Whop'}
-                      </a>
+                    {isAffiliateBilling ? (
+                      p.checkoutUrl ? (
+                        <GlassButton
+                          className="w-full"
+                          variant={isCurrent && !isCurrentOnStripe ? 'secondary' : 'primary'}
+                          onClick={async () => {
+                            try {
+                              const res = await fetch('/api/billing/whop/checkout', {
+                                method: 'POST',
+                                credentials: 'include',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ planId: p.id }),
+                              });
+                              const data = await res.json().catch(() => ({}));
+                              if (res.ok && data.url) {
+                                window.open(data.url, '_blank', 'noopener,noreferrer');
+                                return;
+                              }
+                              alert(data.error || 'Whop checkout is not configured yet.');
+                            } catch {
+                              window.open(p.checkoutUrl, '_blank', 'noopener,noreferrer');
+                            }
+                          }}
+                        >
+                          {isCurrent && !isCurrentOnStripe ? 'Manage on Whop' : isCurrentOnStripe ? `Switch ${p.name} to Whop` : `Pay ${p.name} on Whop`}
+                        </GlassButton>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Add WHOP_PLAN_*_URL in Railway variables to enable Whop checkout"
+                          className="inline-flex w-full items-center justify-center rounded-full bg-[var(--bg-fill)] px-4 h-9 text-[13px] font-medium text-[var(--text-muted)] opacity-60 cursor-not-allowed"
+                        >
+                          Whop checkout unavailable
+                        </button>
+                      )
                     ) : (
-                      <button
-                        type="button"
-                        disabled
-                        title="Add WHOP_PLAN_*_URL in Railway variables to enable Whop checkout"
-                        className="inline-flex w-full items-center justify-center rounded-full bg-[var(--bg-fill)] px-4 h-9 text-[13px] font-medium text-[var(--text-muted)] opacity-55 cursor-not-allowed"
+                      <GlassButton
+                        className="w-full"
+                        variant={isCurrent ? 'secondary' : 'primary'}
+                        onClick={async () => {
+                          try {
+                            const endpoint = isCurrent
+                              ? '/api/billing/stripe/portal'
+                              : '/api/billing/stripe/checkout';
+                            const res = await fetch(endpoint, {
+                              method: 'POST',
+                              credentials: 'include',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify(isCurrent ? {} : { planId: p.id }),
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (res.ok && data.url) {
+                              window.location.href = data.url;
+                              return;
+                            }
+                            alert(data.error || 'Stripe checkout is not configured yet.');
+                          } catch {
+                            alert('Could not start Stripe checkout. Please try again.');
+                          }
+                        }}
                       >
-                        Whop (unavailable)
-                      </button>
+                        {isCurrent ? 'Manage subscription' : `Start ${p.name}`}
+                      </GlassButton>
                     )}
                   </div>
                 </GlassCard>
@@ -1663,9 +1730,29 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             })}
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12.5px] text-[var(--text-muted)]">
+            <span>
+              {isAffiliateBilling
+                ? 'Affiliate billing active: subscriptions run through Whop so tracking and payouts stay in one place. Tax forms & payouts are managed inside Whop.'
+                : 'Subscriptions are billed securely via Stripe. Cancel or change plans anytime.'}
+            </span>
+            {!isAffiliateBilling && onOpenAffiliates && (
+              <button
+                type="button"
+                onClick={onOpenAffiliates}
+                className="font-medium text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Joining as an affiliate? Switch to Whop →
+              </button>
+            )}
+          </div>
+
           <GlassCard className="p-6">
-            <div className="mb-4 text-[14px] font-semibold text-[var(--text-primary)]">
-              One-time credit packs <span className="font-normal text-[var(--text-muted)]">· never expire</span>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                One-time credit packs <span className="font-normal text-[var(--text-muted)]">· never expire · billed via Stripe</span>
+              </div>
+              <GlassBadge tone="blue">Stripe for everyone</GlassBadge>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {packs.map((pk) => (
@@ -1677,51 +1764,30 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
                     <div className="text-[14.5px] font-semibold text-[var(--text-primary)]">{pk.name}</div>
                     <div className="text-[12.5px] text-[var(--text-muted)] tabular-nums">${pk.price} one-time</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          const res = await fetch('/api/billing/stripe/checkout', {
-                            method: 'POST',
-                            credentials: 'include',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ packId: pk.id }),
-                          });
-                          const data = await res.json().catch(() => ({}));
-                          if (res.ok && data.url) {
-                            window.location.href = data.url;
-                            return;
-                          }
-                          alert(data.error || 'Stripe checkout is not configured yet.');
-                        } catch {
-                          alert('Could not start Stripe checkout. Please try again.');
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/billing/stripe/checkout', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ packId: pk.id }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok && data.url) {
+                          window.location.href = data.url;
+                          return;
                         }
-                      }}
-                      className="primary-glass-btn flex-1 rounded-full px-3 h-9 text-[12.5px] font-medium cursor-pointer"
-                    >
-                      Stripe
-                    </button>
-                    {pk.checkoutUrl ? (
-                      <a
-                        href={pk.checkoutUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="glass-btn flex-1 inline-flex items-center justify-center rounded-full px-3 h-9 text-[12.5px] font-medium"
-                      >
-                        Whop
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled
-                        title="Add WHOP_PACK_*_URL in Railway variables to enable Whop checkout"
-                        className="flex-1 rounded-full bg-[var(--bg-fill-hover)] px-3 h-9 text-[12.5px] font-medium text-[var(--text-muted)] opacity-55 cursor-not-allowed"
-                      >
-                        Whop
-                      </button>
-                    )}
-                  </div>
+                        alert(data.error || 'Stripe checkout is not configured yet.');
+                      } catch {
+                        alert('Could not start Stripe checkout. Please try again.');
+                      }
+                    }}
+                    className="primary-glass-btn w-full rounded-full px-3 h-9 text-[12.5px] font-medium cursor-pointer"
+                  >
+                    Buy with Stripe
+                  </button>
                 </div>
               ))}
             </div>
@@ -1784,7 +1850,8 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ clients, onSyncC
             </GlassCard>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* SETTINGS TAB */}
       {subTab === 'settings' && (

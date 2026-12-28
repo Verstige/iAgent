@@ -1,14 +1,106 @@
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import {
+  getAffiliateRoutingState,
+  getWhopPayoutsUrl,
+  markStripeToWhopMigrationResult,
   recordAffiliateCommissionFromPayment,
   reconcileAffiliateRefundOrDispute,
+  resolveBillingProvider,
 } from './affiliates.mjs';
+import { emitNotificationSafely } from './notifications.mjs';
+
+export { resolveBillingProvider };
 
 function getStripe() {
   const key = String(process.env.STRIPE_SECRET_KEY || '').trim();
   if (!key) return null;
   return new Stripe(key);
+}
+
+/**
+ * Stripe subscription lifecycle helpers for safe Stripe -> Whop migration.
+ * Never throws; returns structured { ok, reason, message } so blockers are surfaced honestly.
+ */
+export function createStripeMigrationActions(stripeFactory = getStripe) {
+  return {
+    async scheduleStripeCancelAtPeriodEnd(subscriptionId) {
+      const subId = String(subscriptionId || '').trim();
+      if (!subId) return { ok: false, reason: 'missing_subscription_id', message: 'No Stripe subscription ID on file.' };
+      const stripe = stripeFactory();
+      if (!stripe) {
+        return {
+          ok: false,
+          reason: 'stripe_not_configured',
+          message: 'STRIPE_SECRET_KEY is not configured; cannot automatically schedule Stripe cancellation at renewal.',
+        };
+      }
+      try {
+        const sub = await stripe.subscriptions.update(subId, { cancel_at_period_end: true });
+        const periodEndSec = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end ?? null;
+        return {
+          ok: true,
+          cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end),
+          currentPeriodEndIso: periodEndSec ? new Date(Number(periodEndSec) * 1000).toISOString() : null,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: err?.code || 'stripe_error',
+          message: err?.message || 'Stripe could not schedule cancellation at period end.',
+        };
+      }
+    },
+
+    async revertStripeCancelAtPeriodEnd(subscriptionId) {
+      const subId = String(subscriptionId || '').trim();
+      if (!subId) return { ok: false, reason: 'missing_subscription_id', message: 'No Stripe subscription ID on file.' };
+      const stripe = stripeFactory();
+      if (!stripe) {
+        return {
+          ok: false,
+          reason: 'stripe_not_configured',
+          message: 'STRIPE_SECRET_KEY is not configured; cannot automatically resume Stripe subscription.',
+        };
+      }
+      try {
+        const sub = await stripe.subscriptions.update(subId, { cancel_at_period_end: false });
+        return { ok: true, cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end) };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: err?.code || 'stripe_error',
+          message: err?.message || 'Stripe could not revert scheduled cancellation.',
+        };
+      }
+    },
+
+    async cancelStripeSubscriptionNow(subscriptionId) {
+      const subId = String(subscriptionId || '').trim();
+      if (!subId) return { ok: false, reason: 'missing_subscription_id', message: 'No Stripe subscription ID on file.' };
+      const stripe = stripeFactory();
+      if (!stripe) {
+        return {
+          ok: false,
+          reason: 'stripe_not_configured',
+          message: 'STRIPE_SECRET_KEY is not configured; please cancel the old Stripe subscription manually to prevent double-charging.',
+        };
+      }
+      try {
+        const sub = await stripe.subscriptions.cancel(subId, { prorate: true, invoice_now: false });
+        return { ok: true, canceled: true, status: sub?.status || 'canceled' };
+      } catch (err) {
+        if (err?.code === 'resource_missing' || /already.*cancel/i.test(String(err?.message || ''))) {
+          return { ok: true, alreadyCanceled: true };
+        }
+        return {
+          ok: false,
+          reason: err?.code || 'stripe_error',
+          message: err?.message || 'Stripe cancellation failed; cancel manually in Stripe to avoid double-charging.',
+        };
+      }
+    },
+  };
 }
 
 function getAppBaseUrl(req) {
@@ -111,7 +203,7 @@ export function getPlanById(planId) {
   return BILLING_PLANS.find((p) => p.id === planId) || BILLING_PLANS[0];
 }
 
-export function publicPlans() {
+export function publicPlans({ includeWhopUrls = false } = {}) {
   return BILLING_PLANS.map((p) => ({
     id: p.id,
     name: p.name,
@@ -120,17 +212,19 @@ export function publicPlans() {
     estimatedCallMinutes: p.estimatedCallMinutes,
     badge: p.badge,
     features: p.features,
-    checkoutUrl: process.env[p.whopUrlEnv] || '',
+    checkoutUrl: includeWhopUrls ? (process.env[p.whopUrlEnv] || '') : '',
   }));
 }
 
 export function publicPacks() {
+  // Credit top-ups are ALWAYS Stripe for everyone — never expose Whop URLs on credit packs.
   return CREDIT_PACKS.map((p) => ({
     id: p.id,
     name: p.name,
     credits: p.credits,
     price: p.price,
-    checkoutUrl: process.env[p.whopUrlEnv] || '',
+    provider: 'stripe',
+    checkoutUrl: '',
   }));
 }
 
@@ -163,6 +257,7 @@ export async function initBillingSchema(pool) {
 
     ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT NOT NULL DEFAULT '';
     ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE;
 
     -- Durable webhook event deduplication & reconciliation log
     CREATE TABLE IF NOT EXISTS billing_webhook_events (
@@ -349,12 +444,16 @@ export async function userHasProAccess(pool, user) {
   }
 }
 
-export function formatBilling(row, user) {
+export function formatBilling(row, user, affiliateState = null) {
   const isOwner = isOwnerUser(user);
-  const isPaid =
-    row?.status === 'active' &&
-    (String(row?.stripe_subscription_id || '').trim().length > 0 ||
-      String(row?.whop_membership_id || '').trim().length > 0);
+  const hasActiveStripeSubscription =
+    row?.status === 'active' && String(row?.stripe_subscription_id || '').trim().length > 0;
+  const hasActiveWhopMembership =
+    row?.status === 'active' && String(row?.whop_membership_id || '').trim().length > 0;
+  const isPaid = hasActiveStripeSubscription || hasActiveWhopMembership;
+  const affiliateOptedIn = Boolean(affiliateState?.optedIn);
+  const subscriptionProvider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn });
+  const topUpProvider = resolveBillingProvider({ kind: 'credit_pack', affiliateOptedIn });
   const monthlyRemaining = Math.max(0, row.monthly_credits - row.credits_used);
   const totalRemaining = isOwner ? 999999 : monthlyRemaining + row.addon_credits;
   const plan = getPlanById(row.plan_id);
@@ -374,6 +473,23 @@ export function formatBilling(row, user) {
     cycleStartedAt: row.cycle_started_at,
     cycleEndsAt: row.cycle_ends_at,
     limitReached: !isOwner && (row.status !== 'active' || totalRemaining <= 0),
+    subscriptionProvider,
+    topUpProvider,
+    affiliateOptedIn,
+    affiliateStatus: affiliateState?.status || 'not_opted_in',
+    hasActiveStripeSubscription,
+    hasActiveWhopMembership,
+    hasSplitSetup: affiliateOptedIn && hasActiveStripeSubscription && !hasActiveWhopMembership,
+    stripeCancelAtPeriodEnd: Boolean(row?.stripe_cancel_at_period_end),
+    migration: affiliateState?.migration || {
+      status: 'none',
+      targetPlanId: '',
+      requestedAt: null,
+      effectiveAt: null,
+      stripeSubId: '',
+      blocker: '',
+    },
+    whopPayoutsUrl: getWhopPayoutsUrl(),
   };
 }
 
@@ -444,25 +560,45 @@ export async function consumeCredits(pool, user, { action, amount, meta = {} }) 
 export function mountBilling(app, pool, requireDb, requireAuth) {
   app.get('/api/billing/plans', (_req, res) => {
     return res.json({
-      plans: publicPlans(),
+      plans: publicPlans({ includeWhopUrls: false }),
       packs: publicPacks(),
       creditCosts: CREDIT_COSTS,
+      defaultSubscriptionProvider: 'stripe',
+      topUpProvider: 'stripe',
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
     });
   });
 
-  // Stripe Checkout: creates hosted Checkout Session for a subscription plan OR one-time credit pack
+  // Stripe Checkout:
+  // - Credit top-ups (packId) ALWAYS use Stripe for everyone (including opted-in affiliates).
+  // - Subscriptions (planId) use Stripe ONLY for non-affiliate accounts; opted-in affiliates MUST use Whop.
   app.post('/api/billing/stripe/checkout', requireDb, requireAuth, async (req, res) => {
-    const stripe = getStripe();
-    if (!stripe) {
-      return res.status(400).json({ error: 'Stripe is not configured yet. Add STRIPE_SECRET_KEY first.' });
-    }
     try {
       const planId = req.body?.planId ? String(req.body.planId).trim() : '';
       const packId = req.body?.packId ? String(req.body.packId).trim() : '';
       if (!planId && !packId) {
         return res.status(400).json({ error: 'planId or packId is required.' });
       }
+
+      // Server-side routing enforcement BEFORE calling Stripe
+      if (!packId && planId) {
+        const affState = await getAffiliateRoutingState(pool, req.user.id);
+        const provider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn: affState.optedIn });
+        if (provider === 'whop') {
+          return res.status(409).json({
+            error: 'Affiliate accounts must run subscriptions through Whop, not Stripe. Credit top-ups stay Stripe.',
+            code: 'affiliate_requires_whop',
+            subscriptionProvider: 'whop',
+            topUpProvider: 'stripe',
+          });
+        }
+      }
+
+      const stripe = getStripe();
+      if (!stripe) {
+        return res.status(400).json({ error: 'Stripe is not configured yet. Add STRIPE_SECRET_KEY first.' });
+      }
+
       const row = await ensureBillingRow(pool, req.user);
       const baseUrl = getAppBaseUrl(req);
       let customerId = String(row?.stripe_customer_id || '').trim();
@@ -583,16 +719,60 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
     }
   });
 
+  // Whop Checkout: ONLY for opted-in affiliate subscriptions. Rejects credit packs and non-affiliates.
+  app.post('/api/billing/whop/checkout', requireDb, requireAuth, async (req, res) => {
+    try {
+      const planId = req.body?.planId ? String(req.body.planId).trim() : '';
+      const packId = req.body?.packId ? String(req.body.packId).trim() : '';
+      if (packId) {
+        return res.status(400).json({
+          error: 'Credit top-ups always use Stripe checkout for everyone.',
+          code: 'topups_stripe_only',
+          topUpProvider: 'stripe',
+        });
+      }
+      if (!planId) {
+        return res.status(400).json({ error: 'planId is required.' });
+      }
+      const affState = await getAffiliateRoutingState(pool, req.user.id);
+      const provider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn: affState.optedIn });
+      if (provider !== 'whop') {
+        return res.status(409).json({
+          error: 'Standard subscriptions use Stripe checkout. Activate affiliate status first to subscribe through Whop.',
+          code: 'stripe_default',
+          subscriptionProvider: 'stripe',
+        });
+      }
+      const plan = BILLING_PLANS.find((p) => p.id === planId);
+      if (!plan) return res.status(404).json({ error: 'Plan not found.' });
+      const whopUrl = String(process.env[plan.whopUrlEnv] || '').trim();
+      if (!whopUrl) {
+        return res.status(503).json({
+          error: `Whop checkout is not configured yet for the ${plan.name} plan. Set ${plan.whopUrlEnv}.`,
+          missing: [plan.whopUrlEnv],
+          subscriptionProvider: 'whop',
+        });
+      }
+      return res.json({ url: whopUrl, provider: 'whop', planId: plan.id });
+    } catch (err) {
+      console.error('[billing/whop/checkout]', err);
+      return res.status(500).json({ error: err?.message || 'Could not start Whop checkout.' });
+    }
+  });
+
   app.get('/api/billing/me', requireDb, requireAuth, async (req, res) => {
     try {
-      const row = await ensureBillingRow(pool, req.user);
-      const eventsQ = await pool.query(
-        `SELECT id, action, credits, source, meta, created_at FROM billing_usage_events WHERE user_id = $1 ORDER BY created_at DESC LIMIT 25`,
-        [req.user.id]
-      );
+      const [row, affState, eventsQ] = await Promise.all([
+        ensureBillingRow(pool, req.user),
+        getAffiliateRoutingState(pool, req.user.id),
+        pool.query(
+          `SELECT id, action, credits, source, meta, created_at FROM billing_usage_events WHERE user_id = $1 ORDER BY created_at DESC LIMIT 25`,
+          [req.user.id]
+        ),
+      ]);
       return res.json({
-        billing: formatBilling(row, req.user),
-        plans: publicPlans(),
+        billing: formatBilling(row, req.user, affState),
+        plans: publicPlans({ includeWhopUrls: affState.optedIn }),
         packs: publicPacks(),
         creditCosts: CREDIT_COSTS,
         recentUsage: eventsQ.rows,
@@ -737,9 +917,53 @@ function buildFallbackWhopEventId(rawBodyStr, action, data) {
 }
 
 /**
+ * Safely cancels any lingering Stripe subscription when a user's Whop subscription activates,
+ * preventing double-charging while preserving Whop access and addon_credits.
+ * Never falsely marks migration completed if Stripe cannot be canceled.
+ */
+export async function finalizeStripeToWhopMigration(pool, userId, { whopMembershipId = '', cancelStripeSubscription = null } = {}) {
+  if (!pool || !userId) return { ok: false, skipped: 'missing_params' };
+  const bq = await pool.query(
+    `SELECT stripe_subscription_id, stripe_cancel_at_period_end, addon_credits FROM user_billing WHERE user_id = $1 LIMIT 1`,
+    [userId]
+  );
+  const b = bq.rows[0];
+  const oldStripeSubId = String(b?.stripe_subscription_id || '').trim();
+  if (!oldStripeSubId) {
+    return { ok: true, skipped: 'no_stripe_sub' };
+  }
+
+  const cancelFn = cancelStripeSubscription || createStripeMigrationActions().cancelStripeSubscriptionNow;
+  const cancelRes = await cancelFn(oldStripeSubId);
+  if (cancelRes?.ok) {
+    await pool.query(
+      `UPDATE user_billing
+       SET stripe_subscription_id = '',
+           stripe_cancel_at_period_end = FALSE,
+           updated_at = NOW()
+       WHERE user_id = $1`,
+      [userId]
+    );
+    await markStripeToWhopMigrationResult(pool, userId, {
+      status: 'completed',
+      blocker: '',
+      effectiveAt: new Date().toISOString(),
+    });
+    return { ok: true, canceledStripeSubId: oldStripeSubId, whopMembershipId };
+  }
+
+  const blocker = cancelRes?.message || 'Could not cancel old Stripe subscription automatically — cancel manually in Stripe to avoid double-charging.';
+  await markStripeToWhopMigrationResult(pool, userId, {
+    status: 'manual_cancel_required',
+    blocker,
+  });
+  return { ok: false, manualCancelRequired: true, stripeSubId: oldStripeSubId, blocker };
+}
+
+/**
  * Pure core processor for Whop webhook events (exported for unit tests).
  */
-export async function processWhopWebhookEvent(pool, payload = {}, { eventId, rawBodyStr = '' } = {}) {
+export async function processWhopWebhookEvent(pool, payload = {}, { eventId, rawBodyStr = '', cancelStripeSubscription = null } = {}) {
   const action = String(payload?.action || payload?.type || '').toLowerCase();
   const data = payload?.data || payload || {};
   const finalEventId = String(
@@ -829,6 +1053,18 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
         `UPDATE user_billing SET addon_credits = addon_credits + $1, whop_user_email = $2, updated_at = NOW() WHERE user_id = $3`,
         [matchedPack.credits, email || user.email || '', user.id]
       );
+      emitNotificationSafely(pool, {
+        userId: user.id,
+        category: 'billing',
+        eventType: 'billing.credits_added',
+        title: `+${matchedPack.credits.toLocaleString('en-US')} AI credits added`,
+        body: 'Credit pack added to your balance via Whop.',
+        deepLinkTab: 'payments',
+        deepLinkEntityType: 'billing',
+        deepLinkEntityId: user.id,
+        severity: 'success',
+        dedupeKey: `ev:bill_whop_pack:${finalEventId}`,
+      });
       await finishWebhookEvent(pool, {
         provider: 'whop',
         eventId: finalEventId,
@@ -854,6 +1090,18 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
         status: 'processed',
         userId: user.id,
         summary: { action, status: 'inactive' },
+      });
+      emitNotificationSafely(pool, {
+        userId: user.id,
+        category: 'billing',
+        eventType: 'billing.subscription_inactive',
+        title: 'Whop subscription ended',
+        body: 'Renew in Payments to restore Pro & AI Outreach access.',
+        deepLinkTab: 'payments',
+        deepLinkEntityType: 'billing',
+        deepLinkEntityId: user.id,
+        severity: 'warning',
+        dedupeKey: `ev:bill_whop_inact:${finalEventId}`,
       });
       return { ok: true, status: 'inactive' };
     }
@@ -894,6 +1142,15 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
       [matchedPlan.id, matchedPlan.monthlyCredits, periodEndIso, membershipId, email, user.id]
     );
 
+    // Safe Stripe -> Whop migration guard: cancel any lingering Stripe sub once Whop activates (no double charge!)
+    let migrationResult = null;
+    if (membershipId) {
+      migrationResult = await finalizeStripeToWhopMigration(pool, user.id, {
+        whopMembershipId: membershipId,
+        cancelStripeSubscription,
+      });
+    }
+
     // Mirror Whop-native affiliate commission for visibility/reconciliation (payout_owner = 'whop' prevents double pay!)
     const grossForCommission = grossCents > 0 ? grossCents : Math.round(matchedPlan.priceMonthly * 100);
     const shouldAccrue =
@@ -918,9 +1175,27 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
       eventId: finalEventId,
       status: 'processed',
       userId: user.id,
-      summary: { action, planId: matchedPlan.id, membershipId, commissionResult: commissionResult?.ok ? 'recorded' : commissionResult?.skipped || 'none' },
+      summary: {
+        action,
+        planId: matchedPlan.id,
+        membershipId,
+        migrationResult,
+        commissionResult: commissionResult?.ok ? 'recorded' : commissionResult?.skipped || 'none',
+      },
     });
-    return { ok: true, plan: matchedPlan.id };
+    emitNotificationSafely(pool, {
+      userId: user.id,
+      category: 'billing',
+      eventType: 'billing.subscription_active',
+      title: `Whop plan active: ${matchedPlan.name}`,
+      body: `${matchedPlan.monthlyCredits.toLocaleString('en-US')} monthly AI credits ready to use.`,
+      deepLinkTab: 'payments',
+      deepLinkEntityType: 'billing',
+      deepLinkEntityId: user.id,
+      severity: 'success',
+      dedupeKey: `ev:bill_whop_act:${finalEventId}`,
+    });
+    return { ok: true, plan: matchedPlan.id, migration: migrationResult };
   } catch (err) {
     await finishWebhookEvent(pool, {
       provider: 'whop',
@@ -1016,6 +1291,20 @@ export async function processStripeWebhookEvent(pool, event = {}) {
           );
         }
         if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId, summary: { type, credited: credits, kind: 'credit_pack' } });
+        if (credits > 0) {
+          emitNotificationSafely(pool, {
+            userId,
+            category: 'billing',
+            eventType: 'billing.credits_added',
+            title: `+${credits.toLocaleString('en-US')} AI credits added`,
+            body: 'Stripe credit pack top-up applied to your balance.',
+            deepLinkTab: 'payments',
+            deepLinkEntityType: 'billing',
+            deepLinkEntityId: userId,
+            severity: 'success',
+            dedupeKey: eventId ? `ev:bill_str_pack:${eventId}` : null,
+          });
+        }
         return { received: true, credited: credits };
       }
 
@@ -1036,6 +1325,18 @@ export async function processStripeWebhookEvent(pool, event = {}) {
           [plan.id, plan.monthlyCredits, customerId, subId, userId]
         );
         if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId, summary: { type, planId: plan.id } });
+        emitNotificationSafely(pool, {
+          userId,
+          category: 'billing',
+          eventType: 'billing.subscription_active',
+          title: `Plan active: ${plan.name}`,
+          body: `${plan.monthlyCredits.toLocaleString('en-US')} monthly AI credits ready to use.`,
+          deepLinkTab: 'payments',
+          deepLinkEntityType: 'billing',
+          deepLinkEntityId: userId,
+          severity: 'success',
+          dedupeKey: eventId ? `ev:bill_str_act:${eventId}` : null,
+        });
         return { received: true, plan: plan.id };
       }
     }
@@ -1058,8 +1359,8 @@ export async function processStripeWebhookEvent(pool, event = {}) {
                cycle_started_at = NOW(),
                cycle_ends_at = $3::timestamptz,
                updated_at = NOW()
-           WHERE (stripe_subscription_id = $1 AND $1 <> '')
-              OR (stripe_customer_id = $2 AND $2 <> '')
+           WHERE ((stripe_subscription_id = $1 AND $1 <> '')
+              OR (stripe_customer_id = $2 AND $2 <> '' AND COALESCE(whop_membership_id, '') = ''))
            RETURNING user_id, plan_id`,
           [subId, customerId, periodEndIso]
         );
@@ -1081,6 +1382,20 @@ export async function processStripeWebhookEvent(pool, event = {}) {
       }
 
       if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId: matchedUser?.user_id || null, summary: { type, invoiceId, amountPaid } });
+      if (matchedUser?.user_id && amountPaid > 0) {
+        emitNotificationSafely(pool, {
+          userId: matchedUser.user_id,
+          category: 'billing',
+          eventType: 'billing.invoice_paid',
+          title: `Subscription renewed ($${(amountPaid / 100).toFixed(2)})`,
+          body: 'Monthly AI credits have been reset for your new cycle.',
+          deepLinkTab: 'payments',
+          deepLinkEntityType: 'billing',
+          deepLinkEntityId: matchedUser.user_id,
+          severity: 'success',
+          dedupeKey: eventId ? `ev:bill_str_inv:${eventId}` : null,
+        });
+      }
       return { received: true };
     }
 
@@ -1088,12 +1403,29 @@ export async function processStripeWebhookEvent(pool, event = {}) {
       const subId = String(obj.subscription || '').trim();
       const customerId = String(obj.customer || '').trim();
       if (subId || customerId) {
-        await pool.query(
+        // Never deactivate a user who has already migrated to an active Whop membership!
+        const failUpd = await pool.query(
           `UPDATE user_billing SET status = 'inactive', updated_at = NOW()
-           WHERE (stripe_subscription_id = $1 AND $1 <> '')
-              OR (stripe_customer_id = $2 AND $2 <> '')`,
+           WHERE ((stripe_subscription_id = $1 AND $1 <> '')
+              OR (stripe_customer_id = $2 AND $2 <> ''))
+             AND COALESCE(whop_membership_id, '') = ''
+           RETURNING user_id`,
           [subId, customerId]
         );
+        if (failUpd.rows[0]?.user_id) {
+          emitNotificationSafely(pool, {
+            userId: failUpd.rows[0].user_id,
+            category: 'billing',
+            eventType: 'billing.payment_failed',
+            title: 'Subscription payment failed',
+            body: 'Update your payment method in Payments to avoid interruption.',
+            deepLinkTab: 'payments',
+            deepLinkEntityType: 'billing',
+            deepLinkEntityId: failUpd.rows[0].user_id,
+            severity: 'danger',
+            dedupeKey: eventId ? `ev:bill_str_fail:${eventId}` : null,
+          });
+        }
       }
       if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', summary: { type, invoiceId: obj.id } });
       return { received: true, status: 'payment_failed' };
@@ -1117,11 +1449,12 @@ export async function processStripeWebhookEvent(pool, event = {}) {
         isDispute,
       });
 
-      // Full refund disables active subscription billing status
+      // Full refund disables active subscription billing status (unless user migrated to Whop)
       const fullRefund = !isDispute && Number(obj.amount_refunded || 0) >= Number(obj.amount || 0) && Number(obj.amount || 0) > 0;
       if (fullRefund && customerId) {
         await pool.query(
-          `UPDATE user_billing SET status = 'inactive', updated_at = NOW() WHERE stripe_customer_id = $1`,
+          `UPDATE user_billing SET status = 'inactive', updated_at = NOW()
+           WHERE stripe_customer_id = $1 AND COALESCE(whop_membership_id, '') = ''`,
           [customerId]
         );
       }
@@ -1134,14 +1467,37 @@ export async function processStripeWebhookEvent(pool, event = {}) {
       const subId = String(obj.id || '').trim();
       const st = String(obj.status || '').toLowerCase();
       const active = type === 'customer.subscription.updated' && (st === 'active' || st === 'trialing');
+      const cancelAtPeriodEnd = type === 'customer.subscription.updated' ? Boolean(obj.cancel_at_period_end) : false;
       if (subId) {
+        // Migration safety: if user already migrated to Whop, clear the old Stripe sub without revoking Whop access!
+        const checkQ = await pool.query(
+          `SELECT user_id, status, whop_membership_id FROM user_billing WHERE stripe_subscription_id = $1 LIMIT 1`,
+          [subId]
+        );
+        const existingRow = checkQ.rows[0];
+        const hasActiveWhop = existingRow && existingRow.status === 'active' && String(existingRow.whop_membership_id || '').trim().length > 0;
+        if (hasActiveWhop && !active) {
+          await pool.query(
+            `UPDATE user_billing
+             SET stripe_subscription_id = '',
+                 stripe_cancel_at_period_end = FALSE,
+                 updated_at = NOW()
+             WHERE stripe_subscription_id = $1`,
+            [subId]
+          );
+          if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId: existingRow.user_id, summary: { type, skipped: 'preserved_whop_subscription' } });
+          return { received: true, preservedWhop: true, status: 'active' };
+        }
+
         const upd = await pool.query(
           `UPDATE user_billing
            SET status = $1,
+               stripe_cancel_at_period_end = $3,
+               stripe_subscription_id = CASE WHEN $4 = 'customer.subscription.deleted' THEN '' ELSE stripe_subscription_id END,
                updated_at = NOW()
            WHERE stripe_subscription_id = $2
            RETURNING user_id`,
-          [active ? 'active' : 'inactive', subId]
+          [active ? 'active' : 'inactive', subId, cancelAtPeriodEnd, type]
         );
         if (!active && upd.rows[0]?.user_id) {
           await pool.query(
@@ -1150,8 +1506,8 @@ export async function processStripeWebhookEvent(pool, event = {}) {
           );
         }
       }
-      if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', summary: { type, status: active ? 'active' : 'inactive' } });
-      return { received: true, status: active ? 'active' : 'inactive' };
+      if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', summary: { type, status: active ? 'active' : 'inactive', cancelAtPeriodEnd } });
+      return { received: true, status: active ? 'active' : 'inactive', cancelAtPeriodEnd };
     }
 
     if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'ignored', summary: { type } });

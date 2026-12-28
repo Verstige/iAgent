@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { emitNotificationSafely } from './notifications.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -15,13 +16,99 @@ export const AFFILIATE_PROGRAM_TERMS = {
   creditPacksEligible: false,
   holdDays: HOLD_DAYS,
   minPayoutUsd: MIN_PAYOUT_CENTS / 100,
-  payoutCadence: 'Monthly (after 30-day hold period)',
-  payoutOwners: 'Whop-native referrals are paid directly by Whop (crypto withdrawals available where supported). Stripe and manual referrals are tracked and paid by iAgent.',
+  payoutCadence: 'Monthly via Whop (after Whop withdrawal hold period)',
+  payoutOwners: 'Affiliates must opt in and run their iAgent subscription through Whop (not Stripe) so attribution and payouts stay in one place. Credit top-ups remain Stripe for everyone. Whop handles all payout details and transfers directly via its processor (bank account, ACH, or crypto where supported) — iAgent collects no payout details.',
   attributionNote: 'Proposed 30-day referral window, locked at first paid subscription. Final Whop cookie window and cross-device rules should be verified in your Whop dashboard before advertising publicly.',
   selfReferralRule: 'Self-referrals are strictly prohibited, including duplicate accounts, matching emails/aliases, phone numbers, or related billing entities. Shared agency IPs trigger manual review rather than automatic rejection.',
   agencyOverridesNote: 'No multilevel downline overrides at launch. Rewards apply strictly to paid iAgent software subscriptions—never to insurance premiums, policy sales, or recruiting.',
-  taxAndDisclosure: 'Affiliates must disclose compensation clearly near links (FTC endorsement guidelines). Form 1099-NEC / W-9 or W-8 documentation may be required prior to payouts.',
+  taxAndDisclosure: 'Affiliates must disclose compensation clearly near links (FTC endorsement guidelines). Whop collects identity verification (KYC) and tax forms (W-9 / W-8) directly through its processor before payouts.',
 };
+
+/**
+ * Pure payment routing helper — single source of truth across server & tests.
+ * - Credit top-ups ALWAYS route through Stripe for everyone.
+ * - Subscriptions route through Whop ONLY for opted-in affiliates; everyone else uses Stripe.
+ */
+export function resolveBillingProvider({ kind = 'subscription', affiliateOptedIn = false } = {}) {
+  if (kind === 'credit_pack' || kind === 'top_up') {
+    return 'stripe';
+  }
+  return affiliateOptedIn ? 'whop' : 'stripe';
+}
+
+export function getWhopPayoutsUrl(env = process.env) {
+  const configured = String(env.WHOP_DASHBOARD_PAYOUTS_URL || '').trim();
+  if (configured.startsWith('https://')) return configured;
+  return 'https://whop.com/dashboard/balances';
+}
+
+export async function getAffiliateRoutingState(pool, userId) {
+  if (!pool || !userId) {
+    return {
+      optedIn: false,
+      status: 'not_opted_in',
+      optedInAt: null,
+      migration: {
+        status: 'none',
+        targetPlanId: '',
+        requestedAt: null,
+        effectiveAt: null,
+        stripeSubId: '',
+        blocker: '',
+      },
+    };
+  }
+  const q = await pool.query(
+    `SELECT opted_in, opted_in_at, status, migration_status, migration_target_plan_id,
+            migration_requested_at, migration_effective_at, migration_stripe_sub_id, migration_blocker
+     FROM affiliate_profiles
+     WHERE user_id = $1
+     LIMIT 1`,
+    [userId]
+  );
+  if (q.rowCount === 0) {
+    return {
+      optedIn: false,
+      status: 'not_opted_in',
+      optedInAt: null,
+      migration: {
+        status: 'none',
+        targetPlanId: '',
+        requestedAt: null,
+        effectiveAt: null,
+        stripeSubId: '',
+        blocker: '',
+      },
+    };
+  }
+  const r = q.rows[0];
+  return {
+    optedIn: Boolean(r.opted_in),
+    status: r.opted_in ? (r.status || 'active') : 'not_opted_in',
+    optedInAt: r.opted_in_at || null,
+    migration: {
+      status: r.migration_status || 'none',
+      targetPlanId: r.migration_target_plan_id || '',
+      requestedAt: r.migration_requested_at || null,
+      effectiveAt: r.migration_effective_at || null,
+      stripeSubId: r.migration_stripe_sub_id || '',
+      blocker: r.migration_blocker || '',
+    },
+  };
+}
+
+export async function markStripeToWhopMigrationResult(pool, userId, { status, blocker = '', effectiveAt = null }) {
+  if (!pool || !userId) return;
+  await pool.query(
+    `UPDATE affiliate_profiles
+     SET migration_status = $1,
+         migration_blocker = $2,
+         migration_effective_at = COALESCE($3::timestamptz, migration_effective_at),
+         updated_at = NOW()
+     WHERE user_id = $4`,
+    [String(status || 'none'), String(blocker || '').slice(0, 600), effectiveAt || null, userId]
+  );
+}
 
 export function normalizeEmail(email) {
   const clean = String(email || '').trim().toLowerCase();
@@ -386,6 +473,15 @@ export async function initAffiliateSchema(pool) {
       click_count INTEGER NOT NULL DEFAULT 0,
       last_clicked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS opted_in BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS opted_in_at TIMESTAMPTZ;
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS migration_status TEXT NOT NULL DEFAULT 'none';
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS migration_target_plan_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS migration_requested_at TIMESTAMPTZ;
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS migration_effective_at TIMESTAMPTZ;
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS migration_stripe_sub_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE affiliate_profiles ADD COLUMN IF NOT EXISTS migration_blocker TEXT NOT NULL DEFAULT '';
   `);
 }
 
@@ -429,14 +525,15 @@ export async function ensureAffiliateProfile(pool, user) {
     code = makeReferralCode(user.name);
   }
 
+  const defaultOptedIn = Boolean(user.affiliateOnly || user.affiliate_only);
   const inserted = await pool.query(
     `
-    INSERT INTO affiliate_profiles (user_id, referral_code, commission_rate, tier, status)
-    VALUES ($1, $2, $3, 'standard', 'active')
+    INSERT INTO affiliate_profiles (user_id, referral_code, commission_rate, tier, status, opted_in, opted_in_at)
+    VALUES ($1, $2, $3, 'standard', 'active', $4, CASE WHEN $4 THEN NOW() ELSE NULL END)
     ON CONFLICT (user_id) DO UPDATE SET updated_at = affiliate_profiles.updated_at
     RETURNING *
     `,
-    [user.id, code, DEFAULT_COMMISSION_RATE]
+    [user.id, code, DEFAULT_COMMISSION_RATE, defaultOptedIn]
   );
   return inserted.rows[0];
 }
@@ -474,7 +571,7 @@ export async function findAffiliateByCode(pool, rawCode) {
   let q = await pool.query(
     `
     SELECT u.id, u.name, u.email, u.phone, u.agency_name, u.invite_code, u.active,
-           p.referral_code, p.status AS affiliate_status, p.commission_rate, p.whop_username, p.whop_referral_url
+           p.referral_code, p.status AS affiliate_status, p.opted_in, p.commission_rate, p.whop_username, p.whop_referral_url
     FROM affiliate_profiles p
     JOIN users u ON u.id = p.user_id
     WHERE UPPER(p.referral_code) = $1
@@ -504,6 +601,7 @@ export async function findAffiliateByCode(pool, rawCode) {
     ...userRow,
     referral_code: profile.referral_code,
     affiliate_status: profile.status,
+    opted_in: Boolean(profile.opted_in),
     commission_rate: profile.commission_rate,
     whop_username: profile.whop_username,
     whop_referral_url: profile.whop_referral_url,
@@ -512,12 +610,15 @@ export async function findAffiliateByCode(pool, rawCode) {
 
 /**
  * Attribute a newly signed-up user to an affiliate code.
- * Enforces self-referral fraud guards and suspended-affiliate check server-side.
+ * Enforces opt-in requirement, self-referral fraud guards, and suspended-affiliate check server-side.
  */
 export async function attributeSignupReferral(pool, { referredUser, referralCode, signupIp = '', source = 'link' }) {
   if (!pool || !referredUser?.id || !referralCode) return { ok: false, skipped: 'missing_params' };
   const aff = await findAffiliateByCode(pool, referralCode);
   if (!aff) return { ok: false, skipped: 'code_not_found' };
+  if (!aff.opted_in) {
+    return { ok: false, skipped: 'affiliate_not_opted_in' };
+  }
   if (aff.affiliate_status === 'suspended' || aff.active === false) {
     return { ok: false, skipped: 'affiliate_suspended' };
   }
@@ -552,6 +653,20 @@ export async function attributeSignupReferral(pool, { referredUser, referralCode
     ]
   );
   if (inserted.rowCount === 0) return { ok: false, skipped: 'already_attributed' };
+  if (!check.blocked) {
+    emitNotificationSafely(pool, {
+      userId: aff.id,
+      category: 'affiliates',
+      eventType: 'affiliate.new_referral',
+      title: `New affiliate referral!`,
+      body: `${referredUser.name || referredUser.email || 'A new user'} signed up with your referral link.`,
+      deepLinkTab: 'affiliates',
+      deepLinkEntityType: 'referral',
+      deepLinkEntityId: inserted.rows[0].id,
+      severity: 'success',
+      dedupeKey: `ev:aff_ref:${inserted.rows[0].id}`,
+    });
+  }
   return { ok: !check.blocked, blocked: check.blocked, fraudFlag: check.flag, referral: inserted.rows[0] };
 }
 
@@ -590,7 +705,7 @@ export async function recordAffiliateCommissionFromPayment(pool, {
            au.email AS aff_email, au.phone AS aff_phone, au.active AS aff_active,
            ru.email AS ref_email, ru.phone AS ref_phone,
            ab.stripe_customer_id AS aff_stripe_cid, ab.whop_membership_id AS aff_whop_mid,
-           p.commission_rate, p.status AS aff_status
+           p.commission_rate, p.status AS aff_status, p.opted_in AS aff_opted_in
     FROM affiliate_referrals r
     JOIN users au ON au.id = r.affiliate_user_id
     JOIN users ru ON ru.id = r.referred_user_id
@@ -607,6 +722,9 @@ export async function recordAffiliateCommissionFromPayment(pool, {
 
   if (ref.status === 'blocked_self_referral') {
     return { ok: false, skipped: 'blocked_self_referral' };
+  }
+  if (!ref.aff_opted_in) {
+    return { ok: false, skipped: 'affiliate_not_opted_in' };
   }
   if (ref.aff_status === 'suspended' || ref.aff_active === false) {
     return { ok: false, skipped: 'affiliate_suspended' };
@@ -680,6 +798,19 @@ export async function recordAffiliateCommissionFromPayment(pool, {
     `,
     [provider, String(planId || ''), ref.id]
   );
+
+  emitNotificationSafely(pool, {
+    userId: ref.affiliate_user_id,
+    category: 'affiliates',
+    eventType: 'affiliate.commission_recorded',
+    title: `Commission earned: $${(commissionCents / 100).toFixed(2)}`,
+    body: `${String(provider).toUpperCase()}${planId ? ` · ${planId} plan` : ''} (pending ${HOLD_DAYS}-day hold)`,
+    deepLinkTab: 'affiliates',
+    deepLinkEntityType: 'commission',
+    deepLinkEntityId: inserted.rows[0].id,
+    severity: 'success',
+    dedupeKey: `ev:aff_comm:${inserted.rows[0].id}`,
+  });
 
   return { ok: true, commission: inserted.rows[0] };
 }
@@ -771,6 +902,19 @@ export async function reconcileAffiliateRefundOrDispute(pool, {
         [comm.referral_id]
       );
     }
+
+    emitNotificationSafely(pool, {
+      userId: comm.affiliate_user_id,
+      category: 'affiliates',
+      eventType: isDispute ? 'affiliate.commission_disputed' : 'affiliate.commission_reversed',
+      title: isDispute ? 'Commission under dispute' : 'Commission reversed',
+      body: `$${(Math.abs(comm.amount_cents) / 100).toFixed(2)} · ${reason}`,
+      deepLinkTab: 'affiliates',
+      deepLinkEntityType: 'commission',
+      deepLinkEntityId: comm.id,
+      severity: 'warning',
+      dedupeKey: `ev:aff_rev:${eventId}:${comm.id}`,
+    });
   }
 
   return { ok: true, reversed, recoveryCreated };
@@ -823,12 +967,20 @@ function formatProfileRow(r) {
     commissionRate: Number(r.commission_rate ?? DEFAULT_COMMISSION_RATE),
     tier: r.tier || 'standard',
     status: r.status || 'active',
+    optedIn: Boolean(r.opted_in),
+    optedInAt: r.opted_in_at || null,
+    migrationStatus: r.migration_status || 'none',
+    migrationTargetPlanId: r.migration_target_plan_id || '',
+    migrationRequestedAt: r.migration_requested_at || null,
+    migrationEffectiveAt: r.migration_effective_at || null,
+    migrationStripeSubId: r.migration_stripe_sub_id || '',
+    migrationBlocker: r.migration_blocker || '',
     suspendReason: r.suspend_reason || '',
     whopUsername: r.whop_username || '',
     whopAffiliateId: r.whop_affiliate_id || '',
     whopReferralUrl: r.whop_referral_url || '',
-    payoutMethod: r.payout_method || 'whop',
-    payoutDestination: r.payout_destination || '',
+    payoutMethod: 'whop',
+    payoutDestination: '',
     payoutDestinationUpdatedAt: r.payout_destination_updated_at,
     taxFormStatus: r.tax_form_status || 'not_submitted',
     adminNotes: r.admin_notes || '',
@@ -844,16 +996,65 @@ function maskEmail(email) {
   return `${s.slice(0, 2)}***${s.slice(at)}`;
 }
 
-export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit) {
+export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin, authRateLimit, billingActions = {}) {
   const limit = authRateLimit || ((_req, _res, next) => next());
 
-  // Public non-PII referral click tracking & preview
+  const getUserBillingSummary = async (userId) => {
+    try {
+      const bq = await pool.query(
+        `SELECT plan_id, status, monthly_credits, credits_used, addon_credits, cycle_ends_at,
+                stripe_customer_id, stripe_subscription_id, stripe_cancel_at_period_end,
+                whop_membership_id
+         FROM user_billing
+         WHERE user_id = $1
+         LIMIT 1`,
+        [userId]
+      );
+      const b = bq.rows[0];
+      if (!b) {
+        return {
+          planId: 'starter',
+          status: 'inactive',
+          cycleEndsAt: null,
+          addonCredits: 0,
+          hasActiveStripeSubscription: false,
+          hasActiveWhopMembership: false,
+          stripeCancelAtPeriodEnd: false,
+        };
+      }
+      const hasStripeSub = b.status === 'active' && String(b.stripe_subscription_id || '').trim().length > 0;
+      const hasWhopMem = b.status === 'active' && String(b.whop_membership_id || '').trim().length > 0;
+      return {
+        planId: b.plan_id || 'starter',
+        status: b.status || 'inactive',
+        cycleEndsAt: b.cycle_ends_at || null,
+        addonCredits: Number(b.addon_credits || 0),
+        stripeSubscriptionId: hasStripeSub ? String(b.stripe_subscription_id) : '',
+        whopMembershipId: hasWhopMem ? String(b.whop_membership_id) : '',
+        hasActiveStripeSubscription: hasStripeSub,
+        hasActiveWhopMembership: hasWhopMem,
+        stripeCancelAtPeriodEnd: Boolean(b.stripe_cancel_at_period_end),
+      };
+    } catch {
+      return {
+        planId: 'starter',
+        status: 'inactive',
+        cycleEndsAt: null,
+        addonCredits: 0,
+        hasActiveStripeSubscription: false,
+        hasActiveWhopMembership: false,
+        stripeCancelAtPeriodEnd: false,
+      };
+    }
+  };
+
+  // Public non-PII referral click tracking & preview (requires opted-in active affiliate)
   app.get('/api/affiliates/ref/:code', limit, requireDb, async (req, res) => {
     try {
       const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
       if (!code || code.length < 3) return res.status(400).json({ error: 'Invalid referral code.' });
       const aff = await findAffiliateByCode(pool, code);
-      if (!aff || aff.affiliate_status === 'suspended' || aff.active === false) {
+      if (!aff || !aff.opted_in || aff.affiliate_status === 'suspended' || aff.active === false) {
         return res.status(404).json({ error: 'Referral code not found.' });
       }
       await pool.query(
@@ -880,6 +1081,7 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
   app.get('/api/affiliates/me', requireDb, requireAuth, async (req, res) => {
     try {
       const profileRow = await ensureAffiliateProfile(pool, req.user);
+      const billingSummary = await getUserBillingSummary(req.user.id);
       const [clicksQ, referralsQ, commissionsQ, payoutsQ] = await Promise.all([
         pool.query('SELECT click_count FROM affiliate_clicks WHERE referral_code = $1', [profileRow.referral_code]),
         pool.query(
@@ -985,6 +1187,16 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
         baseUrl: getAppBaseUrl(req),
       });
 
+      const optedIn = Boolean(profileRow.opted_in);
+      const subscriptionProvider = resolveBillingProvider({ kind: 'subscription', affiliateOptedIn: optedIn });
+      const whopPayoutsUrl = getWhopPayoutsUrl();
+      const whopPlanEnvUrls = {
+        starter: String(process.env.WHOP_PLAN_STARTER_URL || '').trim(),
+        growth: String(process.env.WHOP_PLAN_GROWTH_URL || '').trim(),
+        pro: String(process.env.WHOP_PLAN_PRO_URL || '').trim(),
+        agency: String(process.env.WHOP_PLAN_AGENCY_URL || '').trim(),
+      };
+
       return res.json({
         profile: formatProfileRow(profileRow),
         links,
@@ -1000,6 +1212,20 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
         payouts,
         terms: AFFILIATE_PROGRAM_TERMS,
         whopStatus: getWhopIntegrationStatus(),
+        whopPayoutsUrl,
+        payoutCollectionOwner: 'whop',
+        billingRouting: {
+          subscriptionProvider,
+          topUpProvider: resolveBillingProvider({ kind: 'credit_pack', affiliateOptedIn: optedIn }),
+          hasActiveStripeSubscription: billingSummary.hasActiveStripeSubscription,
+          hasActiveWhopMembership: billingSummary.hasActiveWhopMembership,
+          stripeCancelAtPeriodEnd: billingSummary.stripeCancelAtPeriodEnd,
+          currentPlanId: billingSummary.planId,
+          billingStatus: billingSummary.status,
+          cycleEndsAt: billingSummary.cycleEndsAt,
+          addonCredits: billingSummary.addonCredits,
+          whopPlanUrls: optedIn ? whopPlanEnvUrls : { starter: '', growth: '', pro: '', agency: '' },
+        },
       });
     } catch (err) {
       console.error('[affiliates/me]', err);
@@ -1007,39 +1233,336 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
     }
   });
 
-  // Self-serve payout preferences (Whop username or payout address/method; never triggers auto-pay)
+  // Explicit Affiliate Opt-In (routes future subscriptions to Whop; handles active Stripe migration safely)
+  app.post('/api/affiliates/opt-in', requireDb, requireAuth, async (req, res) => {
+    try {
+      const acceptTerms = Boolean(req.body?.acceptTerms);
+      if (!acceptTerms) {
+        return res.status(400).json({ error: 'Please confirm you accept the affiliate program terms and Whop subscription requirement.' });
+      }
+      const profile = await ensureAffiliateProfile(pool, req.user);
+      const billingSummary = await getUserBillingSummary(req.user.id);
+      const whopPayoutsUrl = getWhopPayoutsUrl();
+
+      // Already opted in? Return current state idempotently
+      if (profile.opted_in) {
+        return res.json({
+          ok: true,
+          alreadyOptedIn: true,
+          profile: formatProfileRow(profile),
+          whopPayoutsUrl,
+        });
+      }
+
+      // If no active Stripe subscription (free, inactive, or already on Whop), activate directly
+      if (!billingSummary.hasActiveStripeSubscription || billingSummary.hasActiveWhopMembership) {
+        const upd = await pool.query(
+          `UPDATE affiliate_profiles
+           SET opted_in = TRUE,
+               opted_in_at = NOW(),
+               status = CASE WHEN status = 'suspended' THEN status ELSE 'active' END,
+               migration_status = 'none',
+               migration_blocker = '',
+               updated_at = NOW()
+           WHERE user_id = $1
+           RETURNING *`,
+          [req.user.id]
+        );
+        await logAffiliateAudit(pool, {
+          actor: req.user,
+          targetUserId: req.user.id,
+          action: 'affiliate_opted_in',
+          entityType: 'affiliate_profile',
+          entityId: req.user.id,
+          before: { optedIn: false },
+          after: { optedIn: true, subscriptionProvider: 'whop' },
+          reason: 'User activated affiliate status (no active Stripe subscription to migrate)',
+        });
+        return res.json({
+          ok: true,
+          profile: formatProfileRow(upd.rows[0]),
+          migration: null,
+          whopPayoutsUrl,
+        });
+      }
+
+      // Active Stripe subscription detected — require explicit safe migration mode!
+      const mode = String(req.body?.migrationMode || '').trim();
+      if (mode !== 'at_renewal' && mode !== 'immediate') {
+        return res.status(409).json({
+          error: 'Active Stripe subscription detected. Choose whether to switch to Whop at renewal (recommended) or immediately once Whop confirms checkout.',
+          code: 'migration_required',
+          currentPlanId: billingSummary.planId,
+          cycleEndsAt: billingSummary.cycleEndsAt,
+          addonCredits: billingSummary.addonCredits,
+        });
+      }
+
+      const validPlanIds = ['starter', 'growth', 'pro', 'agency'];
+      const targetPlanId = validPlanIds.includes(req.body?.targetPlanId)
+        ? req.body.targetPlanId
+        : (validPlanIds.includes(billingSummary.planId) ? billingSummary.planId : 'starter');
+      const whopPlanUrlEnv = `WHOP_PLAN_${targetPlanId.toUpperCase()}_URL`;
+      const whopCheckoutUrl = String(process.env[whopPlanUrlEnv] || '').trim();
+      const hasWebhookSecret = Boolean(String(process.env.WHOP_WEBHOOK_SECRET || '').trim());
+
+      const blockers = [];
+      const warnings = [];
+      if (!whopCheckoutUrl) {
+        blockers.push(`Missing ${whopPlanUrlEnv} — Whop checkout link for the ${targetPlanId} plan is not configured yet.`);
+      }
+      if (!hasWebhookSecret) {
+        warnings.push('WHOP_WEBHOOK_SECRET is not configured yet — automated cancellation of Stripe on Whop activation will need manual verification until set.');
+      }
+
+      if (mode === 'at_renewal') {
+        const scheduler = billingActions?.scheduleStripeCancelAtPeriodEnd;
+        const stripeResult = scheduler
+          ? await scheduler(billingSummary.stripeSubscriptionId)
+          : { ok: false, reason: 'stripe_not_configured', message: 'Stripe secret key (STRIPE_SECRET_KEY) is not configured on this server; cannot automatically schedule cancellation at renewal.' };
+
+        if (!stripeResult.ok) {
+          const fullBlockers = [stripeResult.message || `Could not schedule Stripe cancellation (${stripeResult.reason}).`, ...blockers];
+          await pool.query(
+            `UPDATE affiliate_profiles
+             SET migration_status = 'manual_cancel_required',
+                 migration_target_plan_id = $1,
+                 migration_stripe_sub_id = $2,
+                 migration_requested_at = NOW(),
+                 migration_blocker = $3,
+                 updated_at = NOW()
+             WHERE user_id = $4`,
+            [targetPlanId, billingSummary.stripeSubscriptionId, fullBlockers.join(' ').slice(0, 600), req.user.id]
+          );
+          await logAffiliateAudit(pool, {
+            actor: req.user,
+            targetUserId: req.user.id,
+            action: 'affiliate_migration_blocked',
+            entityType: 'affiliate_profile',
+            entityId: req.user.id,
+            after: { mode, targetPlanId, blockers: fullBlockers },
+            reason: 'Stripe-to-Whop migration blocked before safe automated cancellation',
+          });
+          return res.status(409).json({
+            ok: false,
+            blocked: true,
+            code: 'migration_blocker',
+            error: 'Safe automated Stripe cancellation could not be completed yet. Your existing Stripe subscription and credits remain untouched.',
+            blockers: fullBlockers,
+            warnings,
+          });
+        }
+
+        const effectiveAt = stripeResult.currentPeriodEndIso || billingSummary.cycleEndsAt || null;
+        await pool.query(
+          `UPDATE user_billing
+           SET stripe_cancel_at_period_end = TRUE,
+               cycle_ends_at = COALESCE($1::timestamptz, cycle_ends_at),
+               updated_at = NOW()
+           WHERE user_id = $2`,
+          [effectiveAt, req.user.id]
+        );
+        const upd = await pool.query(
+          `UPDATE affiliate_profiles
+           SET opted_in = TRUE,
+               opted_in_at = NOW(),
+               status = CASE WHEN status = 'suspended' THEN status ELSE 'active' END,
+               migration_status = 'scheduled_at_renewal',
+               migration_target_plan_id = $1,
+               migration_stripe_sub_id = $2,
+               migration_requested_at = NOW(),
+               migration_effective_at = $3::timestamptz,
+               migration_blocker = $4,
+               updated_at = NOW()
+           WHERE user_id = $5
+           RETURNING *`,
+          [targetPlanId, billingSummary.stripeSubscriptionId, effectiveAt, blockers.concat(warnings).join(' ').slice(0, 600), req.user.id]
+        );
+        await logAffiliateAudit(pool, {
+          actor: req.user,
+          targetUserId: req.user.id,
+          action: 'affiliate_migration_scheduled',
+          entityType: 'affiliate_profile',
+          entityId: req.user.id,
+          before: { optedIn: false, stripeSubId: billingSummary.stripeSubscriptionId },
+          after: { optedIn: true, mode: 'at_renewal', targetPlanId, effectiveAt },
+          reason: 'Scheduled Stripe cancel_at_period_end and opted into affiliate Whop billing',
+        });
+        return res.json({
+          ok: true,
+          profile: formatProfileRow(upd.rows[0]),
+          migration: {
+            mode: 'at_renewal',
+            status: 'scheduled_at_renewal',
+            targetPlanId,
+            effectiveAt,
+            whopCheckoutUrl: whopCheckoutUrl || null,
+            blockers,
+            warnings,
+          },
+          whopPayoutsUrl,
+        });
+      }
+
+      // Immediate mode: do NOT cancel Stripe before Whop confirms checkout (prevents accidental loss of access!)
+      if (blockers.length > 0) {
+        await pool.query(
+          `UPDATE affiliate_profiles
+           SET migration_status = 'manual_cancel_required',
+               migration_target_plan_id = $1,
+               migration_stripe_sub_id = $2,
+               migration_requested_at = NOW(),
+               migration_blocker = $3,
+               updated_at = NOW()
+           WHERE user_id = $4`,
+          [targetPlanId, billingSummary.stripeSubscriptionId, blockers.join(' ').slice(0, 600), req.user.id]
+        );
+        return res.status(409).json({
+          ok: false,
+          blocked: true,
+          code: 'migration_blocker',
+          error: 'Cannot start immediate Whop switch until the Whop plan checkout URL is configured. Your existing Stripe subscription and credits remain untouched.',
+          blockers,
+          warnings,
+        });
+      }
+
+      const upd = await pool.query(
+        `UPDATE affiliate_profiles
+         SET opted_in = TRUE,
+             opted_in_at = NOW(),
+             status = CASE WHEN status = 'suspended' THEN status ELSE 'active' END,
+             migration_status = 'pending_whop_checkout',
+             migration_target_plan_id = $1,
+             migration_stripe_sub_id = $2,
+             migration_requested_at = NOW(),
+             migration_blocker = $3,
+             updated_at = NOW()
+         WHERE user_id = $4
+         RETURNING *`,
+        [targetPlanId, billingSummary.stripeSubscriptionId, warnings.join(' ').slice(0, 600), req.user.id]
+      );
+      await logAffiliateAudit(pool, {
+        actor: req.user,
+        targetUserId: req.user.id,
+        action: 'affiliate_migration_staged_immediate',
+        entityType: 'affiliate_profile',
+        entityId: req.user.id,
+        before: { optedIn: false, stripeSubId: billingSummary.stripeSubscriptionId },
+        after: { optedIn: true, mode: 'immediate', targetPlanId },
+        reason: 'Staged immediate Stripe-to-Whop migration; Stripe stays active until Whop confirms payment',
+      });
+      return res.json({
+        ok: true,
+        profile: formatProfileRow(upd.rows[0]),
+        migration: {
+          mode: 'immediate',
+          status: 'pending_whop_checkout',
+          targetPlanId,
+          effectiveAt: null,
+          whopCheckoutUrl,
+          blockers: [],
+          warnings,
+        },
+        whopPayoutsUrl,
+      });
+    } catch (err) {
+      console.error('[affiliates/opt-in]', err);
+      return res.status(500).json({ error: 'Could not activate affiliate status.' });
+    }
+  });
+
+  // Cancel a pending/scheduled Stripe-to-Whop migration (only before Whop membership activates)
+  app.post('/api/affiliates/migration/cancel', requireDb, requireAuth, async (req, res) => {
+    try {
+      const profile = await ensureAffiliateProfile(pool, req.user);
+      const billingSummary = await getUserBillingSummary(req.user.id);
+      if (billingSummary.hasActiveWhopMembership) {
+        return res.status(409).json({
+          error: 'Your Whop membership is already active. Manage or cancel it in Whop.',
+          code: 'whop_already_active',
+        });
+      }
+
+      let stripeReverted = false;
+      if (billingSummary.hasActiveStripeSubscription && billingSummary.stripeCancelAtPeriodEnd) {
+        const reverter = billingActions?.revertStripeCancelAtPeriodEnd;
+        if (!reverter) {
+          return res.status(503).json({
+            error: 'Stripe is not configured on this server; cannot automatically resume your Stripe subscription. Open Stripe Billing Portal to resume.',
+            code: 'stripe_not_configured',
+          });
+        }
+        const result = await reverter(billingSummary.stripeSubscriptionId);
+        if (!result.ok) {
+          return res.status(502).json({
+            error: result.message || 'Could not revert Stripe cancellation.',
+            code: 'stripe_revert_failed',
+          });
+        }
+        stripeReverted = true;
+        await pool.query(
+          `UPDATE user_billing SET stripe_cancel_at_period_end = FALSE, updated_at = NOW() WHERE user_id = $1`,
+          [req.user.id]
+        );
+      }
+
+      const upd = await pool.query(
+        `UPDATE affiliate_profiles
+         SET opted_in = FALSE,
+             migration_status = 'canceled',
+             migration_blocker = '',
+             migration_effective_at = NULL,
+             updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING *`,
+        [req.user.id]
+      );
+      await logAffiliateAudit(pool, {
+        actor: req.user,
+        targetUserId: req.user.id,
+        action: 'affiliate_migration_canceled',
+        entityType: 'affiliate_profile',
+        entityId: req.user.id,
+        before: { optedIn: profile.opted_in, migrationStatus: profile.migration_status },
+        after: { optedIn: false, migrationStatus: 'canceled', stripeReverted },
+        reason: 'User canceled migration and returned to default Stripe billing',
+      });
+      return res.json({
+        ok: true,
+        stripeReverted,
+        profile: formatProfileRow(upd.rows[0]),
+      });
+    } catch (err) {
+      console.error('[affiliates/migration/cancel]', err);
+      return res.status(500).json({ error: 'Could not cancel migration.' });
+    }
+  });
+
+  // Self-serve Whop username update ONLY (iAgent collects NO payout/bank/tax details — Whop owns payouts & KYC/tax)
   app.patch('/api/affiliates/me/payout-settings', requireDb, requireAuth, async (req, res) => {
     try {
       const profile = await ensureAffiliateProfile(pool, req.user);
-      const allowedMethods = ['whop', 'crypto_usdc_base', 'crypto_usdc_solana', 'bank_ach', 'manual'];
-      const payoutMethod = allowedMethods.includes(req.body?.payoutMethod)
-        ? req.body.payoutMethod
-        : profile.payout_method;
-      const payoutDestination =
-        req.body?.payoutDestination !== undefined
-          ? String(req.body.payoutDestination).trim().slice(0, 200)
-          : profile.payout_destination;
       const whopUsername =
         req.body?.whopUsername !== undefined
           ? String(req.body.whopUsername).trim().replace(/^@/, '').slice(0, 80)
           : profile.whop_username;
 
-      const destChanged = payoutDestination !== profile.payout_destination || payoutMethod !== profile.payout_method;
       const updated = await pool.query(
         `
         UPDATE affiliate_profiles
-        SET payout_method = $1,
-            payout_destination = $2,
-            whop_username = $3,
-            payout_destination_updated_at = CASE WHEN $4 THEN NOW() ELSE payout_destination_updated_at END,
+        SET whop_username = $1,
             updated_at = NOW()
-        WHERE user_id = $5
+        WHERE user_id = $2
         RETURNING *
         `,
-        [payoutMethod, payoutDestination, whopUsername, destChanged, req.user.id]
+        [whopUsername, req.user.id]
       );
       return res.json({
         profile: formatProfileRow(updated.rows[0]),
+        payoutCollectionOwner: 'whop',
+        whopPayoutsUrl: getWhopPayoutsUrl(),
+        note: 'Whop collects tax forms and bank/payout details directly. iAgent only stores your Whop username for referral links.',
         links: buildReferralLinks({
           referralCode: updated.rows[0].referral_code,
           whopUsername: updated.rows[0].whop_username,
@@ -1049,7 +1572,7 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
       });
     } catch (err) {
       console.error('[affiliates/me/payout-settings]', err);
-      return res.status(500).json({ error: 'Could not update payout settings.' });
+      return res.status(500).json({ error: 'Could not update Whop username.' });
     }
   });
 
@@ -1063,7 +1586,8 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
       const [usersQ, refsQ, commsQ, paysQ, clicksQ, whLogQ] = await Promise.all([
         pool.query(`
           SELECT u.id, u.name, u.email, u.agency_name, u.role, u.active, u.affiliate_only, u.invite_code, u.created_at,
-                 p.referral_code, p.commission_rate, p.tier, p.status AS aff_status, p.suspend_reason,
+                 p.referral_code, p.commission_rate, p.tier, p.status AS aff_status, p.opted_in, p.opted_in_at,
+                 p.migration_status, p.migration_blocker, p.suspend_reason,
                  p.whop_username, p.whop_affiliate_id, p.whop_referral_url,
                  p.payout_method, p.payout_destination, p.tax_form_status, p.admin_notes
           FROM users u
@@ -1120,6 +1644,10 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
           commissionRate: Number(u.commission_rate ?? DEFAULT_COMMISSION_RATE),
           tier: u.tier || 'standard',
           status: u.aff_status || 'active',
+          optedIn: Boolean(u.opted_in),
+          optedInAt: u.opted_in_at || null,
+          migrationStatus: u.migration_status || 'none',
+          migrationBlocker: u.migration_blocker || '',
           suspendReason: u.suspend_reason || '',
           whopUsername: u.whop_username || '',
           whopAffiliateId: u.whop_affiliate_id || '',
@@ -1379,6 +1907,22 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
         after: { ...formatProfileRow(updated.rows[0]), affiliateOnly: typeof req.body?.affiliateOnly === 'boolean' ? req.body.affiliateOnly : Boolean(u.affiliate_only) },
         reason: reason || suspendReason || 'Admin updated affiliate member',
       });
+
+      if (status !== before.status || commissionRate !== Number(before.commission_rate)) {
+        emitNotificationSafely(pool, {
+          userId: targetId,
+          category: 'affiliates',
+          eventType: 'affiliate.status_changed',
+          title: status !== before.status
+            ? `Affiliate status: ${status}`
+            : `Commission rate updated to ${commissionRate}%`,
+          body: suspendReason || reason || 'Updated by program administrator.',
+          deepLinkTab: 'affiliates',
+          deepLinkEntityType: 'affiliate_profile',
+          deepLinkEntityId: targetId,
+          severity: status === 'suspended' ? 'warning' : 'success',
+        });
+      }
 
       return res.json({ profile: formatProfileRow(updated.rows[0]) });
     } catch (err) {
@@ -1683,6 +2227,19 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
         reason: reason || `Recorded ${method} payout ($${(amountCents / 100).toFixed(2)})`,
       });
 
+      emitNotificationSafely(pool, {
+        userId: affiliateUserId,
+        category: 'affiliates',
+        eventType: 'affiliate.payout_recorded',
+        title: `Affiliate payout ${status}: $${(amountCents / 100).toFixed(2)}`,
+        body: `Method: ${String(method).replace(/_/g, ' ')}`,
+        deepLinkTab: 'affiliates',
+        deepLinkEntityType: 'payout',
+        deepLinkEntityId: id,
+        severity: status === 'paid' || status === 'recorded' ? 'success' : 'info',
+        dedupeKey: `ev:aff_pay:${id}:${status}`,
+      });
+
       return res.status(201).json({ payout: created.rows[0] });
     } catch (err) {
       console.error('[affiliates/admin/payouts]', err);
@@ -1728,6 +2285,20 @@ export function mountAffiliates(app, pool, requireDb, requireAuth, requireAdmin,
         after: updated.rows[0],
         reason: reason || `Payout moved to ${status}`,
       });
+
+      if (status !== before.status) {
+        emitNotificationSafely(pool, {
+          userId: before.affiliate_user_id,
+          category: 'affiliates',
+          eventType: 'affiliate.payout_updated',
+          title: `Payout ${status}: $${((Number(before.amount_cents) || 0) / 100).toFixed(2)}`,
+          body: txHashOrRef ? `Ref: ${txHashOrRef}` : reason || 'Affiliate payout status updated.',
+          deepLinkTab: 'affiliates',
+          deepLinkEntityType: 'payout',
+          deepLinkEntityId: id,
+          severity: status === 'paid' || status === 'recorded' ? 'success' : status === 'voided' ? 'warning' : 'info',
+        });
+      }
 
       return res.json({ payout: updated.rows[0] });
     } catch (err) {

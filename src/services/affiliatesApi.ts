@@ -9,12 +9,42 @@ export type AffiliatePayoutMethod =
   | 'manual';
 export type AffiliateTaxStatus = 'not_submitted' | 'pending' | 'verified';
 
+export interface AffiliateMigrationState {
+  status: 'none' | 'scheduled_at_renewal' | 'pending_whop_checkout' | 'completed' | 'canceled' | 'manual_cancel_required';
+  targetPlanId: string;
+  requestedAt?: string | null;
+  effectiveAt?: string | null;
+  stripeSubId?: string;
+  blocker?: string;
+}
+
+export interface AffiliateBillingRouting {
+  subscriptionProvider: 'stripe' | 'whop';
+  topUpProvider: 'stripe';
+  hasActiveStripeSubscription: boolean;
+  hasActiveWhopMembership: boolean;
+  stripeCancelAtPeriodEnd: boolean;
+  currentPlanId: string;
+  billingStatus: string;
+  cycleEndsAt?: string | null;
+  addonCredits: number;
+  whopPlanUrls: Record<string, string>;
+}
+
 export interface AffiliateProfile {
   userId: string;
   referralCode: string;
   commissionRate: number;
   tier: AffiliateTier;
   status: AffiliateStatus;
+  optedIn: boolean;
+  optedInAt?: string | null;
+  migrationStatus?: AffiliateMigrationState['status'];
+  migrationTargetPlanId?: string;
+  migrationRequestedAt?: string | null;
+  migrationEffectiveAt?: string | null;
+  migrationStripeSubId?: string;
+  migrationBlocker?: string;
   suspendReason: string;
   whopUsername: string;
   whopAffiliateId: string;
@@ -157,6 +187,9 @@ export interface AffiliateMePayload {
   payouts: AffiliatePayoutRow[];
   terms: AffiliateProgramTerms;
   whopStatus: WhopIntegrationStatus;
+  whopPayoutsUrl?: string;
+  payoutCollectionOwner?: 'whop';
+  billingRouting?: AffiliateBillingRouting;
 }
 
 export interface AdminAffiliateMemberSummary {
@@ -171,6 +204,10 @@ export interface AdminAffiliateMemberSummary {
   commissionRate: number;
   tier: AffiliateTier;
   status: AffiliateStatus;
+  optedIn?: boolean;
+  optedInAt?: string | null;
+  migrationStatus?: string;
+  migrationBlocker?: string;
   suspendReason: string;
   whopUsername: string;
   whopAffiliateId: string;
@@ -302,12 +339,47 @@ export const affiliatesApi = {
   getMe() {
     return affRequest<AffiliateMePayload>('/api/affiliates/me');
   },
+  optIn(payload: {
+    acceptTerms: boolean;
+    migrationMode?: 'none' | 'at_renewal' | 'immediate';
+    targetPlanId?: string;
+  }) {
+    return affRequest<{
+      ok: boolean;
+      alreadyOptedIn?: boolean;
+      blocked?: boolean;
+      code?: string;
+      blockers?: string[];
+      warnings?: string[];
+      profile?: AffiliateProfile;
+      migration?: {
+        mode: 'at_renewal' | 'immediate';
+        status: string;
+        targetPlanId: string;
+        effectiveAt?: string | null;
+        whopCheckoutUrl?: string | null;
+        blockers: string[];
+        warnings: string[];
+      } | null;
+      whopPayoutsUrl?: string;
+    }>('/api/affiliates/opt-in', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  cancelMigration() {
+    return affRequest<{ ok: boolean; stripeReverted: boolean; profile: AffiliateProfile }>(
+      '/api/affiliates/migration/cancel',
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+  },
   updateMyPayoutSettings(payload: {
-    payoutMethod?: AffiliatePayoutMethod;
-    payoutDestination?: string;
     whopUsername?: string;
   }) {
-    return affRequest<{ profile: AffiliateProfile; links: AffiliateLinks }>(
+    return affRequest<{
+      profile: AffiliateProfile;
+      links: AffiliateLinks;
+      payoutCollectionOwner: 'whop';
+      whopPayoutsUrl: string;
+      note: string;
+    }>(
       '/api/affiliates/me/payout-settings',
       { method: 'PATCH', body: JSON.stringify(payload) }
     );
