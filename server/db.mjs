@@ -196,6 +196,7 @@ export function rowToUser(row) {
     defaultMode: row.default_mode || 'agent',
     isAdmin: Boolean(row.is_admin),
     isLeader: Boolean(row.is_leader || row.role === 'owner' || row.role === 'leader'),
+    affiliateOnly: Boolean(row.affiliate_only),
     onboardingCompleted: Boolean(row.onboarding_completed),
     onboardingCompletedAt: row.onboarding_completed_at
       ? new Date(row.onboarding_completed_at).toISOString()

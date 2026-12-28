@@ -394,6 +394,7 @@ export const api = {
     npn?: string;
     phone?: string;
     inviteCode?: string;
+    referralCode?: string;
   }): Promise<{ user: AuthUser }> {
     return request('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) });
   },

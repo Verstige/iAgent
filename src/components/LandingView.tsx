@@ -32,9 +32,24 @@ export function LandingView({
 }) {
   const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('invite') ? 'signup' : null;
+    return params.get('invite') || params.get('ref') ? 'signup' : null;
   });
   const [showApplyModal, setShowApplyModal] = useState(false);
+
+  // Track incoming affiliate referral link clicks (?ref=CODE)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = (params.get('ref') || '').trim().toUpperCase();
+    if (!ref) return;
+    try {
+      sessionStorage.setItem('iagent_ref_code', ref);
+    } catch {
+      // ignore storage restrictions
+    }
+    if (cloudAvailable) {
+      fetch(`/api/affiliates/ref/${encodeURIComponent(ref)}`).catch(() => {});
+    }
+  }, [cloudAvailable]);
 
   return (
     <div className="min-h-screen relative flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
@@ -572,6 +587,16 @@ function AuthModal({
     const params = new URLSearchParams(window.location.search);
     return (params.get('invite') || '').toUpperCase();
   });
+  const [referralCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get('ref') || '').trim().toUpperCase();
+    if (fromUrl) return fromUrl;
+    try {
+      return (sessionStorage.getItem('iagent_ref_code') || '').trim().toUpperCase();
+    } catch {
+      return '';
+    }
+  });
   const [inviteInfo, setInviteInfo] = useState<{ uplineName: string; agencyName: string } | null>(null);
   const [inviteError, setInviteError] = useState('');
   const [error, setError] = useState('');
@@ -631,6 +656,7 @@ function AuthModal({
           agencyName,
           npn,
           inviteCode: inviteCode.trim() || undefined,
+          referralCode: referralCode || undefined,
         });
         onAuthenticated(user);
       } else {
@@ -740,6 +766,12 @@ function AuthModal({
         ) : null}
 
         <div className="flex flex-col gap-3.5">
+          {mode === 'signup' && referralCode ? (
+            <div className="rounded-[12px] px-3.5 py-2.5 bg-[var(--status-ok-bg)] border border-[var(--status-ok-border)] text-[12.5px] font-medium text-[var(--status-ok)]">
+              Referred with partner code <span className="font-bold tracking-wider">{referralCode}</span>
+            </div>
+          ) : null}
+
           {mode === 'signup' ? (
             <div>
               <label className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5">

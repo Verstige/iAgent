@@ -22,6 +22,7 @@ import {
 import { api, type AdminUserRow } from '../services/api';
 import type { AgentApplication, ApplicationStatus, LifecycleStage, TeamRole } from '../types';
 import { formatCurrency } from '../utils/storage';
+import { AdminAffiliatesPanel } from './AdminAffiliatesPanel';
 import { GlassCard, SegmentedControl } from './GlassUI';
 
 const LIFECYCLE_STAGES: Array<{ id: LifecycleStage; label: string; color: string }> = [
@@ -51,7 +52,7 @@ export function AdminView({
   isCloud: boolean;
   onToast: (title: string, subtitle?: string, tone?: 'info' | 'success' | 'warning' | 'danger') => void;
 }) {
-  const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates'>('overview');
   const [applications, setApplications] = useState<AgentApplication[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [agenciesList, setAgenciesList] = useState<Array<{
@@ -297,7 +298,7 @@ export function AdminView({
         </GlassCard>
       </div>
 
-      <SegmentedControl<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions'>
+      <SegmentedControl<'overview' | 'applications' | 'agents' | 'agencies' | 'subscriptions' | 'affiliates'>
         value={subTab}
         onChange={setSubTab}
         options={[
@@ -306,6 +307,7 @@ export function AdminView({
           { value: 'agents', label: 'All Accounts', badge: users.length },
           { value: 'agencies', label: 'Agencies', badge: agenciesList.length },
           { value: 'subscriptions', label: 'Subscriptions', badge: customers.length },
+          { value: 'affiliates', label: 'Affiliates' },
         ]}
       />
 
@@ -737,6 +739,10 @@ export function AdminView({
             </div>
           </GlassCard>
         </div>
+      ) : null}
+
+      {subTab === 'affiliates' ? (
+        <AdminAffiliatesPanel onToast={onToast} />
       ) : null}
 
       {subTab === 'agents' ? (

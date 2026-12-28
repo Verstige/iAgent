@@ -26,6 +26,7 @@ export type AppTab =
   | 'business'
   | 'downline'
   | 'payments'
+  | 'affiliates'
   | 'rankings'
   | 'leaderboard'
   | 'demographics'
@@ -380,6 +381,7 @@ export interface TeamMember {
   joinedAt: string;
   isAdmin?: boolean;
   isLeader?: boolean;
+  affiliateOnly?: boolean;
   onboardingCompleted?: boolean;
   onboardingCompletedAt?: string;
   onboardingProgress?: OnboardingProgress;

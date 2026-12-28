@@ -14,6 +14,7 @@ import {
   Compass,
   GitBranch,
   GraduationCap,
+  Handshake,
   Camera,
   Home,
   Link2,
@@ -27,6 +28,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AdminView } from './components/AdminView';
+import { AffiliatesView } from './components/AffiliatesView';
 import { AiOutreachView } from './components/AiOutreachView';
 import { AssistantSheet } from './components/AssistantSheet';
 import { BusinessView } from './components/BusinessView';
@@ -96,6 +98,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'workspace', label: 'Workspace', Icon: ClipboardCheck },
   { id: 'carriers', label: 'Carriers', Icon: Briefcase },
   { id: 'payments', label: 'Payments', Icon: Banknote },
+  { id: 'affiliates', label: 'Affiliates', Icon: Handshake },
   { id: 'leaderboard', label: 'Leaderboard', Icon: Trophy },
   { id: 'rankings', label: 'Rankings', Icon: Award },
   { id: 'demographics', label: 'Demographics', Icon: PieChart },
@@ -119,6 +122,7 @@ export default function App() {
   const [tab, setTab] = useState<AppTab>(() => new URLSearchParams(location.search).has('calendar') ? 'workspace' : 'home');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [openExamOnOnboarding, setOpenExamOnOnboarding] = useState(false);
+  const [gateView, setGateView] = useState<'onboarding' | 'affiliates'>('onboarding');
   const [showSettings, setShowSettings] = useState(false);
   const [walkthrough, setWalkthrough] = useState<WalkthroughState>(() =>
     createInitialWalkthrough(loadSettings().defaultMode)
@@ -860,7 +864,58 @@ export default function App() {
     }
   };
 
-  // Mandatory Onboarding Gate: includes full 90-Q Exam Prep right inside Phase 1 & tab switcher!
+  // Affiliate-only accounts land directly on the Affiliates portal without CRM/agent access
+  if (isCloud && activeUser.affiliateOnly && !activeUser.isAdmin) {
+    return (
+      <div className="min-h-screen relative">
+        <div className="ambient-canvas" aria-hidden="true">
+          <div className="ambient-orb ambient-orb-1" />
+          <div className="ambient-orb ambient-orb-2" />
+          <div className="ambient-orb ambient-orb-3" />
+        </div>
+        <main className="relative z-10 max-w-[1160px] mx-auto px-4 py-6 md:px-8 md:py-10 flex flex-col gap-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <img src="/brand/iagent-mark-v3.png" alt="iAgent" className="w-9 h-9 rounded-[11px] object-cover" />
+              <div>
+                <p className="text-[15px] font-semibold tracking-tight leading-tight">iAgent Partner Portal</p>
+                <p className="text-[12px] text-[var(--text-muted)]">{activeUser.name}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  handleUpdateSettings({
+                    ...settings,
+                    appearance: settings.appearance === 'light' ? 'dark' : 'light',
+                  })
+                }
+                className="w-9 h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center cursor-pointer"
+                aria-label="Toggle theme"
+              >
+                {settings.appearance === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="glass-btn rounded-full px-3.5 h-9 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Sign out
+              </button>
+            </div>
+          </div>
+          <AffiliatesView activeUser={activeUser} isCloud={isCloud} onToast={pushToast} />
+        </main>
+        <ToastHost
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </div>
+    );
+  }
+
+  // Mandatory Onboarding Gate: every user still gets immediate Affiliates access via the toggle
   if (isCloud && !activeUser.onboardingCompleted && !activeUser.isAdmin) {
     return (
       <div className="min-h-screen relative">
@@ -869,15 +924,45 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10">
-          <OnboardingView
-            user={activeUser}
-            isGated={true}
-            onSaveProgress={handleSaveOnboarding}
-            onSaveStudyProgress={handleSaveStudyProgress}
-            onLogout={handleLogout}
-            onToast={pushToast}
-          />
+        <main className="relative z-10 px-4 py-6 md:px-8 md:py-10 flex flex-col gap-5 max-w-[1160px] mx-auto">
+          <div className="flex items-center justify-center">
+            <div className="inline-flex gap-1 p-1 rounded-full bg-[var(--bg-fill)] border border-[var(--divider)]">
+              <button
+                type="button"
+                onClick={() => setGateView('onboarding')}
+                className={`rounded-full px-4 py-1.5 text-[13px] font-medium cursor-pointer transition-all ${
+                  gateView === 'onboarding'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                Agent Onboarding
+              </button>
+              <button
+                type="button"
+                onClick={() => setGateView('affiliates')}
+                className={`rounded-full px-4 py-1.5 text-[13px] font-medium cursor-pointer transition-all ${
+                  gateView === 'affiliates'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                Affiliates
+              </button>
+            </div>
+          </div>
+          {gateView === 'affiliates' ? (
+            <AffiliatesView activeUser={activeUser} isCloud={isCloud} onToast={pushToast} />
+          ) : (
+            <OnboardingView
+              user={activeUser}
+              isGated={true}
+              onSaveProgress={handleSaveOnboarding}
+              onSaveStudyProgress={handleSaveStudyProgress}
+              onLogout={handleLogout}
+              onToast={pushToast}
+            />
+          )}
         </main>
         <ToastHost
           toasts={toasts}
@@ -925,7 +1010,7 @@ export default function App() {
                 {[
                   { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'funnels', 'social'] },
-                  { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments'] },
+                  { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
                 ].map((group) => {
                   const groupItems = navItems.filter((item) => group.ids.includes(item.id));
@@ -1214,6 +1299,14 @@ export default function App() {
               clients={clients}
               overrideEst={businessMetrics.overrideEst}
               onOpenRankings={() => setTab('rankings')}
+            />
+          ) : null}
+
+          {tab === 'affiliates' ? (
+            <AffiliatesView
+              activeUser={activeUser}
+              isCloud={isCloud}
+              onToast={pushToast}
             />
           ) : null}
 

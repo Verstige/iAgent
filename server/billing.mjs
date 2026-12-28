@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
+import {
+  recordAffiliateCommissionFromPayment,
+  reconcileAffiliateRefundOrDispute,
+} from './affiliates.mjs';
 
 function getStripe() {
   const key = String(process.env.STRIPE_SECRET_KEY || '').trim();
@@ -159,7 +163,124 @@ export async function initBillingSchema(pool) {
 
     ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT NOT NULL DEFAULT '';
     ALTER TABLE user_billing ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT NOT NULL DEFAULT '';
+
+    -- Durable webhook event deduplication & reconciliation log
+    CREATE TABLE IF NOT EXISTS billing_webhook_events (
+      provider TEXT NOT NULL,
+      event_id TEXT NOT NULL,
+      event_type TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'processing',
+      user_id TEXT,
+      summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+      error_message TEXT NOT NULL DEFAULT '',
+      received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      processed_at TIMESTAMPTZ,
+      PRIMARY KEY (provider, event_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_wh_events_status ON billing_webhook_events(status, received_at DESC);
   `);
+}
+
+/**
+ * Verifies Whop Standard Webhooks HMAC-SHA256 signature.
+ * Whop sends:
+ *  - webhook-id: msg_...
+ *  - webhook-timestamp: unix seconds
+ *  - webhook-signature: v1,<base64> (may contain space-delimited multiple signatures)
+ * Whop secrets start with `ws_` and are used as raw UTF-8 string bytes (NOT base64-decoded).
+ * Standard Webhooks `whsec_` secrets are base64-decoded after the prefix.
+ */
+export function verifyWhopWebhookSignature(rawBody, headers = {}, secret = '', nowSec = Math.floor(Date.now() / 1000)) {
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanSecret) return { ok: false, reason: 'missing_secret' };
+
+  const getHeader = (name) => {
+    const val = headers[name] ?? headers[name.toLowerCase()];
+    return Array.isArray(val) ? String(val[0] || '') : String(val || '');
+  };
+
+  const webhookId = getHeader('webhook-id').trim();
+  const webhookTimestamp = getHeader('webhook-timestamp').trim();
+  const webhookSignature = getHeader('webhook-signature').trim();
+  if (!webhookId || !webhookTimestamp || !webhookSignature) {
+    return { ok: false, reason: 'missing_headers' };
+  }
+
+  const ts = Number(webhookTimestamp);
+  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) {
+    return { ok: false, reason: 'timestamp_out_of_range' };
+  }
+
+  const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
+  const signedPayload = `${webhookId}.${webhookTimestamp}.${bodyStr}`;
+  const key = cleanSecret.startsWith('whsec_')
+    ? Buffer.from(cleanSecret.slice('whsec_'.length), 'base64')
+    : Buffer.from(cleanSecret, 'utf8');
+
+  const expectedB64 = crypto.createHmac('sha256', key).update(signedPayload).digest('base64');
+  const expectedBuf = Buffer.from(expectedB64, 'utf8');
+
+  const candidates = webhookSignature.split(/\s+/).filter(Boolean);
+  for (const cand of candidates) {
+    const [version, sigVal] = cand.includes(',') ? cand.split(',', 2) : ['v1', cand];
+    if (version !== 'v1' || !sigVal) continue;
+    const actualBuf = Buffer.from(sigVal.trim(), 'utf8');
+    if (actualBuf.length === expectedBuf.length && crypto.timingSafeEqual(actualBuf, expectedBuf)) {
+      return { ok: true, webhookId, timestamp: ts };
+    }
+  }
+  return { ok: false, reason: 'signature_mismatch' };
+}
+
+/**
+ * Atomically claims a webhook event ID for durable deduplication.
+ * Returns { claimed: true } if this worker should process it, or { claimed: false, existingStatus }.
+ */
+export async function claimWebhookEvent(pool, { provider, eventId, eventType = '' }) {
+  if (!pool || !provider || !eventId) return { claimed: true };
+  const res = await pool.query(
+    `
+    INSERT INTO billing_webhook_events (provider, event_id, event_type, status)
+    VALUES ($1, $2, $3, 'processing')
+    ON CONFLICT (provider, event_id) DO NOTHING
+    RETURNING event_id
+    `,
+    [String(provider), String(eventId), String(eventType)]
+  );
+  if (res.rowCount > 0) return { claimed: true };
+
+  // Allow safe retry ONLY if a previous attempt explicitly failed
+  const existing = await pool.query(
+    `SELECT status FROM billing_webhook_events WHERE provider = $1 AND event_id = $2 LIMIT 1`,
+    [String(provider), String(eventId)]
+  );
+  const st = existing.rows[0]?.status || 'processed';
+  if (st === 'failed') {
+    const retry = await pool.query(
+      `UPDATE billing_webhook_events SET status = 'processing', error_message = ''
+       WHERE provider = $1 AND event_id = $2 AND status = 'failed'
+       RETURNING event_id`,
+      [String(provider), String(eventId)]
+    );
+    if (retry.rowCount > 0) return { claimed: true, retried: true };
+  }
+  return { claimed: false, existingStatus: st };
+}
+
+export async function finishWebhookEvent(pool, { provider, eventId, status = 'processed', userId = null, summary = {}, errorMessage = '' }) {
+  if (!pool || !provider || !eventId) return;
+  await pool.query(
+    `
+    UPDATE billing_webhook_events
+    SET status = $1,
+        user_id = COALESCE($2, user_id),
+        summary = $3::jsonb,
+        error_message = $4,
+        processed_at = NOW()
+    WHERE provider = $5 AND event_id = $6
+    `,
+    [String(status), userId || null, JSON.stringify(summary || {}), String(errorMessage || '').slice(0, 500), String(provider), String(eventId)]
+  );
 }
 
 function isOwnerUser(user) {
@@ -380,6 +501,7 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
                   quantity: 1,
                 },
           ],
+          client_reference_id: req.user.id,
           metadata: {
             kind: 'credit_pack',
             userId: req.user.id,
@@ -421,6 +543,7 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
             planId: plan.id,
           },
         },
+        client_reference_id: req.user.id,
         metadata: {
           kind: 'subscription',
           userId: req.user.id,
@@ -595,105 +718,287 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
     }
   });
 
-  // Whop webhook: syncs subscriptions, 30-day renewals, cancellations & one-time credit packs
-  app.post('/api/billing/whop/webhook', requireDb, async (req, res) => {
-    try {
-      const secret = process.env.WHOP_WEBHOOK_SECRET;
-      if (secret && req.headers['x-whop-signature'] !== secret && req.headers['x-webhook-secret'] !== secret) {
-        return res.status(401).json({ error: 'Invalid Whop webhook signature.' });
-      }
-      const action = String(req.body?.action || req.body?.type || '').toLowerCase();
-      const data = req.body?.data || req.body || {};
-      const email = String(data.email || data.user?.email || '').trim().toLowerCase();
-      const planKey = String(data.plan_id || data.product_id || data.plan || '').trim();
-      const membershipId = String(data.id || data.membership_id || '');
-
-      if (!email) return res.json({ ok: true, skipped: 'no_email' });
-      const userQ = await pool.query(`SELECT id, role FROM users WHERE LOWER(email) = $1 LIMIT 1`, [email]);
-      if (!userQ.rowCount) return res.json({ ok: true, skipped: 'user_not_found' });
-      const user = userQ.rows[0];
-      await ensureBillingRow(pool, user);
-
-      // Check if this Whop ID matches an add-on credit pack
-      const matchedPack = CREDIT_PACKS.find(
-        (p) => p.id === planKey || (process.env[p.whopPlanIdEnv] && process.env[p.whopPlanIdEnv] === planKey)
-      );
-      if (matchedPack) {
-        await pool.query(
-          `UPDATE user_billing SET addon_credits = addon_credits + $1, whop_user_email = $2, updated_at = NOW() WHERE user_id = $3`,
-          [matchedPack.credits, email, user.id]
-        );
-        return res.json({ ok: true, credited: matchedPack.credits });
-      }
-
-      // Otherwise check subscription tier
-      const matchedPlan =
-        BILLING_PLANS.find(
-          (p) => p.id === planKey || (process.env[p.whopPlanIdEnv] && process.env[p.whopPlanIdEnv] === planKey)
-        ) || getPlanById('starter');
-
-      if (action.includes('invalid') || action.includes('cancel') || action.includes('expired')) {
-        await pool.query(
-          `UPDATE user_billing SET status = 'inactive', whop_membership_id = $1, whop_user_email = $2, updated_at = NOW() WHERE user_id = $3`,
-          [membershipId, email, user.id]
-        );
-        return res.json({ ok: true, status: 'inactive' });
-      }
-
-      await pool.query(
-        `
-        UPDATE user_billing
-        SET plan_id = $1,
-            monthly_credits = $2,
-            status = 'active',
-            credits_used = 0,
-            cycle_started_at = NOW(),
-            cycle_ends_at = NOW() + INTERVAL '30 days',
-            whop_membership_id = $3,
-            whop_user_email = $4,
-            updated_at = NOW()
-        WHERE user_id = $5
-        `,
-        [matchedPlan.id, matchedPlan.monthlyCredits, membershipId, email, user.id]
-      );
-      return res.json({ ok: true, plan: matchedPlan.id });
-    } catch (err) {
-      console.error('[billing/whop/webhook]', err);
-      return res.status(500).json({ error: 'Whop webhook failed.' });
-    }
-  });
+  // Note: /api/billing/whop/webhook is mounted with express.raw() in server/index.mjs BEFORE express.json()
 }
 
-// Raw-body Stripe webhook handler (mounted BEFORE express.json() in server/index.mjs)
-export async function handleStripeWebhook(req, res, pool) {
-  const stripe = getStripe();
-  if (!stripe) return res.status(400).json({ error: 'Stripe not configured.' });
-  const sig = req.headers['stripe-signature'];
-  const webhookSecret = String(process.env.STRIPE_WEBHOOK_SECRET || '').trim();
-  let event;
-  try {
-    if (webhookSecret && sig) {
-      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
-    } else if (webhookSecret) {
-      return res.status(400).json({ error: 'Missing stripe-signature header.' });
-    } else {
-      event = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body || '{}'));
-    }
-  } catch (err) {
-    console.error('[stripe/webhook] signature error:', err.message);
-    return res.status(400).json({ error: `Webhook signature verification failed: ${err.message}` });
+function parseProviderEventTimestamp(val) {
+  if (!val) return null;
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return new Date(val > 1e12 ? val : val * 1000).toISOString();
+  }
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function buildFallbackWhopEventId(rawBodyStr, action, data) {
+  const explicit = String(data?.id || data?.payment_id || data?.membership_id || '').trim();
+  const hash = crypto.createHash('sha256').update(rawBodyStr).digest('hex').slice(0, 24);
+  return explicit ? `${action || 'evt'}:${explicit}:${hash.slice(0, 12)}` : `whop_sha_${hash}`;
+}
+
+/**
+ * Pure core processor for Whop webhook events (exported for unit tests).
+ */
+export async function processWhopWebhookEvent(pool, payload = {}, { eventId, rawBodyStr = '' } = {}) {
+  const action = String(payload?.action || payload?.type || '').toLowerCase();
+  const data = payload?.data || payload || {};
+  const finalEventId = String(
+    eventId || payload?.id || buildFallbackWhopEventId(rawBodyStr || JSON.stringify(payload), action, data)
+  ).trim();
+
+  const claim = await claimWebhookEvent(pool, { provider: 'whop', eventId: finalEventId, eventType: action });
+  if (!claim.claimed) {
+    return { ok: true, duplicate: true, eventId: finalEventId };
   }
 
   try {
-    const type = event?.type || '';
-    const obj = event?.data?.object || {};
+    const email = String(data.email || data.user?.email || data.customer?.email || '').trim().toLowerCase();
+    const metaUserId = String(
+      data.metadata?.iagent_user_id || data.metadata?.userId || data.metadata?.user_id || data.client_reference_id || ''
+    ).trim();
+    const planKey = String(data.plan_id || data.plan?.id || data.product_id || data.product?.id || data.plan || '').trim();
+    const membershipId = String(data.membership_id || data.membership?.id || data.id || '').trim();
+    const paymentId = String(data.payment_id || (action.includes('payment') || action.includes('refund') ? data.id : '') || '').trim();
+    const grossCents = (() => {
+      if (data.amount_cents !== undefined && data.amount_cents !== null && Number.isFinite(Number(data.amount_cents))) {
+        return Math.max(0, Math.round(Number(data.amount_cents)));
+      }
+      const dollarVal = data.final_amount ?? data.subtotal ?? data.total;
+      if (dollarVal !== undefined && dollarVal !== null && Number.isFinite(Number(dollarVal))) {
+        return Math.max(0, Math.round(Number(dollarVal) * 100));
+      }
+      return 0;
+    })();
 
+    // Prefer stable internal user ID over email lookup
+    let user = null;
+    if (metaUserId) {
+      const byId = await pool.query(`SELECT id, role, email FROM users WHERE id = $1 LIMIT 1`, [metaUserId]);
+      if (byId.rowCount > 0) user = byId.rows[0];
+    }
+    if (!user && email) {
+      const byEmail = await pool.query(`SELECT id, role, email FROM users WHERE LOWER(email) = $1 LIMIT 1`, [email]);
+      if (byEmail.rowCount > 0) user = byEmail.rows[0];
+    }
+
+    // Refund & dispute reconciliation (even if we can't locate the user, match by paymentId!)
+    if (action.includes('refund') || action.includes('dispute') || action.includes('resolution_center')) {
+      const isDispute = action.includes('dispute') || action.includes('resolution_center');
+      const rec = await reconcileAffiliateRefundOrDispute(pool, {
+        provider: 'whop',
+        paymentOrInvoiceId: paymentId || membershipId,
+        referredUserId: user?.id || '',
+        eventId: finalEventId,
+        reason: String(data.reason || action),
+        isDispute,
+      });
+      if (user && !isDispute) {
+        await pool.query(
+          `UPDATE user_billing SET status = 'inactive', updated_at = NOW() WHERE user_id = $1 AND whop_membership_id = $2`,
+          [user.id, membershipId]
+        );
+      }
+      await finishWebhookEvent(pool, {
+        provider: 'whop',
+        eventId: finalEventId,
+        status: isDispute ? 'disputed' : 'refunded',
+        userId: user?.id || null,
+        summary: { action, paymentId, membershipId, ...rec },
+      });
+      return { ok: true, reconciled: true, isDispute, ...rec };
+    }
+
+    if (!user) {
+      await finishWebhookEvent(pool, {
+        provider: 'whop',
+        eventId: finalEventId,
+        status: 'unmatched_user',
+        summary: { action, email, metaUserId, planKey, membershipId },
+      });
+      return { ok: true, skipped: metaUserId || email ? 'user_not_found' : 'no_user_identifier' };
+    }
+
+    await ensureBillingRow(pool, user);
+
+    // Check add-on credit pack (excluded from affiliate commissions per policy)
+    const matchedPack = CREDIT_PACKS.find(
+      (p) => p.id === planKey || (process.env[p.whopPlanIdEnv] && process.env[p.whopPlanIdEnv] === planKey)
+    );
+    if (matchedPack) {
+      await pool.query(
+        `UPDATE user_billing SET addon_credits = addon_credits + $1, whop_user_email = $2, updated_at = NOW() WHERE user_id = $3`,
+        [matchedPack.credits, email || user.email || '', user.id]
+      );
+      await finishWebhookEvent(pool, {
+        provider: 'whop',
+        eventId: finalEventId,
+        status: 'processed',
+        userId: user.id,
+        summary: { action, packId: matchedPack.id, credited: matchedPack.credits },
+      });
+      return { ok: true, credited: matchedPack.credits };
+    }
+
+    if (action.includes('invalid') || action.includes('cancel') || action.includes('expired')) {
+      await pool.query(
+        `UPDATE user_billing SET status = 'inactive', whop_membership_id = COALESCE(NULLIF($1, ''), whop_membership_id), whop_user_email = COALESCE(NULLIF($2, ''), whop_user_email), updated_at = NOW() WHERE user_id = $3`,
+        [membershipId, email, user.id]
+      );
+      await pool.query(
+        `UPDATE affiliate_referrals SET status = 'churned', updated_at = NOW() WHERE referred_user_id = $1 AND status = 'active_paid'`,
+        [user.id]
+      );
+      await finishWebhookEvent(pool, {
+        provider: 'whop',
+        eventId: finalEventId,
+        status: 'processed',
+        userId: user.id,
+        summary: { action, status: 'inactive' },
+      });
+      return { ok: true, status: 'inactive' };
+    }
+
+    // Do NOT silently fall back to Starter for unknown Whop plan IDs
+    const matchedPlan = BILLING_PLANS.find(
+      (p) => p.id === planKey || (process.env[p.whopPlanIdEnv] && process.env[p.whopPlanIdEnv] === planKey)
+    );
+    if (!matchedPlan) {
+      await finishWebhookEvent(pool, {
+        provider: 'whop',
+        eventId: finalEventId,
+        status: 'unmapped_plan',
+        userId: user.id,
+        summary: { action, planKey, membershipId },
+      });
+      return { ok: true, skipped: 'unmapped_plan', planKey };
+    }
+
+    const periodEndIso =
+      parseProviderEventTimestamp(data.renewal_period_end || data.current_period_end || data.expires_at) ||
+      new Date(Date.now() + CYCLE_DAYS * 86400_000).toISOString();
+
+    await pool.query(
+      `
+      UPDATE user_billing
+      SET plan_id = $1,
+          monthly_credits = $2,
+          status = 'active',
+          credits_used = 0,
+          cycle_started_at = NOW(),
+          cycle_ends_at = $3::timestamptz,
+          whop_membership_id = COALESCE(NULLIF($4, ''), whop_membership_id),
+          whop_user_email = COALESCE(NULLIF($5, ''), whop_user_email),
+          updated_at = NOW()
+      WHERE user_id = $6
+      `,
+      [matchedPlan.id, matchedPlan.monthlyCredits, periodEndIso, membershipId, email, user.id]
+    );
+
+    // Mirror Whop-native affiliate commission for visibility/reconciliation (payout_owner = 'whop' prevents double pay!)
+    const grossForCommission = grossCents > 0 ? grossCents : Math.round(matchedPlan.priceMonthly * 100);
+    const shouldAccrue =
+      grossForCommission > 0 &&
+      (action.includes('payment') || action.includes('valid') || action.includes('renew') || action.includes('succeeded') || action === '');
+    let commissionResult = null;
+    if (shouldAccrue) {
+      commissionResult = await recordAffiliateCommissionFromPayment(pool, {
+        referredUserId: user.id,
+        provider: 'whop',
+        sourceEventId: finalEventId,
+        invoiceId: paymentId || membershipId,
+        planId: matchedPlan.id,
+        grossAmountCents: grossForCommission,
+        isCreditPack: false,
+        billingCustomerId: membershipId,
+      });
+    }
+
+    await finishWebhookEvent(pool, {
+      provider: 'whop',
+      eventId: finalEventId,
+      status: 'processed',
+      userId: user.id,
+      summary: { action, planId: matchedPlan.id, membershipId, commissionResult: commissionResult?.ok ? 'recorded' : commissionResult?.skipped || 'none' },
+    });
+    return { ok: true, plan: matchedPlan.id };
+  } catch (err) {
+    await finishWebhookEvent(pool, {
+      provider: 'whop',
+      eventId: finalEventId,
+      status: 'failed',
+      errorMessage: err?.message || 'Whop webhook failed',
+    });
+    throw err;
+  }
+}
+
+// Raw-body Whop webhook handler (mounted BEFORE express.json() in server/index.mjs)
+export async function handleWhopWebhook(req, res, pool) {
+  if (!pool) return res.status(503).json({ error: 'Database unavailable.' });
+  const secret = String(process.env.WHOP_WEBHOOK_SECRET || '').trim();
+  const allowUnsigned = process.env.ALLOW_UNSIGNED_WEBHOOKS === 'true';
+  if (!secret && !allowUnsigned) {
+    return res.status(503).json({
+      error: 'Whop webhook secret is not configured. Set WHOP_WEBHOOK_SECRET to enable Whop webhooks.',
+    });
+  }
+
+  const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body || {}), 'utf8');
+  let eventId = String(req.headers['webhook-id'] || '').trim();
+
+  if (secret) {
+    const check = verifyWhopWebhookSignature(rawBody, req.headers, secret);
+    if (!check.ok) {
+      return res.status(401).json({ error: `Invalid Whop webhook signature (${check.reason}).` });
+    }
+    eventId = check.webhookId || eventId;
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(rawBody.toString('utf8') || '{}');
+  } catch {
+    return res.status(400).json({ error: 'Invalid JSON payload.' });
+  }
+
+  try {
+    const result = await processWhopWebhookEvent(pool, payload, {
+      eventId,
+      rawBodyStr: rawBody.toString('utf8'),
+    });
+    return res.json(result);
+  } catch (err) {
+    console.error('[billing/whop/webhook]', err);
+    return res.status(500).json({ error: 'Whop webhook failed.' });
+  }
+}
+
+/**
+ * Pure core processor for Stripe webhook events (exported for unit tests).
+ * Uses durable deduplication on (provider='stripe', event.id) and reconciles refunds/disputes.
+ */
+export async function processStripeWebhookEvent(pool, event = {}) {
+  const eventId = String(event?.id || '').trim();
+  const type = String(event?.type || '').trim();
+  const obj = event?.data?.object || {};
+
+  if (eventId) {
+    const claim = await claimWebhookEvent(pool, { provider: 'stripe', eventId, eventType: type });
+    if (!claim.claimed) {
+      return { received: true, duplicate: true, eventId };
+    }
+  }
+
+  try {
     if (type === 'checkout.session.completed') {
       const meta = obj.metadata || {};
-      const userId = String(meta.userId || '').trim();
+      const userId = String(meta.userId || obj.client_reference_id || '').trim();
       const customerId = String(obj.customer || '').trim();
       const subId = String(obj.subscription || '').trim();
-      if (!userId) return res.json({ received: true, skipped: 'no_userId' });
+      if (!userId) {
+        if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'unmatched_user', summary: { type } });
+        return { received: true, skipped: 'no_userId' };
+      }
 
       await ensureBillingRow(pool, { id: userId, role: 'agent' });
 
@@ -710,7 +1015,8 @@ export async function handleStripeWebhook(req, res, pool) {
             [credits, customerId, userId]
           );
         }
-        return res.json({ received: true, credited: credits });
+        if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId, summary: { type, credited: credits, kind: 'credit_pack' } });
+        return { received: true, credited: credits };
       }
 
       if (meta.kind === 'subscription' || obj.mode === 'subscription') {
@@ -729,27 +1035,99 @@ export async function handleStripeWebhook(req, res, pool) {
            WHERE user_id = $5`,
           [plan.id, plan.monthlyCredits, customerId, subId, userId]
         );
-        return res.json({ received: true, plan: plan.id });
+        if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId, summary: { type, planId: plan.id } });
+        return { received: true, plan: plan.id };
       }
     }
 
     if (type === 'invoice.paid') {
       const subId = String(obj.subscription || '').trim();
       const customerId = String(obj.customer || '').trim();
+      const invoiceId = String(obj.id || '').trim();
+      const amountPaid = Math.max(0, Math.round(Number(obj.amount_paid) || 0));
+      const periodEndIso =
+        parseProviderEventTimestamp(obj.lines?.data?.[0]?.period?.end || obj.period_end) ||
+        new Date(Date.now() + CYCLE_DAYS * 86400_000).toISOString();
+
+      let matchedUser = null;
       if (subId || customerId) {
-        await pool.query(
+        const upd = await pool.query(
           `UPDATE user_billing
            SET status = 'active',
                credits_used = 0,
                cycle_started_at = NOW(),
-               cycle_ends_at = NOW() + INTERVAL '30 days',
+               cycle_ends_at = $3::timestamptz,
                updated_at = NOW()
+           WHERE (stripe_subscription_id = $1 AND $1 <> '')
+              OR (stripe_customer_id = $2 AND $2 <> '')
+           RETURNING user_id, plan_id`,
+          [subId, customerId, periodEndIso]
+        );
+        matchedUser = upd.rows[0] || null;
+      }
+
+      if (matchedUser && amountPaid > 0 && subId) {
+        await recordAffiliateCommissionFromPayment(pool, {
+          referredUserId: matchedUser.user_id,
+          provider: 'stripe',
+          sourceEventId: eventId || `inv_${invoiceId}`,
+          invoiceId: invoiceId || obj.payment_intent || '',
+          planId: matchedUser.plan_id || obj.subscription_details?.metadata?.planId || '',
+          grossAmountCents: amountPaid,
+          isCreditPack: false,
+          billingCustomerId: customerId,
+          currency: obj.currency || 'usd',
+        });
+      }
+
+      if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', userId: matchedUser?.user_id || null, summary: { type, invoiceId, amountPaid } });
+      return { received: true };
+    }
+
+    if (type === 'invoice.payment_failed') {
+      const subId = String(obj.subscription || '').trim();
+      const customerId = String(obj.customer || '').trim();
+      if (subId || customerId) {
+        await pool.query(
+          `UPDATE user_billing SET status = 'inactive', updated_at = NOW()
            WHERE (stripe_subscription_id = $1 AND $1 <> '')
               OR (stripe_customer_id = $2 AND $2 <> '')`,
           [subId, customerId]
         );
       }
-      return res.json({ received: true });
+      if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', summary: { type, invoiceId: obj.id } });
+      return { received: true, status: 'payment_failed' };
+    }
+
+    if (type === 'charge.refunded' || type === 'charge.dispute.created') {
+      const isDispute = type === 'charge.dispute.created';
+      const customerId = String(obj.customer || '').trim();
+      const invoiceId = String(obj.invoice || obj.payment_intent || obj.charge || obj.id || '').trim();
+      let userId = '';
+      if (customerId) {
+        const uq = await pool.query(`SELECT user_id FROM user_billing WHERE stripe_customer_id = $1 LIMIT 1`, [customerId]);
+        userId = uq.rows[0]?.user_id || '';
+      }
+      const rec = await reconcileAffiliateRefundOrDispute(pool, {
+        provider: 'stripe',
+        paymentOrInvoiceId: invoiceId,
+        referredUserId: userId,
+        eventId: eventId || `${type}:${invoiceId}`,
+        reason: isDispute ? String(obj.reason || 'Chargeback dispute opened') : 'Charge refunded in Stripe',
+        isDispute,
+      });
+
+      // Full refund disables active subscription billing status
+      const fullRefund = !isDispute && Number(obj.amount_refunded || 0) >= Number(obj.amount || 0) && Number(obj.amount || 0) > 0;
+      if (fullRefund && customerId) {
+        await pool.query(
+          `UPDATE user_billing SET status = 'inactive', updated_at = NOW() WHERE stripe_customer_id = $1`,
+          [customerId]
+        );
+      }
+
+      if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: isDispute ? 'disputed' : 'refunded', userId: userId || null, summary: { type, invoiceId, fullRefund, ...rec } });
+      return { received: true, reconciled: true, ...rec };
     }
 
     if (type === 'customer.subscription.deleted' || type === 'customer.subscription.updated') {
@@ -757,18 +1135,66 @@ export async function handleStripeWebhook(req, res, pool) {
       const st = String(obj.status || '').toLowerCase();
       const active = type === 'customer.subscription.updated' && (st === 'active' || st === 'trialing');
       if (subId) {
-        await pool.query(
+        const upd = await pool.query(
           `UPDATE user_billing
            SET status = $1,
                updated_at = NOW()
-           WHERE stripe_subscription_id = $2`,
+           WHERE stripe_subscription_id = $2
+           RETURNING user_id`,
           [active ? 'active' : 'inactive', subId]
         );
+        if (!active && upd.rows[0]?.user_id) {
+          await pool.query(
+            `UPDATE affiliate_referrals SET status = 'churned', updated_at = NOW() WHERE referred_user_id = $1 AND status = 'active_paid'`,
+            [upd.rows[0].user_id]
+          );
+        }
       }
-      return res.json({ received: true, status: active ? 'active' : 'inactive' });
+      if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'processed', summary: { type, status: active ? 'active' : 'inactive' } });
+      return { received: true, status: active ? 'active' : 'inactive' };
     }
 
-    return res.json({ received: true, ignored: type });
+    if (eventId) await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'ignored', summary: { type } });
+    return { received: true, ignored: type };
+  } catch (err) {
+    if (eventId) {
+      await finishWebhookEvent(pool, { provider: 'stripe', eventId, status: 'failed', errorMessage: err?.message || 'Stripe webhook error' });
+    }
+    throw err;
+  }
+}
+
+// Raw-body Stripe webhook handler (mounted BEFORE express.json() in server/index.mjs)
+export async function handleStripeWebhook(req, res, pool) {
+  const stripe = getStripe();
+  if (!stripe) return res.status(400).json({ error: 'Stripe not configured.' });
+  const sig = req.headers['stripe-signature'];
+  const webhookSecret = String(process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  const allowUnsigned = process.env.ALLOW_UNSIGNED_WEBHOOKS === 'true';
+
+  if (!webhookSecret && !allowUnsigned) {
+    return res.status(503).json({
+      error: 'Stripe webhook secret is not configured. Set STRIPE_WEBHOOK_SECRET to enable Stripe webhooks.',
+    });
+  }
+
+  let event;
+  try {
+    if (webhookSecret && sig) {
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } else if (webhookSecret) {
+      return res.status(400).json({ error: 'Missing stripe-signature header.' });
+    } else {
+      event = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body || '{}'));
+    }
+  } catch (err) {
+    console.error('[stripe/webhook] signature error:', err.message);
+    return res.status(400).json({ error: `Webhook signature verification failed: ${err.message}` });
+  }
+
+  try {
+    const result = await processStripeWebhookEvent(pool, event);
+    return res.json(result);
   } catch (err) {
     console.error('[stripe/webhook] handler error:', err);
     return res.status(500).json({ error: 'Stripe webhook handler failed.' });
