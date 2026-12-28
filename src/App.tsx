@@ -17,6 +17,7 @@ import {
   Handshake,
   Camera,
   Home,
+  Inbox,
   LogOut,
   Megaphone,
   Moon,
@@ -42,6 +43,7 @@ import { EducationView } from './components/EducationView';
 import { CampaignsView } from './components/CampaignsView';
 import { ToastHost } from './components/GlassUI';
 import { HomeView } from './components/HomeView';
+import { InboxView } from './components/InboxView';
 import { LandingView } from './components/LandingView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LookupView } from './components/LookupView';
@@ -91,6 +93,7 @@ import { createInitialWalkthrough, evaluateWalkthrough } from './utils/underwrit
 
 const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = [
   { id: 'home', label: 'Home', Icon: Home },
+  { id: 'inbox', label: 'Inbox', Icon: Inbox },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
@@ -122,9 +125,10 @@ export default function App() {
   const [team, setTeam] = useState<TeamMember[]>(() => loadTeam());
   const [tab, setTabState] = useState<AppTab>(() => {
     const params = new URLSearchParams(location.search);
-    if (params.has('calendar')) return 'workspace';
     const path = location.pathname.toLowerCase();
     const t = (params.get('tab') || '').toLowerCase();
+    if (path === '/inbox' || t === 'inbox' || params.has('gmail')) return 'inbox';
+    if (path === '/calendar' || t === 'calendar' || params.has('calendar')) return 'calendar';
     if (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips' || path === '/campaigns' || t === 'funnels' || t === 'drip' || t === 'campaigns') {
       if (path !== '/campaigns' && (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips')) {
         window.history.replaceState({}, '', '/campaigns' + location.search);
@@ -1024,7 +1028,7 @@ export default function App() {
               {/* Nav Items organized into quiet sections */}
               <nav className="flex flex-col gap-3.5 pb-2" aria-label="Main navigation">
                 {[
-                  { heading: 'Core', ids: ['home', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                  { heading: 'Core', ids: ['home', 'inbox', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                   { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                   { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                   { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'admin'] },
@@ -1569,11 +1573,20 @@ export default function App() {
             <CampaignsView activeUser={activeUser} clients={clients} onToast={pushToast} />
           ) : null}
 
+          {tab === 'inbox' ? (
+            <InboxView
+              activeUser={activeUser}
+              isCloud={isCloud}
+              onToast={pushToast}
+            />
+          ) : null}
+
           {tab === 'calendar' ? (
             <CalendarView
               agentId={activeUser.id}
               tasks={tasks}
               clients={clients}
+              isCloud={isCloud}
               onAddTask={upsertTask}
               onToast={pushToast}
             />

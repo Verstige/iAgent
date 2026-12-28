@@ -36,6 +36,23 @@
   }
 }
 
+/* Superhuman-style inbox transitions (adapted from DaystackOS, Apache 2.0) */
+.mail-pane-enter {
+  animation: fadeSlideUp 220ms var(--ease-spring) both;
+}
+.mail-row-enter {
+  animation: fadeIn 180ms ease-out both;
+}
+.mail-focus-card {
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-pane-enter,
+  .mail-row-enter {
+    animation: none;
+  }
+}
+
 :root {
   color-scheme: light;
   --font-ios: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
