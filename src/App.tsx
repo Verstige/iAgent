@@ -121,7 +121,7 @@ const BASE_NAV_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Home }> = 
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'inbox', label: 'Inbox', Icon: Inbox },
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
-  { id: 'ai_chat', label: 'AI Chat', Icon: Sparkles },
+  { id: 'ai_chat', label: 'AI Workspace', Icon: Sparkles },
   { id: 'walkthrough', label: 'New Contract', Icon: Compass },
   { id: 'crm', label: 'CRM', Icon: Users },
   { id: 'calendar', label: 'Calendar', Icon: Calendar },
@@ -161,7 +161,7 @@ export default function App() {
     const t = (params.get('tab') || '').toLowerCase();
     if (path === '/inbox' || t === 'inbox' || params.has('gmail')) return 'inbox';
     if (path === '/chat' || t === 'chat') return 'chat';
-    if (path === '/ai-chat' || t === 'ai_chat' || t === 'ai-chat') return 'ai_chat';
+    if (path === '/ai-workspace' || path === '/ai-chat' || t === 'ai_chat' || t === 'ai-chat') return 'ai_chat';
     if (path === '/calendar' || t === 'calendar' || params.has('calendar')) return 'calendar';
     if (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips' || path === '/campaigns' || t === 'funnels' || t === 'drip' || t === 'campaigns') {
       if (path !== '/campaigns' && (path === '/funnels' || path === '/funnel' || path === '/drip' || path === '/drips')) {

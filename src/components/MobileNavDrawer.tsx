@@ -233,7 +233,7 @@ export function MobileNavDrawer({
             {/* Organized Category Sections */}
             <div className="flex flex-col gap-5 max-h-[56dvh] overflow-y-auto overscroll-contain pr-0.5">
               {[
-                { heading: 'Core', ids: ['home', 'inbox', 'chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
+                { heading: 'Core', ids: ['home', 'inbox', 'chat', 'ai_chat', 'walkthrough', 'crm', 'calendar', 'tasks'] },
                 { heading: 'Automation', ids: ['ai_outreach', 'campaigns', 'social'] },
                 { heading: 'Agency', ids: ['leaderboard', 'rankings', 'downline', 'business', 'payments', 'affiliates'] },
                 { heading: 'Tools', ids: ['carriers', 'lookup', 'demographics', 'onboarding', 'education', 'workspace', 'billing', 'admin'] },

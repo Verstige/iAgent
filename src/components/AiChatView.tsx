@@ -1,5 +1,5 @@
 /**
- * Level-3 Daystack-style AI Chat interface (dimmed-down read-only assistant).
+ * Level-3 Daystack-style AI Workspace interface (dimmed-down read-only assistant).
  * Adapted welcome-hero & calm chat layout from DaystackOS / DEV-BOT (Apache 2.0) — see /NOTICE.
  * Re-styled to iAgent's Quiet Liquid Glass design system.
  */
@@ -126,7 +126,7 @@ export function AiChatView({
       setThreads(threadsRes.threads);
       setPermState(permRes);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Could not load AI Chat.');
+      setErrorBanner(err instanceof Error ? err.message : 'Could not load AI Workspace.');
     } finally {
       setLoadingConn(false);
     }
@@ -256,6 +256,13 @@ export function AiChatView({
       setSplashError(err instanceof Error ? err.message : 'Could not start ChatGPT sign-in.');
     }
   }, [pollOAuthStatus, stopPolling]);
+
+  const autoConnectStartedRef = useRef(false);
+  useEffect(() => {
+    if (loadingConn || !connection || !isCloud || autoConnectStartedRef.current) return;
+    autoConnectStartedRef.current = true;
+    if (!connection.connected || connection.reconnectRequired) void startChatGptConnect();
+  }, [loadingConn, connection, isCloud, startChatGptConnect]);
 
   const cancelChatGptConnect = useCallback(async () => {
     stopPolling();
@@ -542,7 +549,7 @@ export function AiChatView({
             </button>
             <Sparkles className="size-4 text-[var(--text-primary)] shrink-0" />
             <h1 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
-              AI Chat
+              AI Workspace
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
               <ShieldCheck className="size-3 text-[var(--status-ok)]" />
@@ -616,7 +623,7 @@ export function AiChatView({
                 <Lock className="size-5 text-[var(--text-muted)]" />
               </div>
               <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">
-                Sign in to use AI Chat
+                Sign in to use AI Workspace
               </h2>
               <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                 Connect your own ChatGPT subscription or OpenAI API key to ask read-only questions
