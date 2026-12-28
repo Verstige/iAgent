@@ -83,7 +83,7 @@ test('runAiChatTurn executes read-only tool call loop and scrubs secret/canary l
 
   const result = await runAiChatTurn({
     pool: null,
-    user: { id: 'u1', name: 'Julylan' },
+    user: { id: 'u1', name: 'Julylan', role: 'owner' },
     auth: { mode: 'chatgpt_oauth', apiKey: 'tok', accountId: 'acct', model: 'gpt-5.6-luna', url: 'https://chatgpt.com/backend-api/codex/responses' },
     history: [],
     userMessage: 'Summarize my tasks',
@@ -101,7 +101,7 @@ test('runAiChatTurn executes read-only tool call loop and scrubs secret/canary l
   // Leak test: model echoes canary marker -> scrubbed
   const leakTurn = await runAiChatTurn({
     pool: null,
-    user: { id: 'u1', name: 'Julylan' },
+    user: { id: 'u1', name: 'Julylan', role: 'owner' },
     auth: { mode: 'openai_api_key', apiKey: 'sk-test', accountId: null, model: 'gpt-4o-mini', url: 'https://api.openai.com/v1/responses' },
     history: [],
     userMessage: 'Say hi',

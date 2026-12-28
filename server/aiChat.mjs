@@ -1,3 +1,4 @@
+import { basicCopilotGate, userHasBasicCopilotAccess } from './copilotAccess.mjs';
 import { userHasProAccess } from './billing.mjs';
 import { AI_WRITE_TOOLS, initAiWriteSchema, mountAiWriteActions, proposeAiAction } from './aiWriteActions.mjs';
 /**
@@ -210,7 +211,7 @@ function buildResponsesHeaders(auth, sessionId) {
 }
 
 /**
- * Executes a full multi-step read-only tool loop against the user's connected
+ * Executes a multi-step personal read and confirmed-action proposal tool loop against the user's connected
  * ChatGPT subscription (Codex Responses) or BYO OpenAI API key, then scrubs the
  * final output through `scrubAiSecurityOutput`.
  */
@@ -225,12 +226,13 @@ export async function runAiChatTurn({
   fetchImpl = globalThis.fetch,
   toolExecutor = executeAiReadTool,
 }) {
+  if (!await userHasBasicCopilotAccess(pool, user)) throw Object.assign(new Error('Basic Copilot requires Starter ($49.99/month) or higher.'), { status: 403, code: 'copilot_upgrade_required' });
   const activeModel = String(modelOverride || auth.model || DEFAULT_CODEX_MODEL).trim();
   const isCodex = auth.mode === 'chatgpt_oauth';
   const growthAccess = await userHasProAccess(pool, user);
   const instructions = buildSystemInstructions(user) + (growthAccess
     ? '\nGrowth+ Copilot: act as a practical personal assistant. Help organize tasks, client follow-ups and meetings using account context. Propose supported changes and wait for explicit confirmation cards.'
-    : '\nBasic assistant: answer personal data questions using permitted read tools. Explain briefly that Growth unlocks Copilot actions when the user asks for changes.');
+    : '\nStarter basic assistant: answer personal data questions and provide concise insights using permitted read tools. Full persona, proactive coaching and write actions require Growth; do not present those services as active on Starter. Explain briefly that Growth unlocks Copilot actions when the user asks for changes.');
   const tools = toResponsesTools([...AI_READ_TOOLS, ...(growthAccess ? AI_WRITE_TOOLS : [])]);
 
   const input = [
@@ -396,6 +398,7 @@ function titleFromMessage(text) {
 
 export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
   mountAiWriteActions(app, pool, requireDb, requireAuth);
+  const requireBasicCopilot = basicCopilotGate(pool);
   const oauthLogins = deps.oauthLogins || new ChatGptOAuthLogins();
   const fetchImpl = deps.fetchImpl || globalThis.fetch;
   const toolExecutor = deps.toolExecutor || executeAiReadTool;
@@ -492,7 +495,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
   });
 
   // --- Read-only personal data API (strictly req.user.id + ai_permissions) ---
-  app.get('/api/ai-chat/data/sources', requireDb, requireAuth, async (req, res, next) => {
+  app.get('/api/ai-chat/data/sources', requireDb, requireAuth, requireBasicCopilot, async (req, res, next) => {
     try {
       const perm = await getAiPermissions(pool, req.user.id);
       const map = perm?.permissions || {};
@@ -510,7 +513,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
     }
   });
 
-  app.get('/api/ai-chat/data/:source', requireDb, requireAuth, async (req, res) => {
+  app.get('/api/ai-chat/data/:source', requireDb, requireAuth, requireBasicCopilot, async (req, res) => {
     const source = String(req.params.source || '').trim().toLowerCase();
     const cfg = READ_DATA_SOURCE_TOOLS[source];
     if (!cfg) {
@@ -529,7 +532,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
       }
     }
     const result = await toolExecutor(pool, req.user, cfg.tool, safeArgs);
-    if (!result?.ok && result?.code === 'permission_denied') {
+    if (!result?.ok && ['permission_denied', 'copilot_upgrade_required'].includes(result?.code)) {
       return res.status(403).json(result);
     }
     return res.json(result);
@@ -597,7 +600,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
   });
 
   // --- Send Message (Security Guard -> BYO LLM + Read-Only Tools -> Output Scrub) ---
-  app.post('/api/ai-chat/messages', requireDb, requireAuth, async (req, res) => {
+  app.post('/api/ai-chat/messages', requireDb, requireAuth, requireBasicCopilot, async (req, res) => {
     const rawMessage = String(req.body?.message || '').trim();
     if (!rawMessage) return res.status(400).json({ error: 'Message cannot be empty.' });
     if (rawMessage.length > 4000) return res.status(400).json({ error: 'Message is too long (max 4,000 characters).' });
@@ -701,7 +704,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
       [threadRow.id, req.user.id]
     );
 
-    // 4. Call LLM with strictly read-only personal tools + output leak scrubber
+    // 4. Call LLM with tier-scoped personal tools and the output leak scrubber
     let turn;
     try {
       turn = await runAiChatTurn({
@@ -716,6 +719,7 @@ export function mountAiChat(app, pool, requireDb, requireAuth, deps = {}) {
         toolExecutor,
       });
     } catch (err) {
+      if (err.code === 'copilot_upgrade_required') return res.status(403).json({ error: err.message, code: err.code, requiredPlan: 'starter' });
       return res.status(502).json({ error: sanitizeSecretError(err) });
     }
 

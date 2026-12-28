@@ -1,3 +1,4 @@
+import { userHasBasicCopilotAccess } from './copilotAccess.mjs';
 import { userHasProAccess } from './billing.mjs';
 import { audit, permissions, SOURCES } from './aiPermissions.mjs';
 
@@ -303,6 +304,7 @@ export async function executeAiReadTool(pool, user, toolName, rawArgs = {}) {
     };
   }
 
+  if (!await userHasBasicCopilotAccess(pool, user)) return { ok: false, code: 'copilot_upgrade_required', error: 'Basic Copilot reads and insights require Starter ($49.99/month) or higher.' };
   const requiredSource = TOOL_SOURCE_MAP[name];
   if (requiredSource) {
     if (!pool) {

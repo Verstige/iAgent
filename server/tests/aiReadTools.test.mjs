@@ -15,6 +15,7 @@ function createScopedMockPool({ granted = {}, clients = [], tasks = [] } = {}) {
     async query(sql, params = []) {
       const s = String(sql).trim();
       queries.push({ sql: s, params });
+      if (s.includes('FROM user_billing')) return { rows: [{plan_id:'starter',status:'active',stripe_subscription_id:'sub_test'}] };
       if (/SELECT \* FROM ai_permissions WHERE owner_id=\$1/i.test(s)) {
         return { rows: [{ owner_id: params[0], permissions: perms, consent_version: '2026-12-27' }], rowCount: 1 };
       }
