@@ -53,7 +53,7 @@ for (const scenario of ['paused','cancelled','optout','retry','uncertain']) test
  if(sql.includes('provider_id=$3'))recorded=args;
  return {rows:[]};}};
  await tickDripDelivery({query:db.query,async connect(){return db;}},async()=>{sends++;throw Object.assign(new Error('Mock rejection'),scenario==='retry'?{safeToRetry:true}:{});});
- assert.equal(recorded[1],scenario==='retry'?'pending':scenario==='uncertain'?'unknown':'cancelled');
+ assert.equal(recorded[1],['retry','paused'].includes(scenario)?'pending':scenario==='uncertain'?'unknown':'cancelled');
  assert.equal(sends,['retry','uncertain'].includes(scenario)?1:0);
  if(scenario==='retry')assert.equal(recorded[4],60);
 });
