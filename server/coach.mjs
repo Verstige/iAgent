@@ -11,6 +11,16 @@ import {
   updateCoachRate,
 } from './coachCredits.mjs';
 import { hasDownlineAccess, isSameAgency } from './downline.mjs';
+import {
+  confirmAndSaveCoachContact,
+  getActiveContactDraft,
+  handleCoachContactChatTurn,
+  initCoachContactsSchema,
+  loadUserDripCampaigns,
+  undoCoachContact,
+  updateSavedCoachContact,
+} from './coachContacts.mjs';
+import { resolveKanbanColumns } from './kanbanColumns.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 const GOAL_CATEGORIES = new Set(['business', 'calls', 'pipeline', 'learning', 'personal']);
@@ -1176,6 +1186,7 @@ export async function initCoachSchema(pool) {
     CREATE INDEX IF NOT EXISTS idx_coach_messages_owner_time ON coach_messages(owner_id, created_at DESC);
   `);
   await initCoachCreditSchema(pool);
+  await initCoachContactsSchema(pool);
 }
 
 export function mountCoach(app, pool, requireDb, requireAuth) {
@@ -1253,17 +1264,58 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
 
   app.post('/api/coach/chat', requireDb, requireAuth, async (req, res) => {
     try {
-      const message = String(req.body?.message || '').trim().slice(0, 2000);
+      const contactAction = req.body?.contactAction && typeof req.body.contactAction === 'object' ? req.body.contactAction : null;
+      const rawMessage = String(req.body?.message || '').trim().slice(0, 2000);
+      const message = rawMessage || (contactAction ? String(contactAction.displayText || '').trim().slice(0, 200) : '');
       const voiceMode = Boolean(req.body?.voiceMode);
       const sessionId = String(req.body?.sessionId || 'default').slice(0, 64);
-      if (!message) return res.status(400).json({ error: 'Message is required.' });
+      if (!message && !contactAction) return res.status(400).json({ error: 'Message is required.' });
+
+      const userMsgId = makeId('cmsg');
+      if (message) {
+        await pool.query(
+          `INSERT INTO coach_messages (id, owner_id, session_id, role, content, meta) VALUES ($1,$2,$3,'user',$4,$5::jsonb)`,
+          [userMsgId, req.user.id, sessionId, message, JSON.stringify({ voiceMode })]
+        );
+      }
+
+      // Conversational CRM contact creation flow (asks column & drip campaign, confirms card before save)
+      const contactTurn = await handleCoachContactChatTurn(pool, req.user, {
+        message: rawMessage || message,
+        sessionId,
+        contactAction,
+      });
+      if (contactTurn) {
+        const metaPayload = {
+          title: contactTurn.title || 'CoachAI',
+          badge: contactTurn.badge || 'CoachAI',
+          bullets: contactTurn.bullets || [],
+          script: null,
+          actions: [],
+          followUps: contactTurn.followUps || [],
+          contactFlow: contactTurn.contactFlow || null,
+          contactCard: contactTurn.contactCard || null,
+        };
+        const botMsgId = makeId('cmsg');
+        await pool.query(
+          `INSERT INTO coach_messages (id, owner_id, session_id, role, content, meta) VALUES ($1,$2,$3,'assistant',$4,$5::jsonb)`,
+          [botMsgId, req.user.id, sessionId, contactTurn.reply, JSON.stringify(metaPayload)]
+        );
+        const usage = await getCoachUsageSummary(pool, req.user);
+        return res.json({
+          message: {
+            id: botMsgId,
+            role: 'assistant',
+            content: contactTurn.reply,
+            meta: metaPayload,
+            createdAt: new Date().toISOString(),
+          },
+          usage,
+          savedClient: contactTurn.savedClient || null,
+        });
+      }
 
       const ctx = await buildCoachContext(pool, req.user);
-      const userMsgId = makeId('cmsg');
-      await pool.query(
-        `INSERT INTO coach_messages (id, owner_id, session_id, role, content, meta) VALUES ($1,$2,$3,'user',$4,$5::jsonb)`,
-        [userMsgId, req.user.id, sessionId, message, JSON.stringify({ voiceMode })]
-      );
 
       const actionKey = voiceMode ? 'coach_voice_turn' : 'coach_chat_turn';
       const hasOpenAI = Boolean(String(process.env.OPENAI_API_KEY || '').trim());
@@ -1346,6 +1398,94 @@ export function mountCoach(app, pool, requireDb, requireAuth) {
     } catch (err) {
       console.error('[coach/chat]', err);
       return res.status(500).json({ error: 'Coach chat failed.' });
+    }
+  });
+
+  // Conversational CRM Contact Creation endpoints (Growth CoachAI gated via /api/coach)
+  app.get('/api/coach/contacts/options', requireDb, requireAuth, async (req, res) => {
+    try {
+      const sessionId = String(req.query.sessionId || 'coach_sheet').slice(0, 64);
+      const [columnsState, dripCampaigns, activeDraft] = await Promise.all([
+        resolveKanbanColumns(pool, req.user),
+        loadUserDripCampaigns(pool, req.user),
+        getActiveContactDraft(pool, req.user.id, sessionId),
+      ]);
+      return res.json({
+        columns: columnsState.columns || [],
+        dripCampaigns,
+        activeDraft,
+      });
+    } catch (err) {
+      console.error('[coach/contacts/options]', err);
+      return res.status(500).json({ error: 'Could not load contact options.' });
+    }
+  });
+
+  app.post('/api/coach/contacts/confirm', requireDb, requireAuth, async (req, res) => {
+    try {
+      const sessionId = String(req.body?.sessionId || 'coach_sheet').slice(0, 64);
+      const messageId = String(req.body?.messageId || '').slice(0, 64);
+      const draftInput = req.body?.draft && typeof req.body.draft === 'object' ? req.body.draft : null;
+      if (!draftInput) {
+        return res.status(400).json({ error: 'Contact draft details are required.' });
+      }
+      const result = await confirmAndSaveCoachContact(pool, req.user, {
+        draftInput,
+        sessionId,
+        messageId,
+      });
+      if (!result.ok) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      return res.status(201).json(result);
+    } catch (err) {
+      console.error('[coach/contacts/confirm]', err);
+      return res.status(500).json({ error: 'Could not save contact to CRM.' });
+    }
+  });
+
+  app.patch('/api/coach/contacts/:id', requireDb, requireAuth, async (req, res) => {
+    try {
+      const clientId = String(req.params.id || '').trim();
+      const messageId = String(req.body?.messageId || '').slice(0, 64);
+      const patch = req.body?.patch && typeof req.body.patch === 'object' ? req.body.patch : req.body;
+      const result = await updateSavedCoachContact(pool, req.user, clientId, patch || {}, messageId);
+      if (!result.ok) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      return res.json(result);
+    } catch (err) {
+      console.error('[coach/contacts PATCH]', err);
+      return res.status(500).json({ error: 'Could not update contact.' });
+    }
+  });
+
+  app.post('/api/coach/contacts/:id/undo', requireDb, requireAuth, async (req, res) => {
+    try {
+      const clientId = String(req.params.id || '').trim();
+      const messageId = String(req.body?.messageId || '').slice(0, 64);
+      const result = await undoCoachContact(pool, req.user, clientId, messageId);
+      if (!result.ok) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      return res.json(result);
+    } catch (err) {
+      console.error('[coach/contacts/undo]', err);
+      return res.status(500).json({ error: 'Could not undo contact creation.' });
+    }
+  });
+
+  app.post('/api/coach/contacts/draft/cancel', requireDb, requireAuth, async (req, res) => {
+    try {
+      const sessionId = String(req.body?.sessionId || 'coach_sheet').slice(0, 64);
+      const out = await handleCoachContactChatTurn(pool, req.user, {
+        sessionId,
+        contactAction: { type: 'cancel' },
+      });
+      return res.json({ ok: true, result: out });
+    } catch (err) {
+      console.error('[coach/contacts/draft/cancel]', err);
+      return res.status(500).json({ error: 'Could not cancel contact draft.' });
     }
   });
 

@@ -11,7 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import { ASSISTANT_QUICK_PROMPTS } from '../data/insuranceKnowledge';
-import type { AppTab } from '../types';
+import type { AppTab, CrmClient, PipelineColumn } from '../types';
+import {
+  CoachContactCard,
+  type CoachContactCardData,
+  type CoachContactDraft,
+  type CoachContactFlowData,
+  type CoachContactFlowOption,
+} from './CoachContactCard';
 import {
   answerAssistantQuestion,
   type AssistantAction,
@@ -31,6 +38,8 @@ type SheetAssistantMessage = Omit<AssistantReply, 'actions'> & {
   actions?: SheetAction[];
   /** When true, body text is streaming in with a human-paced reveal */
   streaming?: boolean;
+  contactFlow?: CoachContactFlowData | null;
+  contactCard?: CoachContactCardData | null;
 };
 
 type ChatItem =
@@ -48,11 +57,11 @@ const COACH_QUICK_PROMPTS = [
   {
     group: 'Coaching & Account',
     prompts: [
+      'Add a new CRM contact',
       'Give me a daily briefing',
       'Summarize my business & AP',
       'Who is pending underwriting?',
       'What are my overdue tasks?',
-      'What can you access?',
     ],
   },
   {
@@ -172,10 +181,10 @@ function buildWelcomeMessage(firstName: string, isCoach: boolean, snap: CoachSna
           ? [{ label: 'Manage AI Permissions', type: 'open_permissions' }]
           : undefined,
       followUps: [
+        'Add a new CRM contact',
         'Give me a daily briefing',
         'Summarize my business & AP',
         'What if a client takes Eliquis?',
-        'Client says I need to think about it',
       ],
       timestamp: new Date().toISOString(),
     };
@@ -201,6 +210,9 @@ export function AssistantSheet({
   hasCoachAccess = false,
   isCloud = false,
   hideLauncher = false,
+  pipelineColumns = [],
+  onClientUpsert,
+  onClientRemove,
   onNavigate,
   onOpenClient,
   onOpenSettings,
@@ -210,6 +222,9 @@ export function AssistantSheet({
   hasCoachAccess?: boolean;
   isCloud?: boolean;
   hideLauncher?: boolean;
+  pipelineColumns?: PipelineColumn[];
+  onClientUpsert?: (client: CrmClient) => void;
+  onClientRemove?: (clientId: string) => void;
   onNavigate: (tab: AppTab) => void;
   onOpenClient: (clientId: string) => void;
   onOpenSettings?: () => void;
@@ -219,6 +234,7 @@ export function AssistantSheet({
   const isCoach = Boolean(hasCoachAccess);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [cardBusyId, setCardBusyId] = useState<string | null>(null);
   const [coachSnap, setCoachSnap] = useState<CoachSnapshotMeta | null>(null);
   const [messages, setMessages] = useState<ChatItem[]>(() => [
     buildWelcomeMessage(firstName, isCoach, null),
@@ -306,7 +322,16 @@ export function AssistantSheet({
             id: string;
             role: string;
             content: string;
-            meta?: { title?: string; badge?: string; bullets?: string[]; script?: string | null; actions?: unknown[]; followUps?: string[] };
+            meta?: {
+              title?: string;
+              badge?: string;
+              bullets?: string[];
+              script?: string | null;
+              actions?: unknown[];
+              followUps?: string[];
+              contactFlow?: CoachContactFlowData | null;
+              contactCard?: CoachContactCardData | null;
+            };
             createdAt?: string;
           }) => {
             if (m.role === 'user') {
@@ -330,6 +355,8 @@ export function AssistantSheet({
               script: m.meta?.script || undefined,
               actions: parsedActions && parsedActions.length > 0 ? parsedActions : undefined,
               followUps: Array.isArray(m.meta?.followUps) && m.meta!.followUps.length > 0 ? m.meta!.followUps : undefined,
+              contactFlow: m.meta?.contactFlow || null,
+              contactCard: m.meta?.contactCard || null,
               timestamp: m.createdAt || new Date().toISOString(),
             };
           });
@@ -444,9 +471,12 @@ export function AssistantSheet({
     [schedule]
   );
 
-  const ask = async (text: string) => {
+  const ask = async (
+    text: string,
+    options?: { contactAction?: Record<string, unknown>; silentUserBubble?: boolean }
+  ) => {
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean && !options?.contactAction) return;
 
     // Cancel any in-progress reveal cleanly so messages stay ordered
     if (streamingMsgId) {
@@ -457,21 +487,24 @@ export function AssistantSheet({
 
     const myReqId = ++reqIdRef.current;
     autoFollowRef.current = true;
-    const userMsg: ChatItem = {
-      id: `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      role: 'user',
-      text: clean,
-      timestamp: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    if (clean && !options?.silentUserBubble) {
+      const userMsg: ChatItem = {
+        id: `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        role: 'user',
+        text: clean,
+        timestamp: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, userMsg]);
+    }
     setInput('');
 
     const reduced = prefersReducedMotion();
-    const minPauseMs = reduced ? 0 : 680 + Math.floor(Math.random() * 340);
+    const isInteractiveFlow = Boolean(options?.contactAction);
+    const minPauseMs = reduced || isInteractiveFlow ? 0 : 680 + Math.floor(Math.random() * 340);
     const startTs = Date.now();
 
     // Natural beat before typing bubble appears
-    if (reduced) {
+    if (reduced || isInteractiveFlow) {
       setIsTyping(true);
     } else {
       schedule(() => {
@@ -487,7 +520,11 @@ export function AssistantSheet({
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: clean, sessionId: 'coach_sheet' }),
+          body: JSON.stringify({
+            message: clean,
+            sessionId: 'coach_sheet',
+            ...(options?.contactAction ? { contactAction: options.contactAction } : {}),
+          }),
         });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.message) {
@@ -505,8 +542,21 @@ export function AssistantSheet({
             script: m.meta?.script || undefined,
             actions: serverActions.length > 0 ? serverActions : undefined,
             followUps: Array.isArray(m.meta?.followUps) && m.meta.followUps.length > 0 ? m.meta.followUps : undefined,
+            contactFlow: m.meta?.contactFlow || null,
+            contactCard: m.meta?.contactCard || null,
             timestamp: m.createdAt || new Date().toISOString(),
           };
+          if (data.savedClient) {
+            onClientUpsert?.(data.savedClient as CrmClient);
+            const savedCard = m.meta?.contactCard as CoachContactCardData | undefined;
+            onToast(
+              `Contact saved: ${data.savedClient.name}`,
+              savedCard?.stageMeta?.label
+                ? `Column: ${savedCard.stageMeta.label}${savedCard.enrollment ? ` · Drip: ${savedCard.enrollment.campaignName}` : ''}`
+                : 'Added to your CRM pipeline.',
+              'success'
+            );
+          }
           // If server gave generic greeting & user asked a pure static insurance question (no account data!), enrich with static guide
           if (finalReply.title === 'CoachAI is ready') {
             const ref = matchStaticInsuranceReference(clean, context);
@@ -560,6 +610,11 @@ export function AssistantSheet({
     }
 
     if (myReqId !== reqIdRef.current) return;
+    if (options?.contactAction) {
+      setIsTyping(false);
+      setMessages((prev) => [...prev, { ...finalReply!, streaming: false }]);
+      return;
+    }
     const elapsed = Date.now() - startTs;
     const remaining = Math.max(0, minPauseMs - elapsed);
     const replyToShow = finalReply;
@@ -568,6 +623,251 @@ export function AssistantSheet({
       streamAssistantReply(replyToShow, myReqId);
     } else {
       schedule(() => streamAssistantReply(replyToShow, myReqId), remaining);
+    }
+  };
+
+  const handleFlowOption = (opt: CoachContactFlowOption) => {
+    if (opt.kind === 'stage' && opt.id) {
+      void ask(opt.label, {
+        contactAction: { type: 'select_stage', stage: opt.id, displayText: opt.label },
+      });
+    } else if (opt.kind === 'drip' && opt.id) {
+      void ask(`Add to ${opt.label}`, {
+        contactAction: { type: 'select_drip', dripCampaignId: opt.id, displayText: `Add to ${opt.label}` },
+      });
+    } else if (opt.kind === 'skip_drip') {
+      void ask('No, skip drip campaign', {
+        contactAction: { type: 'select_drip', dripCampaignId: null, displayText: 'No, skip drip campaign' },
+      });
+    } else if (opt.kind === 'skip_contact') {
+      void ask('Skip contact info for now', {
+        contactAction: { type: 'skip_contact_info', displayText: 'Skip contact info for now' },
+      });
+    }
+  };
+
+  const handleConfirmContact = async (msgId: string, draft: CoachContactDraft) => {
+    setCardBusyId(msgId);
+    try {
+      const res = await fetch('/api/coach/contacts/confirm', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft, sessionId: 'coach_sheet', messageId: msgId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.client) {
+        onToast('Could not save contact', data.error || 'Please check the details and try again.', 'danger');
+        return;
+      }
+      onClientUpsert?.(data.client as CrmClient);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId && m.role === 'assistant'
+            ? {
+                ...m,
+                title: `Saved: ${data.client.name}`,
+                badge: 'Saved',
+                body: `**${data.client.name}** is now in your CRM under **${data.contactCard?.stageMeta?.label || 'Pipeline'}**${data.enrollment ? ` — ${data.enrollmentNote}` : ' (no drip campaign)'}.`,
+                contactCard: data.contactCard,
+              }
+            : m
+        )
+      );
+      onToast(
+        `Contact saved: ${data.client.name}`,
+        [
+          data.contactCard?.stageMeta?.label ? `Column: ${data.contactCard.stageMeta.label}` : '',
+          data.enrollment ? `Drip: ${data.enrollment.campaignName}` : 'No drip',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        'success'
+      );
+    } catch {
+      onToast('Connection issue', 'Could not save contact right now.', 'danger');
+    } finally {
+      setCardBusyId(null);
+    }
+  };
+
+  const handleEditContactCard = async (
+    msgId: string,
+    card: CoachContactCardData,
+    patch: CoachContactDraft
+  ) => {
+    if (card.status === 'saved' && card.clientId) {
+      setCardBusyId(msgId);
+      try {
+        const res = await fetch(`/api/coach/contacts/${encodeURIComponent(card.clientId)}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patch, messageId: msgId }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.client) {
+          onToast('Could not update contact', data.error || 'Please try again.', 'danger');
+          return;
+        }
+        onClientUpsert?.(data.client as CrmClient);
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== msgId || m.role !== 'assistant' || !m.contactCard) return m;
+            const enrollment = data.enrollment !== undefined && 'dripCampaignId' in patch
+              ? data.enrollment
+              : m.contactCard.enrollment;
+            return {
+              ...m,
+              title: `Saved: ${data.client.name}`,
+              contactCard: {
+                ...m.contactCard,
+                draft: {
+                  ...m.contactCard.draft,
+                  ...patch,
+                  name: data.client.name,
+                  stage: data.client.stage,
+                  stageLabel: data.stageMeta?.label || m.contactCard.draft.stageLabel,
+                  dripCampaignId: enrollment?.campaignId || null,
+                  dripCampaignName: enrollment?.campaignName || '',
+                  dripDecision: enrollment ? 'enroll' : 'skip',
+                },
+                stageMeta: data.stageMeta || m.contactCard.stageMeta,
+                enrollment,
+                enrollmentNote: data.enrollmentNote ?? m.contactCard.enrollmentNote,
+              },
+            };
+          })
+        );
+        onToast(`Updated: ${data.client.name}`, 'Changes synced to CRM.', 'success');
+      } catch {
+        onToast('Connection issue', 'Could not update contact right now.', 'danger');
+      } finally {
+        setCardBusyId(null);
+      }
+      return;
+    }
+
+    // Pre-save edit: update card immediately and sync draft to server
+    setCardBusyId(msgId);
+    try {
+      const res = await fetch('/api/coach/chat', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: '',
+          sessionId: 'coach_sheet',
+          contactAction: { type: 'edit_draft', patch },
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.message?.meta?.contactCard) {
+        const nextCard = data.message.meta.contactCard as CoachContactCardData;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId && m.role === 'assistant'
+              ? { ...m, contactCard: nextCard }
+              : m
+          )
+        );
+        onToast('Card updated', 'Review and tap Confirm & Save when ready.', 'info');
+      } else {
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== msgId || m.role !== 'assistant' || !m.contactCard) return m;
+            const col = (m.contactCard.columns || pipelineColumns).find((c) => c.id === patch.stage);
+            return {
+              ...m,
+              contactCard: {
+                ...m.contactCard,
+                draft: { ...m.contactCard.draft, ...patch },
+                stageMeta: col
+                  ? { id: col.id, label: col.label, color: col.color, bg: col.bg }
+                  : m.contactCard.stageMeta,
+              },
+            };
+          })
+        );
+      }
+    } catch {
+      onToast('Could not sync draft edit', 'Try again in a moment.', 'warning');
+    } finally {
+      setCardBusyId(null);
+    }
+  };
+
+  const handleUndoContact = async (msgId: string, clientId: string) => {
+    setCardBusyId(msgId);
+    try {
+      const res = await fetch(`/api/coach/contacts/${encodeURIComponent(clientId)}/undo`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId: msgId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        onToast('Could not undo', data.error || 'Contact may already be removed.', 'danger');
+        return;
+      }
+      onClientRemove?.(clientId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId && m.role === 'assistant' && m.contactCard
+            ? {
+                ...m,
+                title: `Undone: ${data.clientName || m.contactCard.draft.name}`,
+                badge: 'Undone',
+                contactCard: {
+                  ...m.contactCard,
+                  status: 'undone',
+                  undoAvailable: false,
+                },
+              }
+            : m
+        )
+      );
+      onToast(
+        `Contact undone: ${data.clientName || 'Removed'}`,
+        data.cancelledEnrollments > 0
+          ? `Removed from CRM & cancelled ${data.cancelledEnrollments} drip enrollment.`
+          : 'Removed from CRM.',
+        'info'
+      );
+    } catch {
+      onToast('Connection issue', 'Could not undo contact right now.', 'danger');
+    } finally {
+      setCardBusyId(null);
+    }
+  };
+
+  const handleCancelDraft = async (msgId: string) => {
+    setCardBusyId(msgId);
+    try {
+      await fetch('/api/coach/contacts/draft/cancel', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: 'coach_sheet' }),
+      });
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId && m.role === 'assistant' && m.contactCard
+            ? {
+                ...m,
+                title: 'Contact Draft Cancelled',
+                badge: 'Cancelled',
+                contactCard: { ...m.contactCard, status: 'cancelled' },
+              }
+            : m
+        )
+      );
+      onToast('Draft discarded', 'Nothing was saved to your CRM.', 'info');
+    } catch {
+      onToast('Could not discard draft', 'Try again in a moment.', 'warning');
+    } finally {
+      setCardBusyId(null);
     }
   };
 
@@ -614,6 +914,14 @@ export function AssistantSheet({
     setStreamingMsgId(null);
     setStreamedText('');
     setMessages([buildWelcomeMessage(firstName, isCoach, coachSnap)]);
+    if (isCoach && isCloud) {
+      fetch('/api/coach/contacts/draft/cancel', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: 'coach_sheet' }),
+      }).catch(() => {});
+    }
   };
 
   const promptLibrary = useMemo(
@@ -761,7 +1069,7 @@ export function AssistantSheet({
               onScroll={handleScroll}
               className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5"
             >
-              {messages.map((msg) => {
+              {messages.map((msg, msgIndex) => {
                 if (msg.role === 'user') {
                   return (
                     <div key={msg.id} className="flex justify-end coach-bubble-in">
@@ -775,6 +1083,12 @@ export function AssistantSheet({
                 const isCurrentlyStreaming = msg.streaming && msg.id === streamingMsgId;
                 const visibleBody = isCurrentlyStreaming ? streamedText : msg.body;
                 const showExtras = !isCurrentlyStreaming;
+                const hasLaterContactMsg = messages
+                  .slice(msgIndex + 1)
+                  .some((m) => m.role === 'assistant' && (m.contactCard || m.contactFlow));
+                const isLatestAssistant = !messages
+                  .slice(msgIndex + 1)
+                  .some((m) => m.role === 'assistant');
 
                 return (
                   <div key={msg.id} className="flex flex-col gap-2 max-w-[95%] coach-bubble-in">
@@ -839,14 +1153,79 @@ export function AssistantSheet({
                       ) : null}
                     </div>
 
-                    {showExtras && msg.followUps && msg.followUps.length > 0 ? (
+                    {/* Interactive Kanban Column & Saved Drip Campaign Picker Buttons */}
+                    {showExtras && msg.contactFlow && msg.contactFlow.options.length > 0 && isLatestAssistant ? (
+                      <div className="flex flex-wrap gap-1.5 coach-details-in">
+                        {msg.contactFlow.options.map((opt) => (
+                          <button
+                            key={`${opt.kind}-${opt.id || opt.label}`}
+                            type="button"
+                            onClick={() => handleFlowOption(opt)}
+                            className={`rounded-full px-3.5 min-h-[42px] md:min-h-[34px] text-[12.5px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                              opt.kind === 'skip_drip' || opt.kind === 'skip_contact'
+                                ? 'glass-subtle text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                : 'glass-btn hover:border-[var(--accent)]'
+                            }`}
+                          >
+                            {opt.kind === 'stage' && opt.color ? (
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ background: opt.color }}
+                              />
+                            ) : opt.kind === 'drip' ? (
+                              <Sparkles className="w-3 h-3 text-[var(--accent)] shrink-0" />
+                            ) : null}
+                            <span>{opt.label}</span>
+                            {opt.kind === 'drip' && typeof opt.stepCount === 'number' ? (
+                              <span className="text-[10.5px] text-[var(--text-muted)] font-medium">
+                                {opt.stepCount} step{opt.stepCount === 1 ? '' : 's'}
+                              </span>
+                            ) : null}
+                          </button>
+                        ))}
+                        {msg.contactFlow.allowCancel ? (
+                          <button
+                            type="button"
+                            onClick={() => void ask('Cancel', { contactAction: { type: 'cancel', displayText: 'Cancel' } })}
+                            className="rounded-full px-3 min-h-[42px] md:min-h-[34px] text-[12px] font-medium glass-subtle text-[var(--text-muted)] hover:text-[var(--status-danger)] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {/* CRM Contact Confirm / Saved / Undone Card */}
+                    {showExtras && msg.contactCard ? (
+                      <CoachContactCard
+                        card={msg.contactCard}
+                        fallbackColumns={pipelineColumns}
+                        busy={cardBusyId === msg.id}
+                        superseded={msg.contactCard.status === 'pending_confirm' && hasLaterContactMsg}
+                        onConfirm={(draft) => void handleConfirmContact(msg.id, draft)}
+                        onSaveEdit={(patch) => void handleEditContactCard(msg.id, msg.contactCard!, patch)}
+                        onCancelDraft={() => void handleCancelDraft(msg.id)}
+                        onUndo={(clientId) => void handleUndoContact(msg.id, clientId)}
+                        onOpenClient={(clientId) => {
+                          onOpenClient(clientId);
+                          setOpen(false);
+                        }}
+                        onStartNew={() =>
+                          void ask('Add a new CRM contact', {
+                            contactAction: { type: 'start', displayText: 'Add a new CRM contact' },
+                          })
+                        }
+                      />
+                    ) : null}
+
+                    {showExtras && msg.followUps && msg.followUps.length > 0 && isLatestAssistant ? (
                       <div className="flex flex-wrap gap-1.5 coach-details-in">
                         {msg.followUps.map((fp) => (
                           <button
                             key={fp}
                             type="button"
                             onClick={() => void ask(fp)}
-                            className="rounded-full px-2.5 py-1 text-[12px] font-medium glass-subtle hover:border-[var(--accent)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+                            className="rounded-full px-3 min-h-[38px] md:min-h-0 md:py-1 text-[12px] font-medium glass-subtle hover:border-[var(--accent)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
                           >
                             {fp}
                           </button>
@@ -923,10 +1302,10 @@ export function AssistantSheet({
             >
               <input
                 ref={inputRef}
-                className="glass-input flex-1 !rounded-full"
+                className="glass-input flex-1 !rounded-full !text-[16px] md:!text-[13.5px]"
                 placeholder={
                   isCoach
-                    ? 'Ask CoachAI about your account, calls, or scripts…'
+                    ? 'Ask CoachAI or add a CRM contact…'
                     : 'Ask about insurance, meds, clients, AP, team…'
                 }
                 value={input}

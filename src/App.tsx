@@ -1968,6 +1968,17 @@ export default function App() {
         hasCoachAccess={hasCoachAccess}
         isCloud={isCloud}
         hideLauncher={tab === 'chat'}
+        pipelineColumns={kanbanColumnsState.columns}
+        onClientUpsert={(client) => {
+          setClients((prev) => {
+            const exists = prev.some((c) => c.id === client.id);
+            return exists ? prev.map((c) => (c.id === client.id ? client : c)) : [client, ...prev];
+          });
+        }}
+        onClientRemove={(clientId) => {
+          setClients((prev) => prev.filter((c) => c.id !== clientId));
+          setSelectedClientId((cur) => (cur === clientId ? null : cur));
+        }}
         onNavigate={setTab}
         onOpenClient={handleOpenClient}
         onOpenSettings={() => setShowSettings(true)}
