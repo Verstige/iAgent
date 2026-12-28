@@ -96,3 +96,20 @@ test('invalid dates, times, channel destinations and action kinds fail closed',a
   await assert.rejects(proposeAiAction(pool,user,'delete_client',{clientId:'x'},access),/Unsupported/);
   await assert.rejects(proposeAiAction(mock({target:{name:'No phone'}}),user,'text_customer',{clientId:'x',body:'Hi'},access),/no destination/);
 });
+test('chat supersedes stale read-only history and returns a proposal without creating a task',async()=>{
+  const { runAiChatTurn }=await import('../aiChat.mjs');
+  const pool=mock();let round=0;
+  const result=await runAiChatTurn({
+    pool,user:{id:'own',role:'owner',name:'Agent'},auth:{mode:'openai_api_key',model:'test',url:'https://example.test',apiKey:'test'},
+    history:[{role:'assistant',content:'I cannot create tasks because this workspace is strictly read-only.'}],
+    userMessage:'Create a task to follow up tomorrow',
+    fetchImpl:async(_,init)=>{
+      const request=JSON.parse(init.body);
+      assert.match(request.instructions,/Earlier assistant messages.*outdated/);
+      assert.ok(request.tools.some(t=>t.name==='propose_my_create_task'));
+      return new Response(JSON.stringify(++round===1?{output:[{type:'function_call',call_id:'proposal',name:'propose_my_create_task',arguments:JSON.stringify({payload:{title:'Follow up',dueDate:'2026-12-29'}})}]}:{output_text:'Review the confirmation card to create this task.'}),{headers:{'content-type':'application/json'}});
+    }
+  });
+  assert.equal(result.actions.length,1);assert.equal(result.actions[0].status,'pending');
+  assert.equal(pool.calls.some(c=>c.sql.includes('INSERT INTO tasks')),false);
+});
