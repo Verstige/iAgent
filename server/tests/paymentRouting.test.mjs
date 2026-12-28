@@ -93,11 +93,29 @@ test('billing checkout endpoints block Stripe subscriptions for affiliates and b
   const profiles = new Map([
     ['u_default', { opted_in: false, status: 'active', migration_status: 'none' }],
     ['u_aff', { opted_in: true, status: 'active', migration_status: 'none' }],
+    ['u_aff_referred', { opted_in: true, status: 'active', migration_status: 'none' }],
   ]);
 
   const fakePool = {
     async query(sql, params = []) {
       const s = sql.replace(/\s+/g, ' ').trim();
+      if (s.includes('FROM affiliate_referrals r') && s.includes('WHERE r.referred_user_id = $1')) {
+        if (params[0] === 'u_aff_referred') {
+          return {
+            rowCount: 1,
+            rows: [{
+              affiliate_user_id: 'u_referrer',
+              referral_code_used: 'IAG-REF-99',
+              referral_status: 'signed_up',
+              whop_username: '@partner_whop',
+              opted_in: true,
+              affiliate_status: 'active',
+              commission_rate: 20,
+            }],
+          };
+        }
+        return { rowCount: 0, rows: [] };
+      }
       if (s.includes('FROM affiliate_profiles') && s.includes('WHERE user_id = $1')) {
         const p = profiles.get(params[0]);
         return { rowCount: p ? 1 : 0, rows: p ? [p] : [] };
@@ -177,6 +195,20 @@ test('billing checkout endpoints block Stripe subscriptions for affiliates and b
     const affWhopJson = await affWhopSub.json();
     assert.equal(affWhopJson.provider, 'whop');
     assert.equal(affWhopJson.url, 'https://whop.com/checkout/plan_growth');
+    assert.equal(affWhopJson.attributedWhopUsername, '');
+
+    // 7) Attributed signup opted into affiliate -> Whop checkout appends ?a=<referrer_whop_username>
+    const refWhopSub = await fetch(`${base}/api/billing/whop/checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-user-id': 'u_aff_referred' },
+      body: JSON.stringify({ planId: 'growth' }),
+    });
+    assert.equal(refWhopSub.status, 200);
+    const refWhopJson = await refWhopSub.json();
+    assert.equal(refWhopJson.provider, 'whop');
+    assert.equal(refWhopJson.url, 'https://whop.com/checkout/plan_growth?a=partner_whop');
+    assert.equal(refWhopJson.attributedReferralCode, 'IAG-REF-99');
+    assert.equal(refWhopJson.attributedWhopUsername, 'partner_whop');
   } finally {
     server.close();
     if (prevStripe !== undefined) process.env.STRIPE_SECRET_KEY = prevStripe;

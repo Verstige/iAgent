@@ -98,6 +98,30 @@ export async function getAffiliateRoutingState(pool, userId) {
   };
 }
 
+export async function getReferringAffiliateForUser(pool, referredUserId) {
+  if (!pool || !referredUserId) return null;
+  const q = await pool.query(
+    `SELECT r.affiliate_user_id, r.referral_code_used, r.status AS referral_status,
+            p.whop_username, p.opted_in, p.status AS affiliate_status, p.commission_rate
+     FROM affiliate_referrals r
+     JOIN affiliate_profiles p ON p.user_id = r.affiliate_user_id
+     WHERE r.referred_user_id = $1
+       AND r.status <> 'blocked_self_referral'
+       AND p.opted_in = TRUE
+       AND p.status <> 'suspended'
+     LIMIT 1`,
+    [referredUserId]
+  );
+  if (q.rowCount === 0) return null;
+  const r = q.rows[0];
+  return {
+    affiliateUserId: r.affiliate_user_id,
+    referralCode: String(r.referral_code_used || '').trim().toUpperCase(),
+    whopUsername: String(r.whop_username || '').trim().replace(/^@/, ''),
+    commissionRate: Number(r.commission_rate) || DEFAULT_COMMISSION_RATE,
+  };
+}
+
 export async function markStripeToWhopMigrationResult(pool, userId, { status, blocker = '', effectiveAt = null }) {
   if (!pool || !userId) return;
   await pool.query(

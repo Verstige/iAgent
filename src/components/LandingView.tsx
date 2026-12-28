@@ -43,13 +43,21 @@ export function LandingView({
   });
   const [showApplyModal, setShowApplyModal] = useState(false);
 
-  // Track incoming affiliate referral link clicks (?ref=CODE)
+  // Track incoming affiliate referral link clicks (?ref=CODE) across session & 30-day localStorage
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ref = (params.get('ref') || '').trim().toUpperCase();
     if (!ref) return;
     try {
       sessionStorage.setItem('iagent_ref_code', ref);
+    } catch {
+      // ignore storage restrictions
+    }
+    try {
+      localStorage.setItem(
+        'iagent_ref_code_v2',
+        JSON.stringify({ code: ref, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 })
+      );
     } catch {
       // ignore storage restrictions
     }
@@ -607,10 +615,24 @@ function AuthModal({
     const fromUrl = (params.get('ref') || '').trim().toUpperCase();
     if (fromUrl) return fromUrl;
     try {
-      return (sessionStorage.getItem('iagent_ref_code') || '').trim().toUpperCase();
+      const fromSession = (sessionStorage.getItem('iagent_ref_code') || '').trim().toUpperCase();
+      if (fromSession) return fromSession;
     } catch {
-      return '';
+      // ignore storage restrictions
     }
+    try {
+      const raw = localStorage.getItem('iagent_ref_code_v2');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { code?: string; expiresAt?: number };
+        if (parsed?.code && (!parsed.expiresAt || parsed.expiresAt > Date.now())) {
+          return String(parsed.code).trim().toUpperCase();
+        }
+        localStorage.removeItem('iagent_ref_code_v2');
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+    return '';
   });
   const [inviteInfo, setInviteInfo] = useState<{ uplineName: string; agencyName: string } | null>(null);
   const [inviteError, setInviteError] = useState('');
@@ -673,6 +695,12 @@ function AuthModal({
           inviteCode: inviteCode.trim() || undefined,
           referralCode: referralCode || undefined,
         });
+        try {
+          sessionStorage.removeItem('iagent_ref_code');
+          localStorage.removeItem('iagent_ref_code_v2');
+        } catch {
+          // ignore storage restrictions
+        }
         onAuthenticated(user);
       } else {
         const { user } = await api.login({ email, password });

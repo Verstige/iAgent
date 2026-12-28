@@ -2,7 +2,9 @@ import { getAppUrl } from './appUrl.mjs';
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import {
+  appendWhopAffiliateParam,
   getAffiliateRoutingState,
+  getReferringAffiliateForUser,
   getWhopPayoutsUrl,
   markStripeToWhopMigrationResult,
   recordAffiliateCommissionFromPayment,
@@ -221,21 +223,28 @@ export function getPlanById(planId) {
   return BILLING_PLANS.find((p) => p.id === planId) || BILLING_PLANS[0];
 }
 
-export function publicPlans({ includeWhopUrls = false } = {}) {
+export function publicPlans({ includeWhopUrls = false, whopAffiliateUsername = '' } = {}) {
   const freePlan = {
     ...FREE_PLAN,
     checkoutUrl: '',
   };
-  return [freePlan, ...BILLING_PLANS.map((p) => ({
-    id: p.id,
-    name: p.name,
-    priceMonthly: p.priceMonthly,
-    monthlyCredits: p.monthlyCredits,
-    estimatedCallMinutes: p.estimatedCallMinutes,
-    badge: p.badge,
-    features: p.features,
-    checkoutUrl: includeWhopUrls ? (process.env[p.whopUrlEnv] || '') : '',
-  }))];
+  return [freePlan, ...BILLING_PLANS.map((p) => {
+    const rawWhopUrl = String(process.env[p.whopUrlEnv] || '').trim();
+    const attributedWhopUrl =
+      rawWhopUrl && whopAffiliateUsername
+        ? appendWhopAffiliateParam(rawWhopUrl, whopAffiliateUsername) || rawWhopUrl
+        : rawWhopUrl;
+    return {
+      id: p.id,
+      name: p.name,
+      priceMonthly: p.priceMonthly,
+      monthlyCredits: p.monthlyCredits,
+      estimatedCallMinutes: p.estimatedCallMinutes,
+      badge: p.badge,
+      features: p.features,
+      checkoutUrl: includeWhopUrls ? attributedWhopUrl : '',
+    };
+  })];
 }
 
 export function publicPacks() {
@@ -1267,15 +1276,26 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       }
       const plan = BILLING_PLANS.find((p) => p.id === planId);
       if (!plan) return res.status(404).json({ error: 'Plan not found.' });
-      const whopUrl = String(process.env[plan.whopUrlEnv] || '').trim();
-      if (!whopUrl) {
+      const baseWhopUrl = String(process.env[plan.whopUrlEnv] || '').trim();
+      if (!baseWhopUrl) {
         return res.status(503).json({
           error: `Whop checkout is not configured yet for the ${plan.name} plan. Set ${plan.whopUrlEnv}.`,
           missing: [plan.whopUrlEnv],
           subscriptionProvider: 'whop',
         });
       }
-      return res.json({ url: whopUrl, provider: 'whop', planId: plan.id });
+      const refAff = await getReferringAffiliateForUser(pool, req.user.id);
+      const attributedUrl =
+        refAff?.whopUsername
+          ? appendWhopAffiliateParam(baseWhopUrl, refAff.whopUsername) || baseWhopUrl
+          : baseWhopUrl;
+      return res.json({
+        url: attributedUrl,
+        provider: 'whop',
+        planId: plan.id,
+        attributedReferralCode: refAff?.referralCode || '',
+        attributedWhopUsername: refAff?.whopUsername || '',
+      });
     } catch (err) {
       console.error('[billing/whop/checkout]', err);
       return res.status(500).json({ error: err?.message || 'Could not start Whop checkout.' });
@@ -1300,9 +1320,10 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
 
   app.get('/api/billing/me', requireDb, requireAuth, async (req, res) => {
     try {
-      const [row, affState, eventsQ] = await Promise.all([
+      const [row, affState, refAff, eventsQ] = await Promise.all([
         ensureBillingRow(pool, req.user),
         getAffiliateRoutingState(pool, req.user.id),
+        getReferringAffiliateForUser(pool, req.user.id),
         pool.query(
           `SELECT id, action, credits, source, meta, created_at FROM billing_usage_events WHERE user_id = $1 ORDER BY created_at DESC LIMIT 25`,
           [req.user.id]
@@ -1310,7 +1331,10 @@ export function mountBilling(app, pool, requireDb, requireAuth) {
       ]);
       return res.json({
         billing: formatBilling(row, req.user, affState),
-        plans: publicPlans({ includeWhopUrls: affState.optedIn }),
+        plans: publicPlans({
+          includeWhopUrls: affState.optedIn,
+          whopAffiliateUsername: refAff?.whopUsername || '',
+        }),
         packs: publicPacks(),
         creditCosts: CREDIT_COSTS,
         recentUsage: eventsQ.rows,
