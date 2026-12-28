@@ -614,6 +614,46 @@ input[type="range"].ios-slider::-webkit-slider-thumb {
     0 2px 8px rgba(15, 23, 42, 0.16);
 }
 
+/* Deal Celebration Card animations */
+@keyframes dealCardShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes dealConfettiPop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg) scale(0.35);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(var(--scale, 1));
+  }
+}
+
+.deal-card-shimmer {
+  background-size: 200% 100%;
+  animation: dealCardShimmer 6s ease-in-out infinite;
+}
+
+.deal-confetti-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  animation: dealConfettiPop 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,

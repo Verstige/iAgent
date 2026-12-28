@@ -2,6 +2,13 @@ import crypto from 'node:crypto';
 import { activeTierOverride } from './billing.mjs';
 import { isPlatformOwnerUser } from './agencySettings.mjs';
 import { createNotification } from './notifications.mjs';
+import {
+  DEFAULT_CHAT_SETTINGS,
+  getWorkspaceChatSettings,
+  publishPolicyDealCard,
+  resolveDealChannel,
+  sanitizeChatSettings,
+} from './dealCards.mjs';
 
 const VALID_CHANNEL_KINDS = new Set(['channel', 'group', 'announcement', 'dm']);
 const VALID_MEMBER_ROLES = new Set(['owner', 'moderator', 'member']);
@@ -215,6 +222,22 @@ export async function initChatSchema(pool) {
 
     CREATE INDEX IF NOT EXISTS idx_chat_mod_log_workspace
       ON agency_chat_moderation_log(workspace_owner_id, created_at DESC);
+
+    ALTER TABLE agency_chat_workspaces
+      ADD COLUMN IF NOT EXISTS settings_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+    ALTER TABLE agency_chat_messages
+      ADD COLUMN IF NOT EXISTS message_type TEXT NOT NULL DEFAULT 'text';
+
+    ALTER TABLE agency_chat_messages
+      ADD COLUMN IF NOT EXISTS card_json JSONB;
+
+    ALTER TABLE agency_chat_messages
+      ADD COLUMN IF NOT EXISTS dedupe_key TEXT;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_messages_workspace_dedupe
+      ON agency_chat_messages(workspace_owner_id, dedupe_key)
+      WHERE dedupe_key IS NOT NULL;
   `);
 }
 
@@ -505,6 +528,11 @@ function rowToMessage(row) {
     senderRole: row.sender_role || 'member',
     parentId: row.parent_id || null,
     body: row.deleted_at ? '' : row.body,
+    messageType: row.message_type === 'deal_card' ? 'deal_card' : 'text',
+    card:
+      !row.deleted_at && row.card_json && typeof row.card_json === 'object'
+        ? row.card_json
+        : null,
     reactions,
     isPinned: Boolean(row.is_pinned),
     pinnedBy: row.pinned_by || null,
@@ -1860,4 +1888,171 @@ export function mountChat(app, pool, requireDb, requireAuth) {
       return res.status(500).json({ error: 'Could not unmute member.' });
     }
   });
+
+  // Read workspace deal card & privacy settings (all eligible members see what policy applies)
+  app.get('/api/chat/settings', ...chatGuard, async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const ctx = req.chatCtx;
+      await ensureWorkspaceDefaults(pool, ctx);
+      const settings = await getWorkspaceChatSettings(pool, ctx.workspaceOwnerId);
+      const resolvedChannel = await resolveDealChannel(pool, ctx.workspaceOwnerId, settings);
+      return res.json({
+        settings,
+        resolvedChannelId: resolvedChannel?.id || null,
+        resolvedChannelName: resolvedChannel?.name || null,
+        canEdit: Boolean(ctx.canModerate),
+      });
+    } catch (err) {
+      console.error('[chat/settings GET]', err.message);
+      return res.status(500).json({ error: 'Could not load chat settings.' });
+    }
+  });
+
+  // Update workspace deal card & privacy settings (owners & moderators only)
+  app.patch('/api/chat/settings', ...chatGuard, async (req, res) => {
+    const ctx = req.chatCtx;
+    if (!ctx.canModerate) {
+      return res.status(403).json({
+        error: 'Only agency owners and moderators can update deal card and privacy settings.',
+      });
+    }
+    try {
+      await ensureWorkspaceDefaults(pool, ctx);
+      const current = await getWorkspaceChatSettings(pool, ctx.workspaceOwnerId);
+      const patch = req.body?.settings && typeof req.body.settings === 'object' ? req.body.settings : req.body || {};
+      const next = sanitizeChatSettings(patch, current);
+
+      // Strictly enforce that any chosen dealCardChannelId belongs to THIS agency workspace and is not a DM
+      if (next.dealCardChannelId) {
+        const chQ = await pool.query(
+          `SELECT id, workspace_owner_id, kind, archived_at
+           FROM agency_chat_channels
+           WHERE id = $1 AND workspace_owner_id = $2 AND archived_at IS NULL AND kind <> 'dm'
+           LIMIT 1`,
+          [next.dealCardChannelId, ctx.workspaceOwnerId]
+        );
+        if (chQ.rowCount === 0) {
+          return res.status(400).json({ error: 'Selected destination channel was not found in your agency.' });
+        }
+      }
+
+      await pool.query(
+        `UPDATE agency_chat_workspaces
+         SET settings_json = $1::jsonb, updated_at = NOW()
+         WHERE owner_user_id = $2`,
+        [JSON.stringify(next), ctx.workspaceOwnerId]
+      );
+
+      await logModeration(pool, ctx, {
+        channelId: next.dealCardChannelId,
+        action: 'settings.updated',
+        reason: `Deal cards ${next.dealCardsEnabled ? 'enabled' : 'disabled'} · First name: ${next.includeClientFirstName ? 'on' : 'off'}`,
+        meta: next,
+      });
+
+      const resolvedChannel = await resolveDealChannel(pool, ctx.workspaceOwnerId, next);
+      pushToUsers(ctx.workspaceOwnerId, Array.from(ctx.memberIds), 'settings.updated', {
+        settings: next,
+        resolvedChannelId: resolvedChannel?.id || null,
+        resolvedChannelName: resolvedChannel?.name || null,
+      });
+
+      return res.json({
+        settings: next,
+        resolvedChannelId: resolvedChannel?.id || null,
+        resolvedChannelName: resolvedChannel?.name || null,
+        canEdit: true,
+      });
+    } catch (err) {
+      console.error('[chat/settings PATCH]', err.message);
+      return res.status(500).json({ error: 'Could not save chat settings.' });
+    }
+  });
+
+  // Manually share a policy deal card from the CRM into the caller's own agency chat
+  app.post('/api/chat/deal-card', ...chatGuard, async (req, res) => {
+    const ctx = req.chatCtx;
+    try {
+      const clientId = String(req.body?.clientId || '').trim();
+      const targetChannelId = req.body?.channelId ? String(req.body.channelId).trim() : null;
+
+      let clientData = null;
+      let policyOwnerId = ctx.userId;
+
+      if (clientId) {
+        const cQ = await pool.query(`SELECT id, owner_id, data FROM clients WHERE id = $1 LIMIT 1`, [clientId]);
+        if (cQ.rowCount === 0) {
+          return res.status(404).json({ error: 'Client not found.' });
+        }
+        const rowOwnerId = String(cQ.rows[0].owner_id);
+        if (rowOwnerId !== ctx.userId && !ctx.memberIds.has(rowOwnerId)) {
+          return res.status(403).json({ error: 'Not authorized to share this client policy.' });
+        }
+        if (rowOwnerId !== ctx.userId && !ctx.canModerate) {
+          return res.status(403).json({ error: 'You can only share your own issued policies.' });
+        }
+        clientData = cQ.rows[0].data || {};
+        policyOwnerId = rowOwnerId;
+      } else {
+        const raw = req.body?.policy && typeof req.body.policy === 'object' ? req.body.policy : req.body || {};
+        clientData = {
+          state: raw.state,
+          coverageAmount: raw.coverageAmount,
+          policy: {
+            carrierId: raw.carrierId || raw.carrier,
+            productName: raw.productName || raw.product,
+            monthlyPremium: raw.monthlyPremium,
+            coverageAmount: raw.coverageAmount,
+            status: 'issued',
+          },
+        };
+      }
+
+      if (targetChannelId) {
+        const chQ = await pool.query(`SELECT * FROM agency_chat_channels WHERE id = $1 LIMIT 1`, [targetChannelId]);
+        const access = await canAccessChannel(pool, ctx, chQ.rows[0]);
+        if (!access.allowed) return res.status(access.status).json({ error: access.error });
+        if (chQ.rows[0].kind === 'dm') {
+          return res.status(400).json({ error: 'Choose an agency channel rather than a DM.' });
+        }
+      }
+
+      const result = await publishPolicyIssuedDealCard(pool, {
+        clientId: clientId || null,
+        ownerId: policyOwnerId,
+        client: clientData,
+        source: 'crm_manual',
+        targetChannelId,
+        dedupeKey: null,
+      });
+
+      if (!result.posted) {
+        return res.status(400).json({ error: 'Could not share deal card to agency chat.', reason: result.reason });
+      }
+      return res.status(201).json({
+        ok: true,
+        message: result.message,
+        channelId: result.channelId,
+        channelName: result.channelName,
+      });
+    } catch (err) {
+      console.error('[chat/deal-card POST]', err.message);
+      return res.status(500).json({ error: 'Could not share deal card.' });
+    }
+  });
 }
+
+export async function publishPolicyIssuedDealCard(pool, options) {
+  return publishPolicyDealCard(pool, {
+    ...options,
+    resolveChatContext,
+    ensureWorkspaceDefaults,
+    getAuthorizedAudienceIds,
+    pushToUsers,
+    rowToMessage,
+    createNotification,
+  });
+}
+
+export { DEFAULT_CHAT_SETTINGS };

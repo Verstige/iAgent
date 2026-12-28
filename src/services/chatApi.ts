@@ -1,4 +1,11 @@
 import type { TeamMember } from '../types';
+import {
+  buildDemoDealCard,
+  type ChatWorkspaceSettings,
+  type DealCardPayload,
+} from '../utils/dealCardFormatting';
+
+export type { ChatWorkspaceSettings, DealCardPayload };
 
 export type ChatChannelKind = 'channel' | 'group' | 'announcement' | 'dm';
 export type ChatMemberRole = 'owner' | 'moderator' | 'member';
@@ -56,6 +63,8 @@ export interface ChatMessage {
   senderRole: ChatMemberRole;
   parentId: string | null;
   body: string;
+  messageType?: 'text' | 'deal_card';
+  card?: DealCardPayload | null;
   reactions: Record<string, string[]>;
   isPinned: boolean;
   pinnedBy: string | null;
@@ -300,6 +309,46 @@ export const chatApi = {
       { method: 'DELETE' }
     );
   },
+  getSettings() {
+    return request<{
+      settings: ChatWorkspaceSettings;
+      resolvedChannelId: string | null;
+      resolvedChannelName: string | null;
+      canEdit: boolean;
+    }>('/api/chat/settings');
+  },
+  updateSettings(patch: Partial<ChatWorkspaceSettings>) {
+    return request<{
+      settings: ChatWorkspaceSettings;
+      resolvedChannelId: string | null;
+      resolvedChannelName: string | null;
+      canEdit: boolean;
+    }>('/api/chat/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ settings: patch }),
+    });
+  },
+  shareDealCard(input: {
+    clientId?: string;
+    channelId?: string | null;
+    policy?: {
+      carrierId?: string;
+      productName?: string;
+      monthlyPremium?: number;
+      coverageAmount?: number;
+      state?: string;
+    };
+  }) {
+    return request<{
+      ok: boolean;
+      message: ChatMessage;
+      channelId: string;
+      channelName: string;
+    }>('/api/chat/deal-card', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
 };
 
 export function buildDemoChatState(activeUser: TeamMember, team: TeamMember[]) {
@@ -473,14 +522,72 @@ export function buildDemoChatState(activeUser: TeamMember, team: TeamMember[]) {
     ],
     'demo-ch-wins': [
       {
+        id: 'demo-msg-4-gold',
+        channelId: 'demo-ch-wins',
+        workspaceOwnerId: owner.id,
+        senderId: owner.id,
+        senderName: owner.name,
+        senderRole: 'owner',
+        parentId: null,
+        body: `${owner.name} closed a $5,100 AP policy ($425.00/mo) — Mutual of Omaha Living Promise (FL)`,
+        messageType: 'deal_card',
+        card: buildDemoDealCard({
+          agentId: owner.id,
+          agentName: owner.name,
+          agentRole: 'owner',
+          agentAvatar: owner.avatarData,
+          agencyName: activeUser.agencyName || 'Agency Community',
+          monthlyPremium: 425,
+          coverageAmount: 100000,
+          carrier: {
+            id: 'mutual_of_omaha',
+            name: 'Mutual of Omaha',
+            shortName: 'MoO',
+            accent: '#0d9488',
+          },
+          productName: 'Living Promise Level',
+          state: 'FL',
+          clientFirstName: null,
+          style: 'gold',
+        }),
+        reactions: { '🔥': [owner.id, other?.id || owner.id], '🎉': [other?.id || owner.id], '🚀': [owner.id] },
+        isPinned: true,
+        pinnedBy: owner.id,
+        pinnedAt: new Date(now - 1000 * 60 * 140).toISOString(),
+        editedAt: null,
+        deletedAt: null,
+        deletedBy: null,
+        createdAt: new Date(now - 1000 * 60 * 180).toISOString(),
+      },
+      {
         id: 'demo-msg-4',
         channelId: 'demo-ch-wins',
         workspaceOwnerId: owner.id,
         senderId: other?.id || owner.id,
         senderName: other?.name || owner.name,
-        senderRole: 'member',
+        senderRole: other?.isLeader ? 'moderator' : 'member',
         parentId: null,
-        body: 'Submitted $1,440 AP final expense policy with Americo Eagle! 🎉',
+        body: `${other?.name || owner.name} closed a $1,980 AP policy ($165.00/mo) — Americo Eagle Select (TX)`,
+        messageType: 'deal_card',
+        card: buildDemoDealCard({
+          agentId: other?.id || owner.id,
+          agentName: other?.name || owner.name,
+          agentRole: other?.isLeader ? 'leader' : 'agent',
+          agentAvatar: other?.avatarData,
+          agencyName: activeUser.agencyName || 'Agency Community',
+          monthlyPremium: 165,
+          coverageAmount: 25000,
+          carrier: {
+            id: 'americo',
+            name: 'Americo',
+            shortName: 'Americo',
+            accent: '#ea580c',
+          },
+          productName: 'Eagle Select',
+          state: 'TX',
+          clientFirstName: 'Maria',
+          style: 'spotlight',
+        }),
         reactions: { '🎉': [owner.id], '💯': [owner.id] },
         isPinned: false,
         pinnedBy: null,
@@ -489,6 +596,24 @@ export function buildDemoChatState(activeUser: TeamMember, team: TeamMember[]) {
         deletedAt: null,
         deletedBy: null,
         createdAt: new Date(now - 1000 * 60 * 90).toISOString(),
+      },
+      {
+        id: 'demo-msg-4-reply',
+        channelId: 'demo-ch-wins',
+        workspaceOwnerId: owner.id,
+        senderId: owner.id,
+        senderName: owner.name,
+        senderRole: 'owner',
+        parentId: 'demo-msg-4',
+        body: 'Huge close!! Keep that momentum rolling into the weekend! 🙌',
+        reactions: { '❤️': [other?.id || owner.id] },
+        isPinned: false,
+        pinnedBy: null,
+        pinnedAt: null,
+        editedAt: null,
+        deletedAt: null,
+        deletedBy: null,
+        createdAt: new Date(now - 1000 * 60 * 75).toISOString(),
       },
     ],
     ...(other && other.id !== activeUser.id

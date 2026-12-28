@@ -523,6 +523,7 @@ function ClientDetailDrawer({
     state: '',
   });
   const [discordSending, setDiscordSending] = useState(false);
+  const [chatCardSending, setChatCardSending] = useState(false);
 
   const policy: PolicyRecord = client.policy || {
     carrierId: client.recommendedCarrierId || 'mutual_of_omaha',
@@ -802,23 +803,62 @@ function ClientDetailDrawer({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 {client.stage === 'issued' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const monthly = Number(client.policy?.monthlyPremium || client.monthlyBudget || 0);
-                      setDiscordForm({
-                        carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Mutual of Omaha',
-                        product: client.policy?.productName || client.recommendedProduct || 'Whole Life',
-                        monthlyPremium: monthly ? String(monthly) : '',
-                        status: 'Approved',
-                        state: client.state || '',
-                      });
-                      setShowDiscordModal(true);
-                    }}
-                    className="primary-glass-btn inline-flex items-center gap-2 rounded-full px-6 h-11 text-[14px] font-medium cursor-pointer"
-                  >
-                    Post Win to Discord
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={chatCardSending}
+                      onClick={async () => {
+                        setChatCardSending(true);
+                        try {
+                          const r = await fetch('/api/chat/deal-card', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ clientId: client.id }),
+                          });
+                          const d = await r.json().catch(() => ({}));
+                          if (!r.ok) {
+                            throw new Error(
+                              d.error || 'Could not share deal card to agency chat.'
+                            );
+                          }
+                          onToast(
+                            `Shared deal card to #${d.channelName || 'wins'}!`,
+                            'Agency-only · Zero PII shared.',
+                            'success'
+                          );
+                        } catch (err) {
+                          onToast(
+                            'Agency chat share failed',
+                            err instanceof Error ? err.message : 'Requires an agency team.',
+                            'warning'
+                          );
+                        } finally {
+                          setChatCardSending(false);
+                        }
+                      }}
+                      className="primary-glass-btn inline-flex items-center gap-2 rounded-full px-5 h-11 text-[13.5px] font-medium cursor-pointer disabled:opacity-55"
+                    >
+                      {chatCardSending ? 'Sharing…' : 'Share to Agency Chat'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const monthly = Number(client.policy?.monthlyPremium || client.monthlyBudget || 0);
+                        setDiscordForm({
+                          carrier: client.policy?.carrierId || client.recommendedCarrierId || 'Mutual of Omaha',
+                          product: client.policy?.productName || client.recommendedProduct || 'Whole Life',
+                          monthlyPremium: monthly ? String(monthly) : '',
+                          status: 'Approved',
+                          state: client.state || '',
+                        });
+                        setShowDiscordModal(true);
+                      }}
+                      className="glass-btn inline-flex items-center gap-2 rounded-full px-5 h-11 text-[13.5px] font-medium cursor-pointer"
+                    >
+                      Post Win to Discord
+                    </button>
+                  </div>
                 ) : (
                   <span />
                 )}

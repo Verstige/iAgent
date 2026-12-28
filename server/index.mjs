@@ -28,7 +28,8 @@ import {
   startCampaignsScheduler,
   triggerAutomationsSafely,
 } from './campaigns.mjs';
-import { initChatSchema, mountChat } from './chat.mjs';
+import { initChatSchema, mountChat, publishPolicyIssuedDealCard } from './chat.mjs';
+import { isPolicyClosedTransition } from './dealCards.mjs';
 import {
   emitNotificationSafely,
   initNotificationSchema,
@@ -812,6 +813,14 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         toStage: nextStage,
         source: cleanData.source || 'crm',
       });
+      if (isPolicyClosedTransition({ isNew: true, prevData: null, nextData: cleanData })) {
+        publishPolicyIssuedDealCard(pool, {
+          clientId,
+          ownerId,
+          client: cleanData,
+          source: 'crm_auto',
+        }).catch(() => {});
+      }
     } else if (nextPolicyStatus === 'issued' && prevPolicyStatus !== 'issued' || (nextStage === 'issued' && prevStage !== 'issued')) {
       emitNotificationSafely(pool, {
         userId: ownerId,
@@ -838,6 +847,14 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
         severity: 'success',
         dedupeKeyPrefix: `ev:policy_issued:${clientId}`,
       }).catch(() => {});
+      if (isPolicyClosedTransition({ isNew: false, prevData, nextData: cleanData })) {
+        publishPolicyIssuedDealCard(pool, {
+          clientId,
+          ownerId,
+          client: cleanData,
+          source: 'crm_auto',
+        }).catch(() => {});
+      }
       triggerAutomationsSafely(pool, {
         type: 'policy_issued',
         ownerId,
