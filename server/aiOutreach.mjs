@@ -691,6 +691,7 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
             toNumber: clientPhone,
             fromNumber: settings.twilioFromNumber,
             baseUrl,
+            recordCalls: settings.recordCalls,
           })
         : await placeElevenLabsOutboundCall({
             settings,
@@ -1012,7 +1013,8 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
       }
       const buf = Buffer.from(await r.arrayBuffer());
       res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (req.query.download === '1') res.setHeader('Content-Disposition', 'attachment; filename="call-recording.mp3"');
       return res.send(buf);
     } catch (err) {
       console.error('[ai-outreach/hd-voice/preview]', err.message);
@@ -1092,14 +1094,26 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth) {
         `SELECT external_call_id, provider FROM ai_outreach_calls WHERE id = $1 AND owner_id = $2 LIMIT 1`,
         [req.params.id, req.user.id]
       );
-      if (!q.rowCount || q.rows[0].provider !== 'elevenlabs' || !q.rows[0].external_call_id || !apiKey) {
+      if (!q.rowCount || !q.rows[0].external_call_id) {
         return res.status(404).json({ error: 'Recording not available.' });
       }
-      const convId = q.rows[0].external_call_id;
-      const r = await fetch(
-        `https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(convId)}/audio`,
-        { headers: { 'xi-api-key': apiKey } }
-      );
+      const row = q.rows[0];
+      let r;
+      if (row.provider === 'iagent_voice_hd') {
+        const sid = process.env.TWILIO_ACCOUNT_SID;
+        const token = process.env.TWILIO_AUTH_TOKEN;
+        if (!sid || !token) return res.status(404).json({ error: 'Recording unavailable.' });
+        const headers = { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` };
+        const base = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}`;
+        const listing = await fetch(`${base}/Calls/${encodeURIComponent(row.external_call_id)}/Recordings.json`, { headers });
+        if (!listing.ok) return res.status(404).json({ error: 'Recording not ready yet.' });
+        const data = await listing.json();
+        const recording = data.recordings?.find((item) => item.status === 'completed');
+        if (!recording) return res.status(404).json({ error: 'Recording not ready yet.' });
+        r = await fetch(`${base}/Recordings/${encodeURIComponent(recording.sid)}.mp3`, { headers });
+      } else if (row.provider === 'elevenlabs' && apiKey) {
+        r = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(row.external_call_id)}/audio`, { headers: { 'xi-api-key': apiKey } });
+      } else return res.status(404).json({ error: 'Recording unavailable.' });
       if (!r.ok) return res.status(404).json({ error: 'Recording not ready yet.' });
       const contentType = r.headers.get('content-type') || 'audio/mpeg';
       const buf = Buffer.from(await r.arrayBuffer());

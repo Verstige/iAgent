@@ -22,6 +22,7 @@ export async function placeOpenAIRealtimeOutboundCall({
   toNumber,
   fromNumber,
   baseUrl,
+  recordCalls = true,
 }) {
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
@@ -39,6 +40,10 @@ export async function placeOpenAIRealtimeOutboundCall({
     StatusCallbackMethod: 'POST',
     StatusCallbackEvent: 'initiated',
   });
+  if (recordCalls) {
+    params.set('Record', 'true');
+    params.set('RecordingChannels', 'dual');
+  }
   params.append('StatusCallbackEvent', 'ringing');
   params.append('StatusCallbackEvent', 'answered');
   params.append('StatusCallbackEvent', 'completed');

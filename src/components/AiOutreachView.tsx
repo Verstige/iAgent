@@ -1257,7 +1257,7 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                   </div>
                 </div>
 
-                {selectedCall.provider === 'elevenlabs' && selectedCall.status === 'completed' && (
+                {['elevenlabs', 'iagent_voice_hd'].includes(selectedCall.provider) && selectedCall.status === 'completed' && (
                   <div className="space-y-1">
                     <div className="text-[12px] font-semibold uppercase tracking-wide opacity-60">
                       Call Recording
@@ -1265,9 +1265,11 @@ export const AiOutreachView: React.FC<AiOutreachViewProps> = ({ billingOnly = fa
                     <audio
                       controls
                       preload="none"
-                      src={selectedCall.recordingUrl || `/api/ai-outreach/calls/${selectedCall.id}/audio`}
+                      src={`/api/ai-outreach/calls/${selectedCall.id}/audio`}
                       className="w-full"
                     />
+                    <a href={`/api/ai-outreach/calls/${selectedCall.id}/audio?download=1`} download className="text-xs underline">Download recording</a>
+                    <p className="text-xs opacity-65">Obtain required recording consent before calling. Recordings remain with the voice provider under its retention policy; download a copy before provider expiry.</p>
                   </div>
                 )}
 
