@@ -14,7 +14,8 @@ export function hasLiveCoachAccess(user, billing) {
   const override = activeTierOverride(billing);
   if (override && COACH_TIERS.includes(override)) return true;
   return Boolean(
-    billing?.status === 'active' && COACH_TIERS.includes(billing.plan_id)
+    billing?.status === 'active' && COACH_TIERS.includes(billing.plan_id) &&
+    (String(billing.stripe_subscription_id || '').trim() || String(billing.whop_membership_id || '').trim())
   );
 }
 
@@ -22,7 +23,7 @@ export function liveCoachGate(pool) {
   return async (req, res, next) => {
     try {
       const result = await pool.query(
-        'SELECT plan_id, status, tier_override, tier_override_expires_at FROM user_billing WHERE user_id = $1',
+        'SELECT plan_id, status, tier_override, tier_override_expires_at, stripe_subscription_id, whop_membership_id FROM user_billing WHERE user_id = $1',
         [req.user.id]
       );
       if (hasLiveCoachAccess(req.user, result.rows[0])) return next();

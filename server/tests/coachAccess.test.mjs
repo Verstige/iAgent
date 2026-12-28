@@ -6,7 +6,7 @@ test('only active Growth and above can use Live Coach', () => {
   for (const plan_id of ['starter', 'growth', 'pro', 'agency', 'unknown']) {
     for (const status of ['active', 'inactive', 'past_due']) {
       assert.equal(
-        hasLiveCoachAccess({}, { plan_id, status }),
+        hasLiveCoachAccess({}, { plan_id, status, stripe_subscription_id: 'sub_test' }),
         status === 'active' && ['growth', 'pro', 'agency'].includes(plan_id)
       );
     }
@@ -54,4 +54,10 @@ test('denied requests return upgrade before handler runs', async () => {
   );
   assert.equal(response.requiredPlan, 'growth');
   assert.match(response.error, /CoachAI/);
+});
+
+test('full persona and proactive coaching require a paid provider reference or valid override', () => {
+  assert.equal(hasLiveCoachAccess({}, {plan_id:'growth',status:'active'}), false);
+  assert.equal(hasLiveCoachAccess({}, {plan_id:'growth',status:'active',whop_membership_id:'membership_test'}), true);
+  assert.equal(hasLiveCoachAccess({}, {plan_id:'growth',status:'past_due',stripe_subscription_id:'sub_test'}), false);
 });
