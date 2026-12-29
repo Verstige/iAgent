@@ -184,21 +184,30 @@ export function buildCallContext({
   clientData = null,
   recordCalls = true,
   customPersona = '',
+  state: directState = '',
+  coverageGoal: directGoal = '',
+  leadSource: directSource = '',
+  stage: directStage = '',
+  notes: directNotes = '',
+  preferredCallbackTime: directCallback = '',
+  hasExistingPolicy: directHasExisting = false,
+  existingCarrier: directCarrier = '',
+  targetCoverage: directTarget = '',
 } = {}) {
   const data = clientData && typeof clientData === 'object' ? clientData : {};
   const fullClientName = String(clientName || data.name || data.fullName || '').trim();
   const firstName = fullClientName ? fullClientName.split(/\s+/)[0] : 'there';
   const owner = resolveOwnerIdentity({ ownerName, agencyName });
 
-  const state = sanitizeCrmText(data.state || '');
-  const coverageGoal = sanitizeCrmText(data.goal || data.coverageGoal || data.coverageType || data.product || '');
-  const leadSource = sanitizeCrmText(data.leadSource || data.source || '');
-  const stage = sanitizeCrmText(data.stage || data.pipelineStage || '');
-  const notes = sanitizeCrmText(data.notes || data.clientNotes || '');
-  const preferredCallbackTime = sanitizeCrmText(data.bestCallbackTime || data.preferredCallbackTime || '');
-  const hasExistingPolicy = Boolean(data.existingCarrier || data.hasExistingCoverage || data.currentCarrier);
-  const existingCarrier = sanitizeCrmText(data.existingCarrier || data.currentCarrier || '');
-  const targetCoverage = sanitizeCrmText(data.targetAmount || data.coverageAmount || '');
+  const state = sanitizeCrmText(data.state || directState || '');
+  const coverageGoal = sanitizeCrmText(data.goal || data.coverageGoal || data.coverageType || data.product || directGoal || '');
+  const leadSource = sanitizeCrmText(data.leadSource || data.source || directSource || '');
+  const stage = sanitizeCrmText(data.stage || data.pipelineStage || directStage || '');
+  const notes = sanitizeCrmText(data.notes || data.clientNotes || directNotes || '');
+  const preferredCallbackTime = sanitizeCrmText(data.bestCallbackTime || data.preferredCallbackTime || directCallback || '');
+  const hasExistingPolicy = Boolean(data.existingCarrier || data.hasExistingCoverage || data.currentCarrier || directHasExisting || directCarrier);
+  const existingCarrier = sanitizeCrmText(data.existingCarrier || data.currentCarrier || directCarrier || '');
+  const targetCoverage = sanitizeCrmText(data.targetAmount || data.coverageAmount || directTarget || '');
 
   return {
     agentName: String(agentName || 'Alex').trim() || 'Alex',

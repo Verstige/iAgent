@@ -155,12 +155,12 @@ test('AI identity question gets honest disclosure and bridges to licensed agent 
 
 test('simulated conversation handles all 9 objection categories with A->V->B->A and attempt limits', () => {
   const cases = [
-    { category: 'not_interested', utterance: "I'm not interested, no thanks", expectMatch: /hear you|respect/i },
+    { category: 'not_interested', utterance: "I'm not interested, no thanks", expectMatch: /final expense/i },
     { category: 'busy_timing', utterance: "I'm busy driving right now, bad time", expectMatch: /won't keep you|easier/i, callback: true },
-    { category: 'already_covered', utterance: 'I already have a life insurance policy', expectMatch: /Globe Life|covered|protection/i },
+    { category: 'already_covered', utterance: 'I already have a life insurance policy', expectMatch: /Globe Life/i },
     { category: 'price_cost', utterance: "I'm on a fixed income and it sounds too expensive", expectMatch: /budget|binding rates|lowest, middle, and highest/i },
-    { category: 'trust_unknown', utterance: "Who is this? How did you get my number, is this a scam?", expectMatch: /careful|Facebook inquiry|license/i },
-    { category: 'send_info', utterance: 'Just send me some info by email', expectMatch: /Happy to send|right details/i, callback: true },
+    { category: 'trust_unknown', utterance: "Who is this? How did you get my number, is this a scam?", expectMatch: /Facebook inquiry/i },
+    { category: 'send_info', utterance: 'Just send me some info by email', expectMatch: /Happy to send|final expense/i, callback: true },
     { category: 'spouse_decision_maker', utterance: 'I need to talk to my wife before deciding', expectMatch: /together|both of you/i },
     { category: 'health_underwriting', utterance: 'I have diabetes and was declined before', expectMatch: /never guarantee approval|multiple carriers/i },
   ];
