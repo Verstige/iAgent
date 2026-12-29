@@ -244,6 +244,15 @@ function createMockPool() {
         row.status = 'inactive';
         return { rowCount: 1, rows: [] };
       }
+      if (s.startsWith('UPDATE user_billing SET plan_id =') && s.includes("status = 'active'")) {
+        const row = billing.get(params[5]) || billing.get('usr_ref');
+        row.plan_id = params[0];
+        row.monthly_credits = params[1];
+        row.status = 'active';
+        if (params[3]) row.whop_membership_id = params[3];
+        if (params[4]) row.whop_user_email = params[4];
+        return { rowCount: 1, rows: [row] };
+      }
       if (s.startsWith('UPDATE user_billing SET addon_credits = addon_credits +')) {
         const row = billing.get(params[2]);
         row.addon_credits += params[0];
@@ -352,6 +361,43 @@ test('Whop webhook skips unmapped plans and deduplicates credit pack grants', as
   assert.equal(p2.duplicate, true);
   assert.equal(pool.billing.get('usr_ref').addon_credits, 250);
   assert.equal(pool.commissions.length, 0); // credit packs excluded from affiliate commission
+});
+
+test('Whop webhook activates on membership.activated and deactivates on membership.deactivated/terminated', async () => {
+  const pool = createMockPool();
+  const actRes = await processWhopWebhookEvent(
+    pool,
+    { action: 'membership.activated', data: { id: 'mem_live_1', email: 'buyer@example.com', plan_id: 'starter' } },
+    { eventId: 'msg_act_1' }
+  );
+  assert.equal(actRes.ok, true);
+  assert.equal(pool.billing.get('usr_ref').status, 'active');
+  assert.equal(pool.billing.get('usr_ref').plan_id, 'starter');
+
+  const deactRes = await processWhopWebhookEvent(
+    pool,
+    { action: 'membership.deactivated', data: { id: 'mem_live_1', email: 'buyer@example.com', plan_id: 'starter' } },
+    { eventId: 'msg_deact_1' }
+  );
+  assert.equal(deactRes.ok, true);
+  assert.equal(deactRes.status, 'inactive');
+  assert.equal(pool.billing.get('usr_ref').status, 'inactive');
+
+  // Re-activate then test membership.terminated
+  await processWhopWebhookEvent(
+    pool,
+    { action: 'membership.activated', data: { id: 'mem_live_2', email: 'buyer@example.com', plan_id: 'starter' } },
+    { eventId: 'msg_act_2' }
+  );
+  assert.equal(pool.billing.get('usr_ref').status, 'active');
+  const termRes = await processWhopWebhookEvent(
+    pool,
+    { action: 'membership.terminated', data: { id: 'mem_live_2', email: 'buyer@example.com', plan_id: 'starter' } },
+    { eventId: 'msg_term_1' }
+  );
+  assert.equal(termRes.ok, true);
+  assert.equal(termRes.status, 'inactive');
+  assert.equal(pool.billing.get('usr_ref').status, 'inactive');
 });
 
 test('Admin affiliate endpoints enforce server-side 401/403 while affiliate-only users can access /me', async () => {

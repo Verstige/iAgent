@@ -1584,7 +1584,13 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
       return { ok: true, credited: matchedPack.credits };
     }
 
-    if (action.includes('invalid') || action.includes('cancel') || action.includes('expired')) {
+    if (
+      action.includes('invalid') ||
+      action.includes('deactivated') ||
+      action.includes('cancel') ||
+      action.includes('expired') ||
+      action.includes('terminate')
+    ) {
       await pool.query(
         `UPDATE user_billing SET status = 'inactive', whop_membership_id = COALESCE(NULLIF($1, ''), whop_membership_id), whop_user_email = COALESCE(NULLIF($2, ''), whop_user_email), updated_at = NOW() WHERE user_id = $3`,
         [membershipId, email, user.id]
