@@ -1527,7 +1527,7 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
       });
       if (user && !isDispute) {
         await pool.query(
-          `UPDATE user_billing SET status = 'inactive', updated_at = NOW() WHERE user_id = $1 AND whop_membership_id = $2`,
+          `UPDATE user_billing SET status = 'inactive', whop_membership_id = '', updated_at = NOW() WHERE user_id = $1 AND whop_membership_id = $2`,
           [user.id, membershipId]
         );
       }
@@ -1592,8 +1592,8 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
       action.includes('terminate')
     ) {
       await pool.query(
-        `UPDATE user_billing SET status = 'inactive', whop_membership_id = COALESCE(NULLIF($1, ''), whop_membership_id), whop_user_email = COALESCE(NULLIF($2, ''), whop_user_email), updated_at = NOW() WHERE user_id = $3`,
-        [membershipId, email, user.id]
+        `UPDATE user_billing SET status = 'inactive', whop_membership_id = '', whop_user_email = COALESCE(NULLIF($1, ''), whop_user_email), updated_at = NOW() WHERE user_id = $2`,
+        [email, user.id]
       );
       await pool.query(
         `UPDATE affiliate_referrals SET status = 'churned', updated_at = NOW() WHERE referred_user_id = $1 AND status = 'active_paid'`,
@@ -1604,7 +1604,7 @@ export async function processWhopWebhookEvent(pool, payload = {}, { eventId, raw
         eventId: finalEventId,
         status: 'processed',
         userId: user.id,
-        summary: { action, status: 'inactive' },
+        summary: { action, status: 'inactive', membershipId },
       });
       emitNotificationSafely(pool, {
         userId: user.id,
@@ -1835,6 +1835,7 @@ export async function processStripeWebhookEvent(pool, event = {}) {
                cycle_ends_at = NOW() + INTERVAL '30 days',
                stripe_customer_id = COALESCE(NULLIF($3, ''), stripe_customer_id),
                stripe_subscription_id = COALESCE(NULLIF($4, ''), stripe_subscription_id),
+               whop_membership_id = '',
                updated_at = NOW()
            WHERE user_id = $5`,
           [plan.id, plan.monthlyCredits, customerId, subId, userId]

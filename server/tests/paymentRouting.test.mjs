@@ -557,3 +557,125 @@ test('opt-in schedules Stripe cancel_at_period_end, blocks cleanly when missing 
     else process.env.WHOP_PLAN_GROWTH_URL = prevGrowthUrl;
   }
 });
+
+test('deactivated Whop membership clears whop_membership_id so later Stripe cancellation revokes cleanly', async () => {
+  const prevStarterId = process.env.WHOP_PLAN_STARTER_ID;
+  process.env.WHOP_PLAN_STARTER_ID = 'plan_starter_test';
+  const billing = new Map([
+    [
+      'u_sw',
+      {
+        user_id: 'u_sw',
+        plan_id: 'starter',
+        status: 'active',
+        monthly_credits: 300,
+        credits_used: 0,
+        addon_credits: 0,
+        stripe_customer_id: 'cus_sw',
+        stripe_subscription_id: '',
+        whop_membership_id: 'mem_old_whop',
+      },
+    ],
+  ]);
+  const events = new Map();
+  const pool = {
+    async query(sql, params = []) {
+      const s = sql.replace(/\s+/g, ' ').trim();
+      if (s.startsWith('INSERT INTO billing_webhook_events')) {
+        const key = `${params[0]}:${params[1]}`;
+        if (events.has(key)) return { rowCount: 0, rows: [] };
+        events.set(key, { status: 'processing' });
+        return { rowCount: 1, rows: [{ event_id: params[1] }] };
+      }
+      if (s.startsWith('SELECT status FROM billing_webhook_events')) {
+        const e = events.get(`${params[0]}:${params[1]}`);
+        return { rowCount: e ? 1 : 0, rows: e ? [e] : [] };
+      }
+      if (s.startsWith('UPDATE billing_webhook_events')) {
+        events.set(`${params[4]}:${params[5]}`, { status: params[0], user_id: params[1] });
+        return { rowCount: 1, rows: [] };
+      }
+      if (s.startsWith('SELECT id, role, email FROM users WHERE id =')) {
+        return params[0] === 'u_sw'
+          ? { rowCount: 1, rows: [{ id: 'u_sw', role: 'agent', email: 'sw@iagent.test' }] }
+          : { rowCount: 0, rows: [] };
+      }
+      if (s.includes('FROM user_billing') && s.includes('WHERE user_id = $1')) {
+        const b = billing.get(params[0]);
+        return { rowCount: b ? 1 : 0, rows: b ? [b] : [] };
+      }
+      if (s.startsWith('INSERT INTO user_billing')) return { rowCount: 1, rows: [] };
+      if (s.includes("status = 'inactive'") && s.includes("whop_membership_id = ''")) {
+        const b = billing.get(params[1]);
+        if (b) {
+          b.status = 'inactive';
+          b.whop_membership_id = '';
+        }
+        return { rowCount: b ? 1 : 0, rows: [] };
+      }
+      if (s.startsWith('UPDATE user_billing SET plan_id =') && s.includes("whop_membership_id = ''")) {
+        const b = billing.get(params[4]);
+        if (b) {
+          b.plan_id = params[0];
+          b.monthly_credits = params[1];
+          b.status = 'active';
+          b.stripe_customer_id = params[2];
+          b.stripe_subscription_id = params[3];
+          b.whop_membership_id = '';
+        }
+        return { rowCount: b ? 1 : 0, rows: [] };
+      }
+      if (s.startsWith('SELECT user_id, status, whop_membership_id FROM user_billing WHERE stripe_subscription_id =')) {
+        for (const b of billing.values()) {
+          if (b.stripe_subscription_id === params[0]) return { rowCount: 1, rows: [b] };
+        }
+        return { rowCount: 0, rows: [] };
+      }
+      if (s.startsWith('UPDATE user_billing SET status = $1')) {
+        for (const b of billing.values()) {
+          if (b.stripe_subscription_id === params[1]) b.status = params[0];
+        }
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+  };
+  try {
+    const deact = await processWhopWebhookEvent(
+      pool,
+      { action: 'membership.deactivated', data: { id: 'mem_old_whop', metadata: { iagent_user_id: 'u_sw' } } },
+      { eventId: 'evt_whop_deact_sw' }
+    );
+    assert.equal(deact.status, 'inactive');
+    assert.equal(billing.get('u_sw').whop_membership_id, '');
+
+    // Even if a legacy row still had a stale whop_membership_id, Stripe checkout clears it too.
+    billing.get('u_sw').whop_membership_id = 'mem_stale_legacy';
+    await processStripeWebhookEvent(pool, {
+      id: 'evt_stripe_grant_sw',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          mode: 'subscription',
+          customer: 'cus_sw',
+          subscription: 'sub_sw_1',
+          metadata: { userId: 'u_sw', kind: 'subscription', planId: 'growth' },
+        },
+      },
+    });
+    assert.equal(billing.get('u_sw').whop_membership_id, '');
+    assert.equal(billing.get('u_sw').status, 'active');
+
+    const del = await processStripeWebhookEvent(pool, {
+      id: 'evt_stripe_del_sw',
+      type: 'customer.subscription.deleted',
+      data: { object: { id: 'sub_sw_1', status: 'canceled' } },
+    });
+    assert.equal(del.preservedWhop, undefined);
+    assert.equal(del.status, 'inactive');
+    assert.equal(billing.get('u_sw').status, 'inactive');
+  } finally {
+    if (prevStarterId === undefined) delete process.env.WHOP_PLAN_STARTER_ID;
+    else process.env.WHOP_PLAN_STARTER_ID = prevStarterId;
+  }
+});

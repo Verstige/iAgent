@@ -1010,7 +1010,7 @@ export async function backfillNotificationsForUser(pool, user) {
         deepLinkEntityType: 'member',
         deepLinkEntityId: d.id,
         severity: 'success',
-        dedupeKey: `bf:member:${d.id}`,
+        dedupeKey: `ev:member_joined:${d.id}:${userId}`,
         createdAt: d.created_at || new Date(),
       });
     }

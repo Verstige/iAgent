@@ -608,21 +608,38 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
     const token = await createSession(pool, userId);
     setSessionCookie(res, token);
 
-    notifyAuthorizedAgencyAudience(pool, {
-      subjectUserId: userId,
-      directLeaderId: uplineId,
-      excludeUserIds: [userId],
-      includeAdmins: true,
-      category: 'agency',
-      eventType: 'agency.member_joined',
-      title: `New team member joined: ${name}`,
-      body: `${finalAgency}${role === 'agent' && uplineId ? ' · Added to your downline' : ''}.`,
-      deepLinkTab: 'downline',
-      deepLinkEntityType: 'member',
-      deepLinkEntityId: userId,
-      severity: 'success',
-      dedupeKeyPrefix: `ev:member_joined:${userId}`,
-    }).catch(() => {});
+    if (uplineId) {
+      notifyAuthorizedAgencyAudience(pool, {
+        subjectUserId: userId,
+        directLeaderId: uplineId,
+        excludeUserIds: [userId],
+        includeAdmins: false,
+        category: 'agency',
+        eventType: 'agency.member_joined',
+        title: `New team member joined: ${name}`,
+        body: `${finalAgency} · Added to your downline.`,
+        deepLinkTab: 'downline',
+        deepLinkEntityType: 'member',
+        deepLinkEntityId: userId,
+        severity: 'success',
+        dedupeKeyPrefix: `ev:member_joined:${userId}`,
+      }).catch(() => {});
+    } else {
+      // Standalone signups are NOT in an admin's upline tree; route admin notice to Admin Console instead of Downline.
+      notifyAuthorizedAgencyAudience(pool, {
+        excludeUserIds: [userId],
+        includeAdmins: true,
+        category: 'agency',
+        eventType: 'admin.agency_signup',
+        title: `New agency signed up: ${finalAgency || name}`,
+        body: `${name} · Standalone account (not in your downline).`,
+        deepLinkTab: 'admin',
+        deepLinkEntityType: 'user',
+        deepLinkEntityId: userId,
+        severity: 'info',
+        dedupeKeyPrefix: `ev:agency_signup:${userId}`,
+      }).catch(() => {});
+    }
 
     return res.status(201).json({
       user: rowToUser(created.rows[0]),
@@ -823,7 +840,7 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
       notifyAuthorizedAgencyAudience(pool, {
         subjectUserId: ownerId,
         excludeUserIds: [ownerId],
-        includeAdmins: true,
+        includeAdmins: false,
         category: 'agency',
         eventType: 'agency.downline_policy_issued',
         title: `Downline policy closed: ${req.user.name}${apText ? ` · ${apText}` : ''}`,
