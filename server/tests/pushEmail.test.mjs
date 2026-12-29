@@ -459,6 +459,21 @@ test('email alert templates, HMAC unsubscribe tokens, and digest processing work
     assert.equal(skipped.skipped, true);
     assert.equal(skipped.reason, 'email_provider_not_configured');
 
+    // Non-2xx response preserves HTTP status + error text
+    process.env.RESEND_API_KEY = 're_test_key';
+    process.env.RESEND_FROM_EMAIL = 'alerts@iagentsystem.com';
+    const failed = await sendEmailAlert({
+      to: 'alice@example.com',
+      subject: 'Hi',
+      html: '<p>Hi</p>',
+      text: 'Hi',
+      fetchImpl: async () => ({ ok: false, status: 401, text: async () => '{"message":"API key is invalid"}' }),
+    });
+    assert.equal(failed.sent, false);
+    assert.equal(failed.skipped, false);
+    assert.equal(failed.status, 401);
+    assert.match(failed.error, /API key is invalid/);
+
     // With configured provider + mocked fetch, queues & processes digest
     process.env.RESEND_API_KEY = 're_test_key';
     process.env.RESEND_FROM_EMAIL = 'alerts@iagentsystem.com';

@@ -522,7 +522,17 @@ export async function createNotification(
               unsubscribeUrl: unsubUrl,
               userName: targetUser.name || '',
             });
-            await sendEmailAlert({ to: targetUser.email, ...rendered });
+            const delivery = await sendEmailAlert({ to: targetUser.email, ...rendered });
+            if (!delivery.sent) {
+              console.warn('[notifications] instant email not delivered:', {
+                userId,
+                category: cleanCategory,
+                skipped: delivery.skipped,
+                reason: delivery.reason || '',
+                status: delivery.status || 0,
+                error: delivery.error || '',
+              });
+            }
           })().catch((err) => {
             console.warn('[notifications] email dispatch failed:', err?.message || err);
           });
@@ -1430,6 +1440,15 @@ export function mountNotifications(app, pool, requireDb, requireAuth) {
         { appUrl, unsubscribeUrl: unsubUrl, userName: req.user.name || '' }
       );
       const result = await sendEmailAlert({ to: req.user.email, ...rendered });
+      if (!result.sent) {
+        console.warn('[email test POST] not delivered:', {
+          userId: req.user.id,
+          skipped: result.skipped,
+          reason: result.reason || '',
+          status: result.status || 0,
+          error: result.error || '',
+        });
+      }
       return res.json({ ok: result.sent, configured: true, ...result });
     } catch (err) {
       console.error('[email test POST]', err.message);

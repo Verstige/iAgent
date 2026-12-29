@@ -4,6 +4,7 @@ import express from 'express';
 import {
   buildEmailUnsubscribeUrl,
   createEmailUnsubscribeToken,
+  getMissingResendEnvVars,
   mountOnboardingEmails,
   renderOnboardingEmail,
   renderTransactionalEmail,
@@ -12,12 +13,17 @@ import {
   verifyEmailUnsubscribeToken,
 } from '../onboardingEmails.mjs';
 
-test('Resend onboarding fails soft without throwing when env vars are missing', async () => {
+test('Resend onboarding fails soft without throwing when env vars are missing and reports exact missing names', async () => {
   const prevKey = process.env.RESEND_API_KEY;
   const prevFrom = process.env.RESEND_FROM_EMAIL;
   delete process.env.RESEND_API_KEY;
   delete process.env.RESEND_FROM_EMAIL;
   try {
+    assert.deepEqual(getMissingResendEnvVars(), ['RESEND_API_KEY', 'RESEND_FROM_EMAIL']);
+    process.env.RESEND_FROM_EMAIL = 'iAgent <hello@iagentsystem.com>';
+    process.env.RESEND_API_KEY = '   ';
+    assert.deepEqual(getMissingResendEnvVars(), ['RESEND_API_KEY']);
+
     const res = await sendResendEmail({
       to: 'agent@example.com',
       subject: 'Welcome',
@@ -27,9 +33,25 @@ test('Resend onboarding fails soft without throwing when env vars are missing', 
     assert.equal(res.sent, false);
     assert.equal(res.skipped, true);
     assert.equal(res.reason, 'email_provider_not_configured');
+
+    // Non-2xx response returns status and error (no silent drop)
+    process.env.RESEND_API_KEY = 're_bad_key';
+    const failRes = await sendResendEmail({
+      to: 'agent@example.com',
+      subject: 'Welcome',
+      html: '<p>Hi</p>',
+      text: 'Hi',
+      fetchImpl: async () => ({ ok: false, status: 403, text: async () => '{"message":"Domain not verified"}' }),
+    });
+    assert.equal(failRes.sent, false);
+    assert.equal(failRes.skipped, false);
+    assert.equal(failRes.status, 403);
+    assert.match(failRes.error, /Domain not verified/);
   } finally {
     if (prevKey !== undefined) process.env.RESEND_API_KEY = prevKey;
+    else delete process.env.RESEND_API_KEY;
     if (prevFrom !== undefined) process.env.RESEND_FROM_EMAIL = prevFrom;
+    else delete process.env.RESEND_FROM_EMAIL;
   }
 });
 

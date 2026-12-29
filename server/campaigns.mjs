@@ -776,9 +776,15 @@ async function sendTwilioSmsIfConfigured({ toNumber, body }) {
 }
 
 async function sendEmailIfConfigured({ toEmail, subject, body }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || '';
+  const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+  const fromEmail = String(process.env.RESEND_FROM_EMAIL || '').trim();
   if (!apiKey || !fromEmail || !toEmail) {
+    if (toEmail && (!apiKey || !fromEmail)) {
+      const missing = [];
+      if (!apiKey) missing.push('RESEND_API_KEY');
+      if (!fromEmail) missing.push('RESEND_FROM_EMAIL');
+      console.warn('[campaigns] email skipped (simulated; missing/empty env vars):', { missing });
+    }
     return { simulated: true, status: 'simulated' };
   }
   const resp = await fetch('https://api.resend.com/emails', {
@@ -798,7 +804,8 @@ async function sendEmailIfConfigured({ toEmail, subject, body }) {
     const errText = await resp.text().catch(() => '');
     throw new Error(`Email send failed (${resp.status}): ${errText.slice(0, 160)}`);
   }
-  return { simulated: false, status: 'sent' };
+  const data = await resp.json().catch(() => ({}));
+  return { simulated: false, status: 'sent', providerId: data?.id || '' };
 }
 
 async function executeActionList(pool, {

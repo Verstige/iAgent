@@ -5,11 +5,22 @@ import { FREE_CRM_CONTACT_LIMIT } from './freeTier.mjs';
 const RATE_LIMIT_PER_HOUR = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function maskEmail(email = '') {
+  const s = String(email || '').trim();
+  const at = s.indexOf('@');
+  if (at <= 0) return '***';
+  return `${s[0]}***${s.slice(at)}`;
+}
+
+export function getMissingResendEnvVars() {
+  const missing = [];
+  if (!String(process.env.RESEND_API_KEY || '').trim()) missing.push('RESEND_API_KEY');
+  if (!String(process.env.RESEND_FROM_EMAIL || '').trim()) missing.push('RESEND_FROM_EMAIL');
+  return missing;
+}
+
 export function isResendConfigured() {
-  return Boolean(
-    String(process.env.RESEND_API_KEY || '').trim() &&
-      String(process.env.RESEND_FROM_EMAIL || '').trim()
-  );
+  return getMissingResendEnvVars().length === 0;
 }
 
 function getUnsubSecret() {
@@ -248,7 +259,12 @@ export async function sendResendEmail({
   const apiKey = String(process.env.RESEND_API_KEY || '').trim();
   const from = String(process.env.RESEND_FROM_EMAIL || '').trim();
   if (!apiKey || !from) {
-    console.info('[onboarding-email] skipped (email_provider_not_configured):', { to: recipient.replace(/^(.).*(@.*)$/, '$1***$2'), subject });
+    const missing = getMissingResendEnvVars();
+    console.warn('[onboarding-email] skipped (email_provider_not_configured):', {
+      missing,
+      to: maskEmail(recipient),
+      subject: String(subject || '').slice(0, 80),
+    });
     return { sent: false, skipped: true, reason: 'email_provider_not_configured' };
   }
 
@@ -276,12 +292,27 @@ export async function sendResendEmail({
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      return { sent: false, skipped: false, error: errText.slice(0, 200) || `HTTP ${res.status}` };
+      const error = errText.slice(0, 200) || `HTTP ${res.status}`;
+      console.error('[onboarding-email] send failed:', {
+        status: res.status,
+        to: maskEmail(recipient),
+        from,
+        transactional,
+        error,
+      });
+      return { sent: false, skipped: false, status: res.status, error };
     }
     const data = await res.json().catch(() => ({}));
     return { sent: true, id: data?.id || '' };
   } catch (err) {
-    return { sent: false, skipped: false, error: String(err?.message || 'Send failed').slice(0, 200) };
+    const error = String(err?.message || 'Send failed').slice(0, 200);
+    console.error('[onboarding-email] send exception:', {
+      to: maskEmail(recipient),
+      from,
+      transactional,
+      error,
+    });
+    return { sent: false, skipped: false, error };
   }
 }
 
@@ -444,8 +475,9 @@ export async function sendTransactionalEmailSafely(kind, to, payload = {}, { fet
 }
 
 export function startOnboardingEmailScheduler(pool) {
-  if (!isResendConfigured()) {
-    console.info('[onboarding-email] Scheduler idle: RESEND_API_KEY / RESEND_FROM_EMAIL not configured (fail-soft).');
+  const missing = getMissingResendEnvVars();
+  if (missing.length > 0) {
+    console.warn(`[onboarding-email] Scheduler idle: missing/empty env vars [${missing.join(', ')}] (fail-soft).`);
     return null;
   }
   const tick = () =>

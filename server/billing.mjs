@@ -1858,7 +1858,13 @@ export async function processStripeWebhookEvent(pool, event = {}) {
           void sendTransactionalEmailSafely('billing', customerEmail, {
             title: `Plan active: ${plan.name}`,
             message: `Your ${plan.name} subscription is now active with ${plan.monthlyCredits.toLocaleString('en-US')} monthly AI credits.`,
-          }).catch(() => {});
+          })
+            .then((r) => {
+              if (!r?.sent && !r?.skipped) {
+                console.warn('[billing/email] failed:', { userId, status: r?.status || 0, error: r?.error || '' });
+              }
+            })
+            .catch((err) => console.warn('[billing/email] exception:', err?.message || err));
         }
         return { received: true, plan: plan.id };
       }

@@ -24,11 +24,22 @@ function getUnsubSecret() {
   );
 }
 
+function maskEmail(email = '') {
+  const s = String(email || '').trim();
+  const at = s.indexOf('@');
+  if (at <= 0) return '***';
+  return `${s[0]}***${s.slice(at)}`;
+}
+
+export function getMissingEmailEnvVars() {
+  const missing = [];
+  if (!String(process.env.RESEND_API_KEY || '').trim()) missing.push('RESEND_API_KEY');
+  if (!String(process.env.RESEND_FROM_EMAIL || '').trim()) missing.push('RESEND_FROM_EMAIL');
+  return missing;
+}
+
 export function isEmailProviderConfigured() {
-  return Boolean(
-    String(process.env.RESEND_API_KEY || '').trim() &&
-      String(process.env.RESEND_FROM_EMAIL || '').trim()
-  );
+  return getMissingEmailEnvVars().length === 0;
 }
 
 export function buildUnsubscribeToken(userId, category = 'all', secret = getUnsubSecret()) {
@@ -198,6 +209,12 @@ export async function sendEmailAlert({ to, subject, html, text, fetchImpl = fetc
     return { sent: false, skipped: true, reason: 'invalid_recipient' };
   }
   if (!apiKey || !from) {
+    const missing = getMissingEmailEnvVars();
+    console.warn('[emailAlerts] send skipped (email_provider_not_configured):', {
+      missing,
+      to: maskEmail(recipient),
+      subject: String(subject || '').slice(0, 80),
+    });
     return { sent: false, skipped: true, reason: 'email_provider_not_configured' };
   }
 
@@ -218,12 +235,25 @@ export async function sendEmailAlert({ to, subject, html, text, fetchImpl = fetc
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      return { sent: false, skipped: false, error: errText.slice(0, 200) || `HTTP ${res.status}` };
+      const error = errText.slice(0, 200) || `HTTP ${res.status}`;
+      console.error('[emailAlerts] send failed:', {
+        status: res.status,
+        to: maskEmail(recipient),
+        from,
+        error,
+      });
+      return { sent: false, skipped: false, status: res.status, error };
     }
     const data = await res.json().catch(() => ({}));
     return { sent: true, id: data?.id || '' };
   } catch (err) {
-    return { sent: false, skipped: false, error: String(err?.message || 'Send failed').slice(0, 200) };
+    const error = String(err?.message || 'Send failed').slice(0, 200);
+    console.error('[emailAlerts] send exception:', {
+      to: maskEmail(recipient),
+      from,
+      error,
+    });
+    return { sent: false, skipped: false, error };
   }
 }
 

@@ -593,8 +593,14 @@ app.post('/api/auth/signup', authRateLimit, requireDb, async (req, res) => {
 
     // Ensure every new user immediately has an affiliate profile & attribute referral if ?ref= code provided
     await ensureAffiliateProfile(pool, { id: userId, name, inviteCode });
-    // Fail-soft Day 0 welcome email (no-op if RESEND_API_KEY / RESEND_FROM_EMAIL not configured)
-    void sendOnboardingStep(pool, { id: userId, email, name }, 'day0_welcome').catch(() => {});
+    // Fail-soft Day 0 welcome email (logs exact missing var or provider error instead of silently swallowing)
+    void sendOnboardingStep(pool, { id: userId, email, name }, 'day0_welcome')
+      .then((r) => {
+        if (!r?.sent && !r?.skipped) {
+          console.warn('[signup/welcome-email] failed:', { userId, status: r?.status || 0, error: r?.error || '' });
+        }
+      })
+      .catch((err) => console.warn('[signup/welcome-email] exception:', err?.message || err));
     const referralCodeInput = String(req.body?.referralCode || inviteCodeInput || '').trim().toUpperCase();
     if (referralCodeInput) {
       await attributeSignupReferral(pool, {
