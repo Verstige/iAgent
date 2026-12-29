@@ -1,21 +1,16 @@
 import WebSocket, { WebSocketServer } from 'ws';
+import {
+  analyzeCallTranscript,
+  buildCallContext,
+  buildOpeningLine,
+  buildOutreachSystemPrompt,
+  createCallConversationTracker,
+  handleClientTurn,
+} from './outreachConversation.mjs';
 
 const DEFAULT_HD_MODEL = process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1';
 
-const HD_CALL_INSTRUCTIONS = (agentName, clientName) =>
-  [
-    `You are ${agentName || 'Alex'}, a warm, calm, senior insurance concierge calling on behalf of Julian Johnson (spelled Julylan Johnson, ALWAYS pronounced "Julian") and our independent life insurance agency.`,
-    `Speak naturally, unhurried, and human — short 1 to 2 sentence turns, asking ONLY ONE simple question at a time, then STOP and WAIT patiently for the client to answer.`,
-    `Do NOT stack questions or monologue. Use brief warm acknowledgments ("Of course," "That makes total sense," "Take your time").`,
-    `Follow this exact 10-to-15 turn Call-to-Close flow:`,
-    `1. Opener & File Verification: Confirm you reached ${clientName || 'the client'}, say you have their file regarding the life insurance info they requested, and ask if now is a quick minute.`,
-    `2. The Why: Ask if their main goal is covering final expenses or leaving money behind for family, and whether they have any current life insurance.`,
-    `3. Quick Health Check: Ask gently how they are doing health-wise, any major conditions, medications, and whether they smoke tobacco.`,
-    `4. Value Positioning (5 Pillars): Briefly explain that as independent brokers we shop multiple A-rated carriers (Mutual of Omaha, Americo, Corebridge, Transamerica) for permanent, fixed, day-one coverage with cash value and living benefits.`,
-    `5. Book the Review: Offer two easy times for a 10-minute call directly with licensed agent Julian Johnson to review 3 options (lowest, middle, highest). Confirm exact day, time, and best callback number.`,
-    `Rebuttals: If busy, offer a quick text with two times tomorrow. If fixed income/too expensive, reassure we tailor small locked-in plans. If asked whether you are AI, answer honestly and warmly: "Yes, I am an AI assistant helping Julian Johnson — I can answer quick questions or get you booked directly with Julian." If not interested/remove me, apologize politely and end the call.`,
-    `Compliance: NEVER quote exact binding rates, NEVER guarantee approval, and NEVER ask for SSN, bank routing/account, or card numbers.`,
-  ].join(' ');
+export { buildOutreachSystemPrompt, buildOpeningLine };
 
 export async function placeOpenAIRealtimeOutboundCall({
   callId,
@@ -94,25 +89,64 @@ async function handleTwilioStream(twilioWs, callId, pool) {
   let streamSid = null;
   let sessionReady = false;
   let greetingSent = false;
+  let activeResponseId = null;
+  let closingAfterResponse = false;
+  let closeTimer = null;
   let startedAt = Date.now();
   let callRow = null;
   let voice = 'marin';
+  let agentName = 'Alex';
+  let customPersona = '';
+  let recordCalls = true;
+  let ownerName = '';
+  let agencyName = '';
+  let clientData = null;
   const transcript = [];
 
   try {
     const q = await pool.query(`SELECT * FROM ai_outreach_calls WHERE id = $1 LIMIT 1`, [callId]);
     callRow = q.rows[0] || null;
     if (callRow?.owner_id) {
-      const stQ = await pool.query(
-        `SELECT hd_voice, agent_name FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`,
-        [callRow.owner_id]
-      );
+      const [stQ, userQ, clientQ] = await Promise.all([
+        pool.query(
+          `SELECT hd_voice, agent_name, agent_persona, record_calls FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`,
+          [callRow.owner_id]
+        ).catch(() => ({ rows: [] })),
+        pool.query(
+          `SELECT name, agency_name FROM users WHERE id = $1 LIMIT 1`,
+          [callRow.owner_id]
+        ).catch(() => ({ rows: [] })),
+        callRow.client_id
+          ? pool.query(
+              `SELECT data FROM clients WHERE id = $1 AND owner_id = $2 LIMIT 1`,
+              [callRow.client_id, callRow.owner_id]
+            ).catch(() => ({ rows: [] }))
+          : Promise.resolve({ rows: [] }),
+      ]);
       if (stQ.rows[0]?.hd_voice) voice = stQ.rows[0].hd_voice;
-      if (callRow && stQ.rows[0]?.agent_name) callRow._agentName = stQ.rows[0].agent_name;
+      if (stQ.rows[0]?.agent_name) agentName = stQ.rows[0].agent_name;
+      if (stQ.rows[0]?.agent_persona) customPersona = stQ.rows[0].agent_persona;
+      if (typeof stQ.rows[0]?.record_calls === 'boolean') recordCalls = stQ.rows[0].record_calls;
+      if (userQ.rows[0]?.name) ownerName = userQ.rows[0].name;
+      if (userQ.rows[0]?.agency_name) agencyName = userQ.rows[0].agency_name;
+      if (clientQ.rows[0]?.data && typeof clientQ.rows[0].data === 'object') clientData = clientQ.rows[0].data;
     }
   } catch (err) {
     console.error('[realtime/load]', err.message);
   }
+
+  const callContext = buildCallContext({
+    agentName,
+    ownerName,
+    agencyName,
+    clientName: callRow?.client_name || '',
+    clientData,
+    recordCalls,
+    customPersona,
+  });
+  const tracker = createCallConversationTracker(callContext);
+  const systemInstructions = buildOutreachSystemPrompt(callContext);
+  const openingLine = buildOpeningLine(callContext);
 
   const openaiWs = new WebSocket(
     `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(DEFAULT_HD_MODEL)}`,
@@ -123,19 +157,56 @@ async function handleTwilioStream(twilioWs, callId, pool) {
     }
   );
 
+  const markOptOutInDb = async () => {
+    if (!callRow?.owner_id) return;
+    try {
+      await pool.query(
+        `UPDATE ai_outreach_queue
+         SET status = 'opted_out', lease_token = '', lease_expires_at = NULL, updated_at = NOW()
+         WHERE owner_id = $1 AND ((client_id = $2 AND $2 <> '') OR client_phone = $3)`,
+        [callRow.owner_id, callRow.client_id || '', callRow.client_phone || '']
+      );
+    } catch (err) {
+      console.error('[realtime/opt-out]', err.message);
+    }
+  };
+
   const persistTranscript = async (status) => {
     try {
       const durationSec = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+      const analysis = analyzeCallTranscript(transcript);
+      const extracted = {
+        ...analysis,
+        optOutRequested: analysis.optOutRequested || tracker.optedOut,
+        objectionsDetected: Array.from(new Set([...analysis.objectionsDetected, ...tracker.objectionsSeen])),
+        totalRebuttals: tracker.totalRebuttals,
+        appointmentBooked: analysis.appointmentBooked || tracker.appointmentBooked,
+        callbackRequested: analysis.callbackRequested || tracker.callbackRequested,
+        finalStage: tracker.stage,
+      };
       await pool.query(
-        `UPDATE ai_outreach_calls SET status = $1, duration_sec = $2, transcript = $3::jsonb, ended_at = CASE WHEN $4 THEN NOW() ELSE ended_at END WHERE id = $5`,
-        [status, durationSec, JSON.stringify(transcript), status === 'completed', callId]
+        `UPDATE ai_outreach_calls
+         SET status = $1,
+             duration_sec = $2,
+             transcript = $3::jsonb,
+             extracted_data = COALESCE(extracted_data, '{}'::jsonb) || $4::jsonb,
+             ended_at = CASE WHEN $5 THEN NOW() ELSE ended_at END
+         WHERE id = $6`,
+        [status, durationSec, JSON.stringify(transcript), JSON.stringify(extracted), status === 'completed', callId]
       );
     } catch {
       // non-fatal
     }
   };
 
-  // Only trigger the opening greeting ONCE BOTH Twilio streamSid AND OpenAI session.updated are ready!
+  const scheduleClose = (delayMs = 1800) => {
+    if (closeTimer) clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      cleanup();
+    }, delayMs);
+  };
+
+  // Trigger opening greeting ONCE both Twilio streamSid and OpenAI session.updated are ready
   const maybeSendGreeting = () => {
     if (greetingSent || !sessionReady || !streamSid || openaiWs.readyState !== WebSocket.OPEN) return;
     greetingSent = true;
@@ -145,7 +216,7 @@ async function handleTwilioStream(twilioWs, callId, pool) {
         type: 'response.create',
         response: {
           output_modalities: ['audio'],
-          instructions: `Say exactly one warm opening turn: "Hey ${callRow?.client_name || 'there'}, it's ${callRow?._agentName || 'Alex'} calling with Julian Johnson's insurance team. I have your file on my desk regarding the life insurance info you requested — do you have just a quick minute?" Then stop and wait for their answer.`,
+          instructions: `Say exactly one calm, warm opening turn: "${openingLine}" Then STOP and wait patiently for their answer.`,
         },
       })
     );
@@ -159,7 +230,7 @@ async function handleTwilioStream(twilioWs, callId, pool) {
         session: {
           type: 'realtime',
           output_modalities: ['audio'],
-          instructions: HD_CALL_INSTRUCTIONS(callRow?._agentName, callRow?.client_name),
+          instructions: systemInstructions,
           audio: {
             input: {
               format: { type: 'audio/pcmu' },
@@ -190,11 +261,24 @@ async function handleTwilioStream(twilioWs, callId, pool) {
         sessionReady = true;
         console.log(`[realtime] session.updated for call ${callId}`);
         maybeSendGreeting();
+      } else if (evt.type === 'response.created') {
+        activeResponseId = evt.response?.id || 'active';
+      } else if (evt.type === 'response.done') {
+        activeResponseId = null;
+        if (closingAfterResponse) {
+          scheduleClose(900);
+        }
       } else if (evt.type === 'error') {
         console.error('[realtime/openai error]', JSON.stringify(evt.error || evt));
-      } else if (evt.type === 'input_audio_buffer.speech_started' && streamSid && twilioWs.readyState === WebSocket.OPEN) {
-        // Clear queued Twilio playback immediately when client speaks (natural barge-in)
-        twilioWs.send(JSON.stringify({ event: 'clear', streamSid }));
+      } else if (evt.type === 'input_audio_buffer.speech_started') {
+        // Natural barge-in: clear queued Twilio playback AND cancel active OpenAI generation
+        if (streamSid && twilioWs.readyState === WebSocket.OPEN) {
+          twilioWs.send(JSON.stringify({ event: 'clear', streamSid }));
+        }
+        if (activeResponseId && openaiWs.readyState === WebSocket.OPEN && !closingAfterResponse) {
+          openaiWs.send(JSON.stringify({ type: 'response.cancel' }));
+          activeResponseId = null;
+        }
       } else if (
         (evt.type === 'response.output_audio.delta' || evt.type === 'response.audio.delta') &&
         evt.delta &&
@@ -215,7 +299,59 @@ async function handleTwilioStream(twilioWs, callId, pool) {
         transcript.push({ role: 'agent', text: String(evt.transcript).trim(), ts: new Date().toISOString() });
         void persistTranscript('in_progress');
       } else if (evt.type === 'conversation.item.input_audio_transcription.completed' && evt.transcript) {
-        transcript.push({ role: 'client', text: String(evt.transcript).trim(), ts: new Date().toISOString() });
+        const text = String(evt.transcript).trim();
+        transcript.push({ role: 'client', text, ts: new Date().toISOString() });
+        const turn = handleClientTurn(tracker, text);
+
+        if (turn.shouldMarkOptOut) {
+          console.log(`[realtime] Immediate opt-out/DNC honored on call ${callId}`);
+          closingAfterResponse = true;
+          void markOptOutInDb();
+          if (streamSid && twilioWs.readyState === WebSocket.OPEN) {
+            twilioWs.send(JSON.stringify({ event: 'clear', streamSid }));
+          }
+          if (openaiWs.readyState === WebSocket.OPEN) {
+            if (activeResponseId) openaiWs.send(JSON.stringify({ type: 'response.cancel' }));
+            openaiWs.send(
+              JSON.stringify({
+                type: 'response.create',
+                response: {
+                  output_modalities: ['audio'],
+                  instructions: `Say exactly this polite opt-out confirmation with ZERO rebuttal: "${turn.reply}"`,
+                },
+              })
+            );
+          }
+          scheduleClose(6500);
+        } else if (turn.action === 'graceful_exit') {
+          console.log(`[realtime] Rebuttal limit reached (${turn.category}) on call ${callId}; exiting gracefully`);
+          closingAfterResponse = true;
+          if (openaiWs.readyState === WebSocket.OPEN) {
+            if (activeResponseId) openaiWs.send(JSON.stringify({ type: 'response.cancel' }));
+            openaiWs.send(
+              JSON.stringify({
+                type: 'response.create',
+                response: {
+                  output_modalities: ['audio'],
+                  instructions: `Say this respectful goodbye with NO further persuasion: "${turn.reply}"`,
+                },
+              })
+            );
+          }
+          scheduleClose(6500);
+        } else if (turn.instructionHint && openaiWs.readyState === WebSocket.OPEN) {
+          openaiWs.send(
+            JSON.stringify({
+              type: 'conversation.item.create',
+              item: {
+                type: 'message',
+                role: 'system',
+                content: [{ type: 'input_text', text: `[COACH] ${turn.instructionHint}` }],
+              },
+            })
+          );
+        }
+
         void persistTranscript('in_progress');
       }
     } catch {
@@ -232,7 +368,7 @@ async function handleTwilioStream(twilioWs, callId, pool) {
         console.log(`[realtime] Twilio stream started (${streamSid}) for call ${callId}`);
         void persistTranscript('in_progress');
         maybeSendGreeting();
-      } else if (msg.event === 'media' && msg.media?.payload && openaiWs.readyState === WebSocket.OPEN) {
+      } else if (msg.event === 'media' && msg.media?.payload && openaiWs.readyState === WebSocket.OPEN && !closingAfterResponse) {
         openaiWs.send(
           JSON.stringify({
             type: 'input_audio_buffer.append',
@@ -250,6 +386,10 @@ async function handleTwilioStream(twilioWs, callId, pool) {
   });
 
   const cleanup = () => {
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
     void persistTranscript('completed');
     if (openaiWs.readyState === WebSocket.OPEN) openaiWs.close();
     if (twilioWs.readyState === WebSocket.OPEN) twilioWs.close();

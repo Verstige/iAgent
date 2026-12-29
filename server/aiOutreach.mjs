@@ -3,13 +3,21 @@ import crypto from 'node:crypto';
 import { CREDIT_COSTS, consumeCredits, refundCredits, userHasPaidSubscription, userHasProAccess } from './billing.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
 import { placeOpenAIRealtimeOutboundCall } from './realtimeBridge.mjs';
+import {
+  analyzeCallTranscript,
+  buildCallContext,
+  buildOpeningLine,
+  buildOutreachSystemPrompt,
+} from './outreachConversation.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
 const DEFAULT_PERSONA =
-  'You are a warm, professional, licensed insurance concierge calling on behalf of our licensed insurance agency. ' +
-  'Confirm you are speaking with the lead, ask about their coverage goals (final expense, mortgage protection, or family protection), ' +
-  'confirm their best callback time if busy, and never quote binding rates or ask for SSN/bank numbers over the phone.';
+  'You are a calm, confident, respectful AI scheduling assistant calling on behalf of our licensed independent insurance agency. ' +
+  'Disclose you are an AI assistant upfront (and note when a line is recorded). Keep turns to 1-2 short sentences and ask one question at a time. ' +
+  'Handle objections with Acknowledge -> Validate -> Bridge -> Ask, offer a 2-option choice close for a 10-minute review call, ' +
+  'limit rebuttals to at most 2 per objection (4 total per call) before exiting gracefully, honor opt-out/do-not-call requests immediately with zero rebuttal, ' +
+  'and never quote binding rates, guarantee approval, or ask for SSN/bank/card details.';
 
 const DEFAULT_SMS_TEMPLATE =
   'Hi {{firstName}}, this is {{agentName}} following up on your insurance request. ' +
@@ -290,6 +298,7 @@ async function callOpenAI(model, messages, jsonMode = false) {
 }
 
 async function summarizeTranscript({ model, clientName, transcript }) {
+  const analysis = analyzeCallTranscript(transcript);
   const formatted = (Array.isArray(transcript) ? transcript : [])
     .map((t) => `${t.role === 'agent' ? 'Agent' : 'Client'}: ${t.text}`)
     .join('\n');
@@ -299,7 +308,7 @@ async function summarizeTranscript({ model, clientName, transcript }) {
       summary: 'No transcript captured yet.',
       sentiment: 'neutral',
       nextAction: 'Follow up with a short SMS.',
-      extractedData: {},
+      extractedData: analysis,
     };
   }
 
@@ -312,7 +321,7 @@ async function summarizeTranscript({ model, clientName, transcript }) {
           content:
             'Summarize this life insurance outreach call. Return strict JSON with keys: ' +
             '"summary" (2-3 crisp sentences), "sentiment" ("positive"|"neutral"|"hesitant"|"negative"), ' +
-            '"nextAction" (one clear follow-up step), and "extractedData" (object with optional coverageGoal, bestCallbackTime, budgetMentioned, objections).',
+            '"nextAction" (one clear follow-up step), and "extractedData" (object with optional coverageGoal, bestCallbackTime, budgetMentioned, objections, appointmentBooked, optOutRequested).',
         },
         { role: 'user', content: `Client: ${clientName}\n\nTranscript:\n${formatted}` },
       ],
@@ -321,13 +330,27 @@ async function summarizeTranscript({ model, clientName, transcript }) {
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
+        const parsedExtracted = parsed.extractedData && typeof parsed.extractedData === 'object' ? parsed.extractedData : {};
         return {
           summary: String(parsed.summary || '').trim(),
           sentiment: ['positive', 'neutral', 'hesitant', 'negative'].includes(parsed.sentiment)
             ? parsed.sentiment
             : 'neutral',
-          nextAction: String(parsed.nextAction || '').trim(),
-          extractedData: parsed.extractedData && typeof parsed.extractedData === 'object' ? parsed.extractedData : {},
+          nextAction: analysis.optOutRequested
+            ? 'Do not contact again. Lead marked opted out (DNC).'
+            : String(parsed.nextAction || '').trim(),
+          extractedData: {
+            ...analysis,
+            ...parsedExtracted,
+            optOutRequested: Boolean(analysis.optOutRequested || parsedExtracted.optOutRequested),
+            appointmentBooked: Boolean(analysis.appointmentBooked || parsedExtracted.appointmentBooked),
+            objectionsDetected: Array.from(
+              new Set([
+                ...(Array.isArray(analysis.objectionsDetected) ? analysis.objectionsDetected : []),
+                ...(Array.isArray(parsedExtracted.objections) ? parsedExtracted.objections : []),
+              ])
+            ),
+          },
         };
       } catch {
         // Fall through to structured fallback
@@ -342,11 +365,25 @@ async function summarizeTranscript({ model, clientName, transcript }) {
     clientTurns.length > 1 && clientTurns[clientTurns.length - 1]?.text
       ? ` Final response: "${clientTurns[clientTurns.length - 1].text.slice(0, 90)}".`
       : '';
+  const sentiment = analysis.optOutRequested
+    ? 'negative'
+    : analysis.appointmentBooked
+      ? 'positive'
+      : analysis.objectionsDetected.length > 0
+        ? 'hesitant'
+        : 'neutral';
+  const nextAction = analysis.optOutRequested
+    ? 'Do not contact again. Lead marked opted out (DNC).'
+    : analysis.appointmentBooked
+      ? 'Confirm the scheduled 10-minute review call and send a reminder text.'
+      : analysis.callbackRequested
+        ? 'Send a short follow-up text with two callback time options.'
+        : 'Review the recording & transcript, then follow up to confirm the best callback time.';
   return {
     summary: `Call completed with ${clientName} (${transcript.length} turns).${firstClientLine}${lastClientLine}`.trim(),
-    sentiment: 'positive',
-    nextAction: 'Review the recording & transcript, then follow up to confirm the best callback time.',
-    extractedData: { turnsCaptured: transcript.length, mode: 'local_summary' },
+    sentiment,
+    nextAction,
+    extractedData: { ...analysis, mode: 'local_summary' },
   };
 }
 
@@ -384,8 +421,28 @@ async function generateSmsDraft({ model, settings, clientName, history, inboundT
   });
 }
 
-async function placeElevenLabsOutboundCall({ settings, toNumber, clientName, clientId }) {
+async function placeElevenLabsOutboundCall({
+  settings,
+  toNumber,
+  clientName,
+  clientId,
+  clientData = null,
+  ownerName = '',
+  agencyName = '',
+}) {
   const apiKey = process.env.ELEVENLABS_API_KEY;
+  const callContext = buildCallContext({
+    agentName: settings.agentName || 'Alex',
+    ownerName,
+    agencyName,
+    clientName,
+    clientData,
+    recordCalls: settings.recordCalls,
+    customPersona: settings.agentPersona,
+  });
+  const openingLine = buildOpeningLine(callContext);
+  const systemPlaybook = buildOutreachSystemPrompt(callContext);
+
   if (!apiKey || !settings.elevenlabsAgentId || !settings.elevenlabsPhoneNumberId) {
     return {
       provider: 'simulation',
@@ -396,7 +453,7 @@ async function placeElevenLabsOutboundCall({ settings, toNumber, clientName, cli
       transcript: [
         {
           role: 'agent',
-          text: `Hi ${clientName.split(' ')[0]}, this is ${settings.agentName} calling about your recent coverage inquiry. Is now an okay minute?`,
+          text: openingLine,
           ts: new Date().toISOString(),
         },
         {
@@ -406,7 +463,7 @@ async function placeElevenLabsOutboundCall({ settings, toNumber, clientName, cli
         },
         {
           role: 'agent',
-          text: 'Of course! I will shoot you a quick text right now with a couple of easy times. Talk soon!',
+          text: `Of course, ${callContext.firstName} — I won't keep you. I'll text two easy times for a quick 10-minute call with ${callContext.spokenOwnerName}: later today at 4 or tomorrow morning at 10.`,
           ts: new Date().toISOString(),
         },
       ],
@@ -425,9 +482,18 @@ async function placeElevenLabsOutboundCall({ settings, toNumber, clientName, cli
       to_number: toNumber,
       conversation_initiation_client_data: {
         dynamic_variables: {
-          client_name: clientName,
+          client_name: callContext.clientName,
+          client_first_name: callContext.firstName,
           client_id: clientId || '',
-          agent_name: settings.agentName || 'Alex',
+          agent_name: callContext.agentName,
+          owner_name: callContext.spokenOwnerName,
+          agency_name: callContext.agencyName,
+          client_state: callContext.state,
+          coverage_goal: callContext.coverageGoal,
+          lead_source: callContext.leadSource,
+          record_calls: callContext.recordCalls ? 'true' : 'false',
+          opening_line: openingLine,
+          system_playbook: systemPlaybook,
         },
       },
     }),
@@ -1118,6 +1184,24 @@ export async function admitAndStartOutboundCall(pool, {
   const summarizeFn = deps.summarizeTranscript || summarizeTranscript;
   const baseUrl = deps.baseUrl || getAppUrl();
 
+  // Load non-sensitive CRM personalization context + tenant owner identity (fail-soft for mock pools)
+  let clientData = null;
+  let ownerName = user?.name || '';
+  let agencyName = user?.agencyName || user?.agency_name || '';
+  try {
+    if (clientId) {
+      const cQ = await pool.query(`SELECT data FROM clients WHERE id = $1 AND owner_id = $2 LIMIT 1`, [clientId, effectiveOwnerId]);
+      if (cQ.rows[0]?.data && typeof cQ.rows[0].data === 'object') clientData = cQ.rows[0].data;
+    }
+    if (!ownerName || !agencyName) {
+      const uQ = await pool.query(`SELECT name, agency_name FROM users WHERE id = $1 LIMIT 1`, [effectiveOwnerId]);
+      if (!ownerName && uQ.rows[0]?.name) ownerName = uQ.rows[0].name;
+      if (!agencyName && uQ.rows[0]?.agency_name) agencyName = uQ.rows[0].agency_name;
+    }
+  } catch {
+    // Non-fatal: continue with defaults when CRM or user profile lookup is unavailable
+  }
+
   let result;
   try {
     const useHdProvider =
@@ -1134,6 +1218,9 @@ export async function admitAndStartOutboundCall(pool, {
           settings,
           clientName,
           clientId,
+          clientData,
+          ownerName,
+          agencyName,
         })
       : await standardFn({
           callId,
@@ -1141,6 +1228,9 @@ export async function admitAndStartOutboundCall(pool, {
           toNumber: normalizedPhone,
           clientName,
           clientId,
+          clientData,
+          ownerName,
+          agencyName,
         });
   } catch (err) {
     const ambiguous = isAmbiguousProviderError(err);
@@ -1634,6 +1724,17 @@ export async function processElevenLabsWebhook(pool, body = {}, deps = {}) {
       durationSec: finalDuration,
       finalStatus: nextStatus,
     });
+
+    // Honor spoken opt-out / DNC detected in post-call transcript
+    const transcriptAnalysis = analyzeCallTranscript(transcript);
+    if (transcriptAnalysis.optOutRequested || summaryData.extractedData?.optOutRequested) {
+      await pool.query(
+        `UPDATE ai_outreach_queue
+         SET status = 'opted_out', lease_token = '', lease_expires_at = NULL, updated_at = NOW()
+         WHERE owner_id = $1 AND ((client_id = $2 AND $2 <> '') OR client_phone = $3)`,
+        [row.owner_id, row.client_id || '', row.client_phone || '']
+      );
+    }
 
     if (transitioned) {
       emitNotificationSafely(pool, {
