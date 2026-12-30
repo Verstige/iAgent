@@ -788,7 +788,7 @@ export function mountChat(app, pool, requireDb, requireAuth) {
   app.get('/api/chat/access', ...guard, async (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
-      const ctx = await resolveChatContext(pool, req.user);
+      const ctx = await resolveChatContext(pool, req.user, req.get('x-chat-workspace-owner') || null);
       if (!ctx.eligible) {
         return res.json({
           eligible: false,
@@ -816,7 +816,8 @@ export function mountChat(app, pool, requireDb, requireAuth) {
   // Helper middleware: enforce agency chat eligibility for all chat endpoints
   async function requireChatAccess(req, res, next) {
     try {
-      const ctx = await resolveChatContext(pool, req.user);
+      const requestedWorkspaceOwnerId = req.get('x-chat-workspace-owner') || req.query?.workspaceOwnerId || null;
+      const ctx = await resolveChatContext(pool, req.user, requestedWorkspaceOwnerId);
       if (!ctx.eligible) {
         return res.status(403).json({
           eligible: false,
@@ -868,6 +869,8 @@ export function mountChat(app, pool, requireDb, requireAuth) {
           agencyName: ctx.workspaceName,
           ownerName: ctx.ownerName,
         },
+        workspaceOptions: ctx.workspaceOptions || [],
+        joinedAsUpline: Boolean(ctx.joinedAsUpline),
         me: {
           userId: ctx.userId,
           chatRole: ctx.chatRole,

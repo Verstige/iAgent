@@ -32,6 +32,7 @@ import {
   buildDemoChatState,
   CHAT_QUICK_REACTIONS,
   chatApi,
+  setSelectedChatWorkspace,
   type ChatBan,
   type ChatChannel,
   type ChatMember,
@@ -147,6 +148,7 @@ export function ChatView({
   const [connected, setConnected] = useState(!isCloud);
 
   const [workspace, setWorkspace] = useState(demoSeed.workspace);
+  const [workspaceOptions, setWorkspaceOptions] = useState<Array<{ ownerUserId: string; agencyName: string; ownerName: string }>>([]);
   const [me, setMe] = useState<{
     userId: string;
     chatRole: ChatMemberRole;
@@ -395,6 +397,7 @@ export function ChatView({
         chatApi.getSettings().catch(() => null),
       ]);
       setWorkspace(data.workspace);
+      setWorkspaceOptions(data.workspaceOptions || []);
       setMe(data.me);
       setChannels(data.channels);
       setMembers(data.members);
@@ -499,7 +502,7 @@ export function ChatView({
 
     const connect = () => {
       if (closed) return;
-      es = new EventSource('/api/chat/stream', { withCredentials: true });
+      es = new EventSource(chatApi.streamUrl(), { withCredentials: true });
       es.addEventListener('connected', () => setConnected(true));
 
       es.addEventListener('message.created', (ev) => {
@@ -1192,6 +1195,26 @@ export function ChatView({
             {members.length} team {members.length === 1 ? 'member' : 'members'} ·{' '}
             {me.isWorkspaceOwner ? 'Owner' : me.canModerate ? 'Moderator' : 'Member'}
           </p>
+          {workspaceOptions.length > 0 && (
+            <select
+              aria-label="Choose an agency chat"
+              value={workspace.ownerUserId}
+              onChange={(event) => {
+                const ownerId = event.target.value;
+                setSelectedChatWorkspace(ownerId === activeUser.id ? null : ownerId);
+                setChannels([]);
+                setActiveChannelId(null);
+                setMessagesByChannel({});
+                void loadBootstrap(true);
+              }}
+              className="mt-2 max-w-full rounded-lg border border-[var(--divider)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+            >
+              <option value={workspace.ownerUserId}>{workspace.agencyName}</option>
+              {workspaceOptions.map((option) => (
+                <option key={option.ownerUserId} value={option.ownerUserId}>{option.agencyName}</option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button

@@ -112,6 +112,8 @@ export interface ChatBootstrapResponse {
     agencyName: string;
     ownerName: string;
   };
+  workspaceOptions?: Array<{ ownerUserId: string; agencyName: string; ownerName: string }>;
+  joinedAsUpline?: boolean;
   me: {
     userId: string;
     chatRole: ChatMemberRole;
@@ -127,13 +129,20 @@ export interface ChatBootstrapResponse {
 
 export const CHAT_QUICK_REACTIONS = ['👍', '❤️', '🔥', '🎉', '👏', '😂', '🚀', '✅', '💯', '🙌'];
 
+let selectedWorkspaceOwnerId: string | null = null;
+export function setSelectedChatWorkspace(ownerUserId: string | null) {
+  selectedWorkspaceOwnerId = ownerUserId;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (selectedWorkspaceOwnerId) headers['X-Chat-Workspace-Owner'] = selectedWorkspaceOwnerId;
   const res = await fetch(path, {
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
+    headers,
     ...options,
   });
   const text = await res.text();
@@ -161,6 +170,11 @@ export const chatApi = {
   },
   bootstrap() {
     return request<ChatBootstrapResponse>('/api/chat/bootstrap');
+  },
+  streamUrl() {
+    const params = new URLSearchParams();
+    if (selectedWorkspaceOwnerId) params.set('workspaceOwnerId', selectedWorkspaceOwnerId);
+    return `/api/chat/stream${params.size ? `?${params}` : ''}`;
   },
   createChannel(input: {
     name: string;
