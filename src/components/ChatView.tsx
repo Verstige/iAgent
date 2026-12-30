@@ -149,6 +149,7 @@ export function ChatView({
 
   const [workspace, setWorkspace] = useState(demoSeed.workspace);
   const [workspaceOptions, setWorkspaceOptions] = useState<Array<{ ownerUserId: string; agencyName: string; ownerName: string }>>([]);
+  const [joinedAsUpline, setJoinedAsUpline] = useState(false);
   const [me, setMe] = useState<{
     userId: string;
     chatRole: ChatMemberRole;
@@ -398,6 +399,7 @@ export function ChatView({
       ]);
       setWorkspace(data.workspace);
       setWorkspaceOptions(data.workspaceOptions || []);
+      setJoinedAsUpline(Boolean(data.joinedAsUpline));
       setMe(data.me);
       setChannels(data.channels);
       setMembers(data.members);
@@ -1197,7 +1199,7 @@ export function ChatView({
           </p>
           {workspaceOptions.length > 0 && (
             <select
-              aria-label="Choose an agency chat"
+              aria-label="Choose or join a downline agency chat"
               value={workspace.ownerUserId}
               onChange={(event) => {
                 const ownerId = event.target.value;
@@ -1214,6 +1216,13 @@ export function ChatView({
                 <option key={option.ownerUserId} value={option.ownerUserId}>{option.agencyName}</option>
               ))}
             </select>
+          )}
+          {joinedAsUpline && <p className="text-[10px] text-[var(--accent)] mt-1">You joined as the agency upline</p>}
+          {joinedAsUpline && (
+            <button type="button" className="mt-1 text-left text-[11px] font-semibold text-[var(--accent)] hover:opacity-75" onClick={async () => {
+              try { const result = await chatApi.joinWorkspace(workspace.ownerUserId); await loadBootstrap(true); onToast?.('Joined agency chat', `You joined as the upline. ${result.channelCount} channels are available.`, 'success'); }
+              catch (err) { onToast?.('Could not join agency chat', err instanceof Error ? err.message : undefined, 'danger'); }
+            }}>Join as upline</button>
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -1410,7 +1419,7 @@ export function ChatView({
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {rightTab === 'members' ? (
           <>
-            {activeChannel && activeChannel.isPrivate && activeChannel.kind !== 'dm' && me.canModerate ? (
+            {activeChannel && activeChannel.kind !== 'dm' && me.isWorkspaceOwner ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1419,7 +1428,7 @@ export function ChatView({
                 }}
                 className="w-full glass-btn rounded-[12px] px-3 py-2 text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer mb-2"
               >
-                <UserPlus className="w-3.5 h-3.5" /> Add members to group
+                <UserPlus className="w-3.5 h-3.5" /> Manage chat members
               </button>
             ) : null}
 

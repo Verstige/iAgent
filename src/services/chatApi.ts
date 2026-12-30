@@ -171,6 +171,11 @@ export const chatApi = {
   bootstrap() {
     return request<ChatBootstrapResponse>('/api/chat/bootstrap');
   },
+  joinWorkspace(ownerUserId: string) {
+    return request<{ joined: boolean; workspaceOwnerId: string; channelCount: number }>(
+      `/api/chat/workspaces/${encodeURIComponent(ownerUserId)}/join`, { method: 'POST' }
+    );
+  },
   streamUrl() {
     const params = new URLSearchParams();
     if (selectedWorkspaceOwnerId) params.set('workspaceOwnerId', selectedWorkspaceOwnerId);

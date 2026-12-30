@@ -99,6 +99,10 @@ function createMockChatPool({ users = [], billing = [] } = {}) {
         );
         return { rows, rowCount: rows.length };
       }
+      if (q.startsWith("SELECT id FROM agency_chat_channels WHERE workspace_owner_id = $1 AND archived_at IS NULL AND kind <> 'dm' AND is_private = FALSE")) {
+        const rows = Array.from(channels.values()).filter((c) => c.workspace_owner_id === params[0] && !c.archived_at && c.kind !== 'dm' && !c.is_private).map((c) => ({ id: c.id }));
+        return { rows, rowCount: rows.length };
+      }
 
       // Channels INSERT
       if (q.startsWith('INSERT INTO agency_chat_channels')) {
@@ -569,6 +573,28 @@ test('upline can select a downline agency workspace while unrelated users cannot
   assert.equal(denied.reason, 'workspace_forbidden');
 });
 
+test('downline workspace join route persists upline membership in its public channels', async () => {
+  const pool = createMockChatPool({ users: [
+    { id: 'root', name: 'Root', email: 'root@x.com', agency_name: 'Root Agency', role: 'owner', active: true, is_leader: true },
+    { id: 'branch', name: 'Branch', email: 'branch@x.com', agency_name: 'Branch Agency', role: 'leader', upline_id: 'root', active: true, is_leader: true },
+    { id: 'agent', name: 'Agent', email: 'agent@x.com', role: 'agent', upline_id: 'branch', active: true },
+  ] });
+  const server = makeTestApp(pool).listen(0);
+  try {
+    const port = server.address().port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/chat/workspaces/branch/join`, {
+      method: 'POST', headers: { 'x-test-user': 'root', 'x-chat-workspace-owner': 'branch' },
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.joined, true);
+    assert.ok(body.channelCount > 0);
+    const joined = Array.from(pool.members.values()).filter((m) => m.user_id === 'root');
+    assert.equal(joined.length, body.channelCount);
+    assert.ok(joined.every((m) => m.role === 'moderator'));
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
 test('end-to-end agency isolation, channels, private groups, DMs, moderation, reactions, pins, search, and notifications', async () => {
   const pool = createMockChatPool({
     users: [
@@ -638,10 +664,11 @@ test('end-to-end agency isolation, channels, private groups, DMs, moderation, re
     });
     assert.equal(privRes.status, 201);
     const privId = privRes.data.channel.id;
-
     // agentA2 is NOT invited to private room
     const denyA2 = await reqJson(server, 'GET', `/api/chat/channels/${privId}/messages`, 'agentA2');
     assert.equal(denyA2.status, 403);
+    const deniedAdd = await reqJson(server, 'POST', `/api/chat/channels/${privId}/members`, 'agentA1', { userIds: ['agentA2'] });
+    assert.equal(deniedAdd.status, 403);
     const allowA1 = await reqJson(server, 'GET', `/api/chat/channels/${privId}/messages`, 'agentA1');
     assert.equal(allowA1.status, 200);
 
@@ -671,6 +698,10 @@ test('end-to-end agency isolation, channels, private groups, DMs, moderation, re
     assert.equal(searchA2.data.results.length, 0);
     const searchA1 = await reqJson(server, 'GET', '/api/chat/search?q=secretword99', 'agentA1');
     assert.equal(searchA1.data.results.length, 1);
+    const ownerAdd = await reqJson(server, 'POST', `/api/chat/channels/${privId}/members`, 'ownerA', { userIds: ['agentA2'] });
+    assert.equal(ownerAdd.status, 200);
+    assert.equal(pool.members.get(`${privId}::agentA2`)?.user_id, 'agentA2');
+
 
     // 8. 1:1 DM privacy & notifications
     const dmRes = await reqJson(server, 'POST', '/api/chat/dm', 'agentA1', { userId: 'agentA2' });

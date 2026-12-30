@@ -843,7 +843,7 @@ export function mountChat(app, pool, requireDb, requireAuth) {
     try {
       await ensureWorkspaceDefaults(pool, ctx);
       const q = await pool.query(`SELECT id FROM agency_chat_channels WHERE workspace_owner_id = $1 AND archived_at IS NULL AND kind <> 'dm' AND is_private = FALSE`, [ctx.workspaceOwnerId]);
-      for (const row of q.rows) await pool.query(`INSERT INTO agency_chat_members (channel_id,user_id,role,last_read_at) VALUES ($1,$2,'moderator',NOW()) ON CONFLICT (channel_id,user_id) DO UPDATE SET role = 'moderator'`, [row.id, ctx.userId]);
+      for (const row of q.rows) await pool.query(`INSERT INTO agency_chat_members (channel_id,user_id,role,last_read_at) VALUES ($1,$2,$3,NOW()) ON CONFLICT (channel_id,user_id) DO UPDATE SET role = EXCLUDED.role`, [row.id, ctx.userId, 'moderator']);
       return res.json({ joined: true, workspaceOwnerId: ctx.workspaceOwnerId, channelCount: q.rows.length });
     } catch (err) { console.error('[chat/workspace join]', err.message); return res.status(500).json({ error: 'Could not join this agency chat.' }); }
   });
@@ -1044,8 +1044,8 @@ export function mountChat(app, pool, requireDb, requireAuth) {
         return res.status(400).json({ error: 'Direct messages cannot be edited.' });
       }
       const selfMember = await getMemberRow(pool, channelId, ctx.userId);
-      if (!(await isChannelModerator(ctx, selfMember))) {
-        return res.status(403).json({ error: 'Moderator permissions required.' });
+      if (!ctx.isWorkspaceOwner && selfMember?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only an agency owner or chat admin can change membership.' });
       }
 
       const nextName =
@@ -1117,8 +1117,8 @@ export function mountChat(app, pool, requireDb, requireAuth) {
         return res.status(400).json({ error: 'Cannot add members to a 1:1 direct message.' });
       }
       const selfMember = await getMemberRow(pool, channelId, ctx.userId);
-      if (!(await isChannelModerator(ctx, selfMember))) {
-        return res.status(403).json({ error: 'Moderator permissions required.' });
+      if (!ctx.isWorkspaceOwner && selfMember?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only an agency owner or chat admin can change membership.' });
       }
 
       const userIds = Array.isArray(req.body?.userIds)
@@ -1167,8 +1167,8 @@ export function mountChat(app, pool, requireDb, requireAuth) {
       }
       const selfMember = await getMemberRow(pool, channelId, ctx.userId);
       const isSelf = targetId === ctx.userId;
-      if (!isSelf && !(await isChannelModerator(ctx, selfMember))) {
-        return res.status(403).json({ error: 'Moderator permissions required.' });
+      if (!isSelf && !ctx.isWorkspaceOwner && selfMember?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only an agency owner or chat admin can change membership.' });
       }
       if (targetId === ctx.workspaceOwnerId && !isSelf) {
         return res.status(403).json({ error: 'Cannot remove the agency owner.' });
