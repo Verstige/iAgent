@@ -177,124 +177,45 @@ export function AgentPassportCard({
   return (
     <>
       <GlassCard variant="strong" className="p-5 sm:p-7 flex flex-col gap-6">
-        {/* Top Row: Identity + Quiet Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="relative shrink-0">
-              <div className="w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-[18px] overflow-hidden bg-[var(--bg-fill)] border border-[var(--glass-border-outer)] flex items-center justify-center">
-                {user.avatarData ? (
-                  <img src={user.avatarData} alt={user.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
-                    {initials}
-                  </span>
-                )}
-              </div>
-              {!user.avatarData ? (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center cursor-pointer shadow-[var(--shadow-sm)]"
-                  title="Upload profile photo"
-                  aria-label="Upload profile photo"
-                >
-                  <Camera className="w-3 h-3" />
-                </button>
-              ) : null}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[19px] sm:text-[21px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
-                  {user.name}
-                </h2>
-                <button
-                  type="button"
-                  onClick={onOpenRankings}
-                  className="text-[12px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] text-[var(--text-secondary)] cursor-pointer tabular-nums transition-colors"
-                  title="View ranking and compensation guide"
-                >
-                  {compLevel}% · {currentRank.title}
-                </button>
-                {bonusInfo.unlocked ? (
-                  <button
-                    type="button"
-                    onClick={onOpenPayments}
-                    className="text-[12px] font-medium px-2.5 py-0.5 rounded-full pill-ok cursor-pointer tabular-nums"
-                  >
-                    {formatCurrency(bonusInfo.unlocked.bonus)} bonus
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-[12.5px] text-[var(--text-muted)]">
-                <button
-                  type="button"
-                  onClick={() => (user.npn ? copyText('npn', 'NPN', user.npn) : openEdit())}
-                  className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-                >
-                  <span>NPN</span>
-                  <span className="font-medium text-[var(--text-secondary)] tabular-nums">
-                    {user.npn || 'Add'}
-                  </span>
-                  {user.npn ? (
-                    copiedKey === 'npn' ? (
-                      <Check className="w-3 h-3 text-[var(--status-ok)]" />
-                    ) : (
-                      <ClipboardCopy className="w-3 h-3 opacity-50" />
-                    )
-                  ) : null}
-                </button>
-
-                <span>
-                  State{' '}
-                  <span className="font-medium text-[var(--text-secondary)]">
-                    {user.licenseState || '—'}
-                  </span>
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => copyText('invite', 'invite code', user.inviteCode)}
-                  className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-                >
-                  <span>Code</span>
-                  <span className="font-medium text-[var(--text-secondary)]">{user.inviteCode}</span>
-                  {copiedKey === 'invite' ? (
-                    <Check className="w-3 h-3 text-[var(--status-ok)]" />
-                  ) : (
-                    <ClipboardCopy className="w-3 h-3 opacity-50" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownloadCard}
-              disabled={downloadingCard}
-              className="glass-btn rounded-full px-4 h-11 sm:h-9 sm:px-3.5 text-[13px] sm:text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Download customer-safe producer card"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {downloadingCard ? 'Saving…' : 'Card'}
-            </button>
-            <button
-              type="button"
-              onClick={openEdit}
-              className="glass-btn rounded-full px-4 h-11 sm:h-9 sm:px-3.5 text-[13px] sm:text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
+        {/* Passport identity and actions */}
+        <div className="flex flex-col gap-4">
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={openEdit} className="glass-btn rounded-full px-3.5 h-10 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer">
               <Edit3 className="w-3.5 h-3.5" /> Edit
             </button>
+            <button type="button" onClick={handleDownloadCard} disabled={downloadingCard} className="glass-btn rounded-full px-3.5 h-10 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50" title="Download customer-safe producer card">
+              <Download className="w-3.5 h-3.5" /> {downloadingCard ? 'Saving…' : 'Save card'}
+            </button>
+          </div>
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="relative shrink-0">
+              <div className="w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-[18px] overflow-hidden bg-[var(--bg-fill)] border border-[var(--glass-border-outer)] flex items-center justify-center">
+                {user.avatarData ? <img src={user.avatarData} alt={user.name} className="w-full h-full object-cover" /> : <span className="text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">{initials}</span>}
+              </div>
+              {!user.avatarData && <button type="button" onClick={() => fileRef.current?.click()} className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center cursor-pointer shadow-[var(--shadow-sm)]" title="Upload profile photo" aria-label="Upload profile photo"><Camera className="w-3 h-3" /></button>}
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[19px] sm:text-[21px] font-semibold tracking-tight text-[var(--text-primary)]">{user.name}</h2>
+                <button type="button" onClick={onOpenRankings} className="text-[12px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] text-[var(--text-secondary)] cursor-pointer tabular-nums transition-colors" title="View ranking and compensation guide">{compLevel}% · {currentRank.title}</button>
+                {bonusInfo.unlocked && <button type="button" onClick={onOpenPayments} className="text-[12px] font-medium px-2.5 py-0.5 rounded-full pill-ok cursor-pointer tabular-nums">{formatCurrency(bonusInfo.unlocked.bonus)} bonus</button>}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-[12.5px] text-[var(--text-muted)]">
+                <button type="button" onClick={() => (user.npn ? copyText('npn', 'NPN', user.npn) : openEdit())} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"><span>NPN</span><span className="font-medium text-[var(--text-secondary)] tabular-nums">{user.npn || 'Add'}</span>{user.npn && (copiedKey === 'npn' ? <Check className="w-3 h-3 text-[var(--status-ok)]" /> : <ClipboardCopy className="w-3 h-3 opacity-50" />)}</button>
+                <span>State <span className="font-medium text-[var(--text-secondary)]">{user.licenseState || '—'}</span></span>
+                <button type="button" onClick={() => copyText('invite', 'invite code', user.inviteCode)} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"><span>Code</span><span className="font-medium text-[var(--text-secondary)]">{user.inviteCode}</span>{copiedKey === 'invite' ? <Check className="w-3 h-3 text-[var(--status-ok)]" /> : <ClipboardCopy className="w-3 h-3 opacity-50" />}</button>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2" aria-label="Approved carrier badges">
+                {approvedNums.map((carrier) => {
+                  const revealed = revealedCarrier === carrier.key;
+                  return <button key={carrier.key} type="button" onClick={() => setRevealedCarrier(revealed ? null : carrier.key)} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-1.5 text-left transition-colors ${revealed ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--divider)] bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'}`} aria-expanded={revealed}>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border-outer)] bg-[var(--bg-card)] text-[10px] font-bold tracking-tight text-[var(--accent)]">{carrier.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2)}</span>
+                    <span className="min-w-0"><span className="block text-[11px] font-semibold text-[var(--text-primary)]">{carrier.name}</span><span className="block text-[10px] text-[var(--text-muted)]">{revealed ? (carrier.value || 'Number not added') : 'Approved · tap to reveal'}</span></span>
+                  </button>;
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
