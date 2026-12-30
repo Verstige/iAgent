@@ -248,6 +248,21 @@ export function LandingView({
           </div>
         </section>
 
+        {/* Trusted carrier partners */}
+        <section aria-label="Trusted carrier partners" className="-mt-12 md:-mt-16">
+          <p className="mb-5 text-center text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">Trusted by agents building with the carriers that power their business</p>
+          <div className="trusted-carrier-marquee relative overflow-hidden rounded-2xl border border-[var(--divider)] bg-[var(--glass-bg-elevated)] py-4 sm:py-5">
+            <div className="trusted-carrier-track flex w-max items-center gap-5 sm:gap-8 px-5" aria-label="Family First Life, Americo, Mutual of Omaha, and Transamerica">
+              {[0, 1].map((copy) => <div key={copy} aria-hidden={copy === 1} className="flex shrink-0 items-center gap-5 sm:gap-8">
+                <span className="trusted-lockup trusted-ffl">Family First <b>Life</b></span>
+                <span className="trusted-lockup trusted-americo">Americo</span>
+                <span className="trusted-lockup trusted-mutual">Mutual of <b>Omaha</b></span>
+                <span className="trusted-lockup trusted-transamerica">TRANSAMERICA</span>
+              </div>)}
+            </div>
+          </div>
+        </section>
+
         {/* Metrics Strip */}
         <ListGroup className="grid grid-cols-2 lg:grid-cols-4 divide-x-0 lg:divide-x divide-[var(--divider)]">
           {[
