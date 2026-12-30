@@ -18,6 +18,13 @@ export const AI_IDENTITY_PATTERNS = [
   /\b(are you (a |an )?(robot|bot|ai|artificial intelligence|computer|automated|recording|machine)|is this (a |an )?(real person|human|live person|robot|bot|ai)|am i talking to (a |an )?(real person|human|robot|bot|ai|computer))\b/i,
 ];
 
+export const ADVICE_REQUEST_PATTERNS = [
+  /\b(which|what) (policy|plan|coverage|carrier|insurance) should i (buy|get|pick|choose)\b/i,
+  /\bhow much (coverage|life insurance|insurance|policy) (do i|should i) (need|buy|get)\b/i,
+  /\bshould i (cancel|drop|replace|switch|keep) my (current |existing )?(policy|plan|coverage|insurance)\b/i,
+  /\bwhat (do|would) you recommend\b|\btell me what to buy\b|\bgive me (insurance|financial) advice\b/i,
+];
+
 export const OBJECTION_TAXONOMY = [
   {
     id: 'opt_out_dnc',
@@ -34,6 +41,14 @@ export const OBJECTION_TAXONOMY = [
     maxAttempts: 2,
     patterns: AI_IDENTITY_PATTERNS,
     nextAction: 'Confirm AI identity honestly and offer a direct call with the licensed agent.',
+  },
+  {
+    id: 'advice_request',
+    label: 'Licensed Advice Request',
+    priority: 3,
+    maxAttempts: 2,
+    patterns: ADVICE_REQUEST_PATTERNS,
+    nextAction: 'Do not advise directly; hand off policy/coverage/replacement questions to the licensed agent.',
   },
   {
     id: 'hangup_signal',
@@ -283,6 +298,7 @@ export function buildOutreachSystemPrompt(rawContext = {}) {
     `- If asked whether you are AI, a robot, or a real person, answer honestly right away: "Yes, I'm an AI assistant helping ${ctx.spokenOwnerName} — I can answer quick questions or lock in a 10-minute call directly with ${ctx.spokenOwnerName}."`,
     '- DO-NOT-CALL / OPT-OUT (TOP PRIORITY): If the caller asks you to stop calling, remove their number, or put them on the do-not-call list, offer ZERO rebuttals. Apologize briefly, confirm you are removing them right away, and end the call politely.',
     '- NEVER quote exact binding rates, NEVER guarantee approval, and NEVER ask for SSN, bank routing/account numbers, card numbers, or verification codes.',
+    `- LICENSED ADVICE BOUNDARY: Never advise the caller on what policy to buy, how much coverage they need, or whether to cancel/replace existing coverage. Keep your role to intake, data-based info, scheduling, and routing, and hand advice questions directly to licensed agent ${ctx.spokenOwnerName}.`,
     '- NEVER argue, interrupt, pressure, guilt-trip, or deceive.',
     '',
     'CONVERSATION CONTROL FLOW (AGENDA -> DISCOVERY -> BRIDGE -> CHOICE CLOSE):',
@@ -333,7 +349,7 @@ export function classifyClientUtterance(text = '') {
       return {
         category: item.id,
         label: item.label,
-        isObjection: item.id !== 'opt_out_dnc' && item.id !== 'ai_identity',
+        isObjection: item.id !== 'opt_out_dnc' && item.id !== 'ai_identity' && item.id !== 'advice_request',
         meta: item,
       };
     }
@@ -366,6 +382,10 @@ export function buildObjectionReply(category, attempt, rawContext = {}) {
 
   if (category === 'ai_identity') {
     return `Yes, I'm an AI assistant helping ${owner} at ${ctx.agencyName} — glad you asked. I can handle a quick question or get you booked directly with ${owner}; would later today or tomorrow morning work better?`;
+  }
+
+  if (category === 'advice_request') {
+    return `Great question, ${first} — as an AI scheduling assistant, I can't advise which plan to buy, coverage amounts, or replacing a policy. Licensed agent ${owner} can review options with you; would 4 today or 10 tomorrow work?`;
   }
 
   if (category === 'hangup_signal') {
@@ -543,6 +563,24 @@ export function handleClientTurn(tracker, utterance = '') {
       stage: tracker.stage,
       reply: buildObjectionReply('ai_identity', 1, ctx),
       instructionHint: `Answer honestly that you are an AI assistant helping ${ctx.spokenOwnerName}, then offer a 10-minute call directly with ${ctx.spokenOwnerName}.`,
+    };
+  }
+
+  if (category === 'advice_request') {
+    if (!tracker.objectionsSeen.includes('advice_request')) tracker.objectionsSeen.push('advice_request');
+    tracker.stage = 'book';
+    return {
+      category,
+      action: 'handoff_licensed_agent',
+      attempt: 1,
+      maxAttempts: 2,
+      totalRebuttals: tracker.totalRebuttals,
+      maxTotalRebuttals: tracker.maxTotalRebuttals,
+      shouldEndCall: false,
+      shouldMarkOptOut: false,
+      stage: tracker.stage,
+      reply: buildObjectionReply('advice_request', 1, ctx),
+      instructionHint: `LICENSED BOUNDARY: Do NOT advise which policy/amount to buy or whether to cancel/replace coverage. Hand the question to licensed agent ${ctx.spokenOwnerName} and offer two times for a 10-minute review.`,
     };
   }
 

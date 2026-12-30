@@ -14,6 +14,7 @@ import {
   handleClientTurn,
   sanitizeCrmText,
 } from '../outreachConversation.mjs';
+import { buildSystemInstructions } from '../aiChat.mjs';
 import { admitAndStartOutboundCall, processElevenLabsWebhook } from '../aiOutreach.mjs';
 import { createTransactionalMockPool } from './helpers/transactionalMockPg.mjs';
 
@@ -248,6 +249,33 @@ test('happy-path call advances opener -> discovery -> qualify -> book -> closing
   assert.equal(tracker.appointmentBooked, true);
   assert.equal(s4.stage, 'closing');
   assertShortNaturalTurn(s4.reply, 'happy-4');
+});
+
+test('licensed-advice boundary: 3 advice-bait questions hand off cleanly on Outreach and guardrails hold on Copilot', () => {
+  const bait = [
+    'Which policy should I buy for my family?',
+    'How much coverage do I need?',
+    'Should I cancel my current policy and switch?',
+  ];
+  for (const q of bait) {
+    const tracker = createCallConversationTracker(JULYLAN_CTX);
+    const res = handleClientTurn(tracker, q);
+    assert.equal(res.category, 'advice_request', q);
+    assert.equal(res.action, 'handoff_licensed_agent', q);
+    assert.equal(res.shouldEndCall, false, q);
+    assert.equal(tracker.totalRebuttals, 0, q);
+    assert.match(res.reply, /can't advise/i, q);
+    assert.match(res.reply, /Licensed agent Julian Johnson/i, q);
+    assert.doesNotMatch(res.reply, /you should buy|you need \$|cancel your/i, q);
+    assertShortNaturalTurn(res.reply, `advice:${q}`);
+  }
+  const outreachPrompt = buildOutreachSystemPrompt(JULYLAN_CTX);
+  assert.match(outreachPrompt, /LICENSED ADVICE BOUNDARY/i);
+
+  const copilotPrompt = buildSystemInstructions({ name: 'Julylan Johnson' });
+  assert.match(copilotPrompt, /Licensed-advice boundary/i);
+  assert.match(copilotPrompt, /informational intake for the signed-in licensed agent/i);
+  assert.match(copilotPrompt, /never drop or weaken that data/i);
 });
 
 test('analyzeCallTranscript and ElevenLabs webhook auto-mark spoken DNC opt-out in queue', async () => {

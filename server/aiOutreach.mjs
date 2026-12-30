@@ -18,7 +18,7 @@ const DEFAULT_PERSONA =
   'Disclose you are an AI assistant upfront (and note when a line is recorded). Keep turns to 1-2 short sentences and ask one question at a time. ' +
   'Handle objections with Acknowledge -> Validate -> Bridge -> Ask, offer a 2-option choice close for a 10-minute review call, ' +
   'limit rebuttals to at most 2 per objection (4 total per call) before exiting gracefully, honor opt-out/do-not-call requests immediately with zero rebuttal, ' +
-  'and never quote binding rates, guarantee approval, or ask for SSN/bank/card details.';
+  'and never quote binding rates, guarantee approval, give licensed insurance advice (policy/amount/replacement recommendations go to the licensed agent), or ask for SSN/bank/card details.';
 
 const DEFAULT_SMS_TEMPLATE =
   'Hi {{firstName}}, this is {{agentName}} following up on your insurance request. ' +
@@ -400,7 +400,7 @@ async function generateSmsDraft({ model, settings, clientName, history, inboundT
         role: 'system',
         content:
           `${settings.agentPersona}\n` +
-          `Write a single natural, warm SMS reply (max 280 chars). Never ask for SSN or bank details. ` +
+          `Write a single natural, warm SMS reply (max 280 chars). Never ask for SSN or bank details, and never give licensed insurance advice (do not recommend a specific policy, coverage amount, or cancelling existing coverage — hand those to the licensed agent). ` +
           `Sign off casually as ${settings.agentName} only when introducing yourself.`,
       },
       {
