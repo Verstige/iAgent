@@ -431,6 +431,7 @@ export interface CarrierContact {
 export interface CarrierContractEntry {
   approved?: boolean;
   eAppUrl?: string;
+  effectiveDate?: string;
   notes?: string;
 }
 

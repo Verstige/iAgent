@@ -80,6 +80,7 @@ export function AgentPassportCard({
   const [avatarDraft, setAvatarDraft] = useState(user.avatarData || '');
   const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [revealedCarrier, setRevealedCarrier] = useState<string | null>(null);
   const [downloadingCard, setDownloadingCard] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -420,38 +421,26 @@ export function AgentPassportCard({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {approvedNums.map((c) => (
-                  <button
-                    key={c.key}
-                    type="button"
-                    onClick={() =>
-                      c.value
-                        ? copyText(`wn-${c.key}`, `${c.name} agent #`, c.value)
-                        : onOpenCarriers
-                        ? onOpenCarriers()
-                        : openEdit()
-                    }
-                    className="rounded-[14px] bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] px-3.5 py-2.5 text-left transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[12px] text-[var(--text-muted)] truncate">{c.name}</span>
-                      {c.value ? (
-                        copiedKey === `wn-${c.key}` ? (
-                          <Check className="w-3 h-3 text-[var(--status-ok)] shrink-0" />
-                        ) : (
-                          <ClipboardCopy className="w-3 h-3 opacity-40 shrink-0" />
-                        )
-                      ) : null}
-                    </div>
-                    <p
-                      className={`text-[13.5px] font-semibold truncate mt-0.5 tabular-nums ${
-                        c.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] font-normal'
-                      }`}
-                    >
-                      {c.value || 'Add number'}
-                    </p>
-                  </button>
-                ))}
+                {approvedNums.map((c) => {
+                  const revealed = revealedCarrier === c.key;
+                  const contract = user.carrierConfig?.[c.key];
+                  return (
+                    <button key={c.key} type="button" aria-expanded={revealed} onClick={() => setRevealedCarrier(revealed ? null : c.key)}
+                      className="group rounded-[20px] border border-[var(--divider)] bg-[var(--bg-surface)] hover:border-[var(--accent)]/50 p-3 text-center transition-all cursor-pointer shadow-sm">
+                      <span className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full border-[3px] border-[var(--accent)]/50 bg-[var(--bg-fill)] text-[15px] font-bold tracking-wide text-[var(--accent)] shadow-inner">
+                        {c.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="block text-[12px] font-semibold text-[var(--text-primary)]">{c.name}</span>
+                      <span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">{revealed ? 'Tap to close' : 'Tap to reveal'}</span>
+                      {revealed && <span className="mt-3 block border-t border-[var(--divider)] pt-2 text-left">
+                        <span className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Agent number</span>
+                        <span className="block break-all text-[14px] font-semibold tabular-nums text-[var(--text-primary)]">{c.value || 'Not added'}</span>
+                        {contract?.effectiveDate && <span className="mt-1 block text-[11px] text-[var(--text-secondary)]">Effective {contract.effectiveDate}</span>}
+                        {contract?.eAppUrl && <a href={contract.eAppUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-1 block text-[11px] text-[var(--accent)]">Open carrier portal ↗</a>}
+                      </span>}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
