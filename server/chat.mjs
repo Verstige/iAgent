@@ -416,7 +416,7 @@ export async function resolveChatContext(pool, user, requestedWorkspaceOwnerId =
   const ownDownline = descendantIds(userId);
   const workspaceOptions = hasDownline
     ? memberRows
-        .filter((m) => String(m.id) !== userId && ownDownline.has(String(m.id)) &&
+        .filter((m) => ownDownline.has(String(m.id)) &&
           ((childrenByUpline.get(String(m.id))?.length || 0) > 0 || m.is_leader || m.role === 'leader'))
         .map((m) => ({ ownerUserId: String(m.id), agencyName: String(m.agency_name || `${m.name}'s Agency`), ownerName: String(m.name || 'Agency Owner') }))
     : [];
@@ -835,6 +835,19 @@ export function mountChat(app, pool, requireDb, requireAuth) {
   const chatGuard = [requireDb, requireAuth, requireChatAccess];
 
   // Full bootstrap: workspace, accessible channels with unreads, team roster, active bans
+  app.post('/api/chat/workspaces/:ownerUserId/join', ...chatGuard, async (req, res) => {
+    const ctx = req.chatCtx;
+    if (ctx.workspaceOwnerId !== String(req.params.ownerUserId) || !ctx.joinedAsUpline) {
+      return res.status(403).json({ error: 'Select an authorized downline agency chat first.' });
+    }
+    try {
+      await ensureWorkspaceDefaults(pool, ctx);
+      const q = await pool.query(`SELECT id FROM agency_chat_channels WHERE workspace_owner_id = $1 AND archived_at IS NULL AND kind <> 'dm' AND is_private = FALSE`, [ctx.workspaceOwnerId]);
+      for (const row of q.rows) await pool.query(`INSERT INTO agency_chat_members (channel_id,user_id,role,last_read_at) VALUES ($1,$2,'moderator',NOW()) ON CONFLICT (channel_id,user_id) DO UPDATE SET role = 'moderator'`, [row.id, ctx.userId]);
+      return res.json({ joined: true, workspaceOwnerId: ctx.workspaceOwnerId, channelCount: q.rows.length });
+    } catch (err) { console.error('[chat/workspace join]', err.message); return res.status(500).json({ error: 'Could not join this agency chat.' }); }
+  });
+
   app.get('/api/chat/bootstrap', ...chatGuard, async (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
@@ -870,6 +883,7 @@ export function mountChat(app, pool, requireDb, requireAuth) {
           ownerName: ctx.ownerName,
         },
         workspaceOptions: ctx.workspaceOptions || [],
+        isOwnerWorkspace: ctx.isWorkspaceOwner,
         joinedAsUpline: Boolean(ctx.joinedAsUpline),
         me: {
           userId: ctx.userId,

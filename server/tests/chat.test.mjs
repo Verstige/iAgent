@@ -553,6 +553,22 @@ test('resolveChatContext handles upline cycles safely', async () => {
   assert.ok(ctx.memberIds.has('u1') && ctx.memberIds.has('u2'));
 });
 
+test('upline can select a downline agency workspace while unrelated users cannot', async () => {
+  const pool = createMockChatPool({ users: [
+    { id: 'root', name: 'Root', email: 'root@x.com', agency_name: 'Root Agency', role: 'owner', active: true, is_leader: true },
+    { id: 'branch', name: 'Branch', email: 'branch@x.com', agency_name: 'Branch Agency', role: 'leader', upline_id: 'root', active: true, is_leader: true },
+    { id: 'agent', name: 'Agent', email: 'agent@x.com', agency_name: 'Branch Agency', role: 'agent', upline_id: 'branch', active: true },
+    { id: 'outsider', name: 'Outsider', email: 'out@x.com', role: 'owner', active: true },
+  ] });
+  const ctx = await resolveChatContext(pool, { id: 'root', isLeader: true }, 'branch');
+  assert.equal(ctx.workspaceOwnerId, 'branch');
+  assert.equal(ctx.joinedAsUpline, true);
+  assert.ok(ctx.memberIds.has('root') && ctx.memberIds.has('agent'));
+  const denied = await resolveChatContext(pool, { id: 'outsider' }, 'branch');
+  assert.equal(denied.eligible, false);
+  assert.equal(denied.reason, 'workspace_forbidden');
+});
+
 test('end-to-end agency isolation, channels, private groups, DMs, moderation, reactions, pins, search, and notifications', async () => {
   const pool = createMockChatPool({
     users: [
