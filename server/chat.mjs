@@ -255,7 +255,7 @@ async function safeQuery(pool, sql, params = []) {
  * Security invariant: ALWAYS derives isolation from the recursive upline_id tree,
  * NEVER from the editable users.agency_name string.
  */
-export async function resolveChatContext(pool, user) {
+export async function resolveChatContext(pool, user, requestedWorkspaceOwnerId = null) {
   if (!pool || !user?.id) {
     return { eligible: false, reason: 'unauthenticated' };
   }
@@ -350,11 +350,11 @@ export async function resolveChatContext(pool, user) {
     };
   }
 
-  const workspaceOwnerId = String(rootRow.id);
+  const rootWorkspaceOwnerId = String(rootRow.id);
 
   // Collect all active members strictly within rootRow's recursive downline tree (excluding affiliate-only)
   const memberRows = [];
-  const treeVisited = new Set([workspaceOwnerId]);
+  const treeVisited = new Set([rootWorkspaceOwnerId]);
   const queue = [rootRow];
   while (queue.length > 0) {
     const cur = queue.shift();
@@ -370,13 +370,13 @@ export async function resolveChatContext(pool, user) {
     }
   }
 
-  const isWorkspaceOwner = userId === workspaceOwnerId || isPlatformOwner || (isAdmin && !hasValidUpline);
+  const isWorkspaceOwner = userId === rootWorkspaceOwnerId || isPlatformOwner || (isAdmin && !hasValidUpline);
   const chatRole = isWorkspaceOwner ? 'owner' : isLeaderFlag || hasDownline ? 'moderator' : 'member';
 
-  return {
+  const baseContext = {
     eligible: true,
     userId,
-    workspaceOwnerId,
+    workspaceOwnerId: rootWorkspaceOwnerId,
     workspaceName: String(rootRow.agency_name || `${rootRow.name}'s Agency`).trim() || 'Agency Community',
     ownerName: String(rootRow.name || 'Agency Owner'),
     chatRole,
@@ -389,14 +389,78 @@ export async function resolveChatContext(pool, user) {
       id: String(m.id),
       name: String(m.name || 'Unnamed Agent'),
       email: String(m.email || ''),
-      role: String(m.id) === workspaceOwnerId ? 'owner' : m.is_leader || m.role === 'leader' ? 'leader' : 'agent',
+      role: String(m.id) === rootWorkspaceOwnerId ? 'owner' : m.is_leader || m.role === 'leader' ? 'leader' : 'agent',
       uplineId: m.upline_id ? String(m.upline_id) : null,
       avatarData: m.avatar_data || '',
-      isWorkspaceOwner: String(m.id) === workspaceOwnerId,
-      isLeader: Boolean(m.is_leader || m.role === 'leader' || String(m.id) === workspaceOwnerId),
+      isWorkspaceOwner: String(m.id) === rootWorkspaceOwnerId,
+      isLeader: Boolean(m.is_leader || m.role === 'leader' || String(m.id) === rootWorkspaceOwnerId),
     })),
     memberIds: new Set(memberRows.map((m) => String(m.id))),
   };
+
+  const membersById = new Map(memberRows.map((m) => [String(m.id), m]));
+  const descendantIds = (ownerId) => {
+    const ids = new Set([String(ownerId)]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const m of memberRows) {
+        if (m.upline_id && ids.has(String(m.upline_id)) && !ids.has(String(m.id))) {
+          ids.add(String(m.id));
+          changed = true;
+        }
+      }
+    }
+    return ids;
+  };
+  const ownDownline = descendantIds(userId);
+  const workspaceOptions = hasDownline
+    ? memberRows
+        .filter((m) => String(m.id) !== userId && ownDownline.has(String(m.id)) &&
+          ((childrenByUpline.get(String(m.id))?.length || 0) > 0 || m.is_leader || m.role === 'leader'))
+        .map((m) => ({ ownerUserId: String(m.id), agencyName: String(m.agency_name || `${m.name}'s Agency`), ownerName: String(m.name || 'Agency Owner') }))
+    : [];
+
+  const selectedId = String(requestedWorkspaceOwnerId || rootWorkspaceOwnerId);
+  if (selectedId !== rootWorkspaceOwnerId) {
+    const target = membersById.get(selectedId);
+    const requester = membersById.get(userId);
+    const allowedDescendants = descendantIds(userId);
+    const targetIsAgencyOwner = Boolean(target && ((childrenByUpline.get(selectedId)?.length || 0) > 0 || target.is_leader || target.role === 'leader'));
+    if (!requester || !target || !allowedDescendants.has(selectedId) || !targetIsAgencyOwner) {
+      return { eligible: false, reason: 'workspace_forbidden' };
+    }
+    const subtree = descendantIds(selectedId);
+    const selectedMembers = memberRows
+      .filter((m) => subtree.has(String(m.id)))
+      .map((m) => ({
+        id: String(m.id), name: String(m.name || 'Unnamed Agent'), email: String(m.email || ''),
+        role: String(m.id) === selectedId ? 'owner' : m.is_leader || m.role === 'leader' ? 'leader' : 'agent',
+        uplineId: m.upline_id ? String(m.upline_id) : null, avatarData: m.avatar_data || '',
+        isWorkspaceOwner: String(m.id) === selectedId,
+        isLeader: Boolean(m.is_leader || m.role === 'leader' || String(m.id) === selectedId),
+      }));
+    if (!subtree.has(userId)) {
+      selectedMembers.push({ id: userId, name: String(selfRow.name || 'Agency Owner'), email: String(selfRow.email || ''), role: 'leader', uplineId: selfRow.upline_id ? String(selfRow.upline_id) : null, avatarData: selfRow.avatar_data || '', isWorkspaceOwner: false, isLeader: true });
+    }
+    const selectedOwner = membersById.get(selectedId);
+    const selectedIsMine = selectedId === userId;
+    const selectedContext = {
+      ...baseContext,
+      workspaceOwnerId: selectedId,
+      workspaceName: String(selectedOwner.agency_name || `${selectedOwner.name}'s Agency`).trim() || 'Agency Community',
+      ownerName: String(selectedOwner.name || 'Agency Owner'),
+      isWorkspaceOwner: selectedIsMine,
+      chatRole: selectedIsMine ? 'owner' : 'moderator',
+      canModerate: true,
+      members: selectedMembers,
+      memberIds: new Set(selectedMembers.map((m) => m.id)),
+      workspaceOptions,
+      joinedAsUpline: !selectedIsMine,
+    };
+    return selectedContext;
+  }
+  return { ...baseContext, workspaceOptions, joinedAsUpline: false };
 }
 
 export async function ensureWorkspaceDefaults(pool, ctx) {
