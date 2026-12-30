@@ -85,12 +85,12 @@ const states: StateNote[] = [
     sources: [{ label: '815 ILCS 413, official Illinois General Assembly', href: 'https://www.ilga.gov/Legislation/ILCS/Articles?ActID=2349&ChapterID=67&Print=True' }],
   },
   {
-    name: 'Pennsylvania', status: '2026 amendment text verified; effective-date confirmation needed',
-    hours: 'Act 47 of 2026 text changes the window to 9 a.m.–7 p.m. and prohibits Sunday and legal-holiday solicitation. Confirm effective date before relying on this as operative.',
+    name: 'Pennsylvania', status: 'Verified current amended text',
+    hours: 'Act 47 of 2026 took effect 90 days after July 20, 2026 (October 18, 2026): no solicitation on Sundays or legal holidays, or before 9 a.m./after 7 p.m.',
     consent: 'The 2026 text requires prior express written consent for robocalls, with statutory exceptions; it defines the term to include texts.',
     frequency: 'No numeric frequency cap identified in the reviewed Act 47 text.',
     texts: 'Telephone solicitation includes texts; listed STOP/QUIT/END/REVOKE/OPT OUT/CANCEL/UNSUBSCRIBE replies indicate opt-out intent in the amended text.',
-    takeaway: 'Because the 2026 amendment’s effective date is not confirmed here, use the stricter 9 a.m.–7 p.m. / no-Sunday rule pending legal confirmation and inspect the current consolidated act.',
+    takeaway: 'Use the 9 a.m.–7 p.m. customer-local window, do not solicit Sundays/legal holidays, retain specific written consent for covered robocalls/texts, and check statutory exclusions.',
     sources: [{ label: 'Pennsylvania Act 47 of 2026', href: 'https://legis.state.pa.us/WU01/LI/LI/US/HTM/2026/0/0047..HTM' }],
   },
   {
@@ -109,7 +109,7 @@ const states: StateNote[] = [
     frequency: 'No numeric cap verified in the cited official guidance.',
     texts: 'Georgia’s cited telephone-solicitation definition is voice communication; text-specific state coverage unverified.',
     takeaway: 'Identify the caller and honor do-not-call requests. Verify permit and consent requirements before using automated dialing equipment.',
-    sources: [{ label: 'Georgia PSC telephone solicitation guidance', href: 'https://psc.ga.gov/about-the-psc/consumer-corner/telephone/consumer-rights/telephone-solicitation/' }, { label: 'Georgia Code § 46-5-27 (reference)', href: 'https://law.justia.com/codes/georgia/title-46/chapter-5/article-2/part-1/section-46-5-27/' }],
+    sources: [{ label: 'Georgia PSC telephone solicitation guidance', href: 'https://psc.ga.gov/about-the-psc/consumer-corner/telephone/consumer-rights/telephone-solicitation/' }, { label: 'Georgia PSC Rule 515-14-1 (official)', href: 'https://rules.sos.ga.gov/GAC/515-14-1' }, { label: 'Georgia PSC Rule 515-12-1 (official ADAD conditions)', href: 'https://rules.sos.ga.gov/gac/515-12-1' }],
   },
   {
     name: 'Arizona', status: 'Verified automated solicitation rule; other fields unverified',
