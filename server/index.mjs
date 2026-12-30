@@ -21,6 +21,7 @@ import {
 } from './onboardingEmails.mjs';
 import { mountDownline } from './downline.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
+import { hasClientDncFlag, initDncSuppressionSchema, recordDncSuppression } from './dncSuppression.mjs';
 import {
   attributeSignupReferral,
   ensureAffiliateProfile,
@@ -791,6 +792,16 @@ app.put('/api/clients/:id', requireDb, requireAuth, async (req, res) => {
     }
 
     const clientName = String(cleanData.name || 'Client').trim();
+    if (hasClientDncFlag(cleanData)) {
+      await recordDncSuppression(pool, {
+        ownerId,
+        clientId,
+        phone: cleanData.phone || '',
+        email: cleanData.email || '',
+        sourceChannel: 'crm',
+        reason: 'crm_dnc_flag',
+      });
+    }
     const prevStage = String(prevData?.stage || '');
     const nextStage = String(cleanData.stage || '');
     const prevPolicyStatus = String(prevData?.policy?.status || '');
@@ -1350,6 +1361,7 @@ async function start() {
     await initAiChatSchema(pool);
     await initComposioSchema(pool);
     await initAiOutreachSchema(pool);
+    await initDncSuppressionSchema(pool);
     await initBillingSchema(pool);
     await initAffiliateSchema(pool);
     await initGhlSchema(pool);

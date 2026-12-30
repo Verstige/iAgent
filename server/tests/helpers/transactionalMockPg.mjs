@@ -427,10 +427,13 @@ export function createTransactionalMockPool({ nowFn = () => new Date() } = {}) {
     }
 
     if (sql.startsWith("UPDATE ai_outreach_queue SET status = 'opted_out'")) {
-      const [ownerId, p1, p2] = params;
+      const [ownerId, p1, p2, p3] = params;
       let count = 0;
       for (const q of state.ai_outreach_queue.values()) {
-        if (q.owner_id === ownerId && (q.client_phone === p1 || q.client_phone === p2)) {
+        if (
+          q.owner_id === ownerId &&
+          ((p1 && q.client_id === p1) || (p1 && q.client_phone === p1) || (p2 && q.client_phone === p2) || (p3 && q.client_phone === p3))
+        ) {
           q.status = 'opted_out';
           q.lease_token = '';
           q.lease_expires_at = null;

@@ -7,6 +7,7 @@ import {
   createCallConversationTracker,
   handleClientTurn,
 } from './outreachConversation.mjs';
+import { recordDncSuppression } from './dncSuppression.mjs';
 
 const DEFAULT_HD_MODEL = process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1';
 
@@ -160,12 +161,13 @@ async function handleTwilioStream(twilioWs, callId, pool) {
   const markOptOutInDb = async () => {
     if (!callRow?.owner_id) return;
     try {
-      await pool.query(
-        `UPDATE ai_outreach_queue
-         SET status = 'opted_out', lease_token = '', lease_expires_at = NULL, updated_at = NOW()
-         WHERE owner_id = $1 AND ((client_id = $2 AND $2 <> '') OR client_phone = $3)`,
-        [callRow.owner_id, callRow.client_id || '', callRow.client_phone || '']
-      );
+      await recordDncSuppression(pool, {
+        ownerId: callRow.owner_id,
+        clientId: callRow.client_id || '',
+        phone: callRow.client_phone || '',
+        sourceChannel: 'voice_hd',
+        reason: 'spoken_opt_out',
+      });
     } catch (err) {
       console.error('[realtime/opt-out]', err.message);
     }

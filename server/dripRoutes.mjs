@@ -1,4 +1,5 @@
 import { optedOut } from './dripDelivery.mjs';
+import { isSuppressed } from './dncSuppression.mjs';
 import { campaignReadiness } from './dripProviders.mjs';
 import { requireStarterAccess, userHasPaidSubscription } from './billing.mjs';
 import { campaignWriteGate } from './campaignAccess.mjs';
@@ -23,7 +24,7 @@ export function mountDripDeliveryRoutes(app,pool,requireDb,requireAuth){const gu
  const readiness=await campaignReadiness(pool,req.user.id);
  if(!campaign.steps.every(s=>readiness[s.channel]?.ready))return res.status(409).json({error:'Complete channel setup and verified self-tests',status:'setup_required',readiness});
  const client=(await pool.query('SELECT id,data FROM clients WHERE id=$1 AND owner_id=$2',[req.body?.clientId,req.user.id])).rows[0];if(!client)return res.status(404).json({error:'Client not found'});
- if(campaign.steps.some(step=>optedOut(client.data,step.channel)))return res.status(409).json({error:'Customer is opted out or do-not-contact'});
+ if(campaign.steps.some(step=>optedOut(client.data,step.channel)) || await isSuppressed(pool,{ownerId:req.user.id,clientId:client.id,phone:client.data.phone || '',email:client.data.email || '',clientData:client.data}))return res.status(409).json({error:'Customer is opted out or do-not-contact'});
  if(req.body?.consentConfirmed===true && typeof req.body.timezone==='string'){
   try{new Intl.DateTimeFormat('en-US',{timeZone:req.body.timezone}).format();}catch{return res.status(400).json({error:'Choose a valid recipient timezone'});}
   client.data={...client.data,consentToContact:true,timezone:req.body.timezone,consentRecordedAt:new Date().toISOString(),consentRecordedBy:req.user.id};

@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { getAgencyKey } from './agencySettings.mjs';
 import { emitNotificationSafely } from './notifications.mjs';
 import { formatStageLabel, resolveStageLabelMap } from './kanbanColumns.mjs';
+import { DNC_TAGS, isSuppressed, recordDncSuppression } from './dncSuppression.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -860,6 +861,9 @@ async function executeActionList(pool, {
         } else if (!toPhone) {
           stepRecord.status = 'skipped';
           stepRecord.summary = 'Skipped SMS: customer has no phone number.';
+        } else if (await isSuppressed(pool, { ownerId: owner.id, clientId: currentClient.id || '', phone: toPhone, email: currentClient.email || '', clientData: currentClient })) {
+          stepRecord.status = 'skipped';
+          stepRecord.summary = 'Skipped SMS: contact is on shared do-not-contact list.';
         } else {
           const res = await smsSender({ toNumber: toPhone, body, ownerId: owner.id });
           stepRecord.status = res.simulated ? 'simulated' : 'completed';
@@ -897,6 +901,9 @@ async function executeActionList(pool, {
         } else if (!toPhone) {
           stepRecord.status = 'skipped';
           stepRecord.summary = 'Skipped AI call: customer has no phone number.';
+        } else if (await isSuppressed(pool, { ownerId: owner.id, clientId: currentClient.id || '', phone: toPhone, email: currentClient.email || '', clientData: currentClient })) {
+          stepRecord.status = 'skipped';
+          stepRecord.summary = 'Skipped AI call: contact is on shared do-not-contact list.';
         } else {
           await pool.query(
             `INSERT INTO ai_outreach_queue (id, owner_id, client_id, client_name, client_phone, client_email, pipeline_stage, status) VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') ON CONFLICT (owner_id, client_id) DO NOTHING`,
@@ -921,6 +928,16 @@ async function executeActionList(pool, {
               [currentClient.id, JSON.stringify(merged)]
             );
             stepRecord.summary = `Added tag(s): ${tagsToAdd.join(', ')}`;
+            if (tagsToAdd.some((t) => DNC_TAGS.includes(String(t).toLowerCase()))) {
+              await recordDncSuppression(pool, {
+                ownerId: owner.id,
+                clientId: currentClient.id,
+                phone: currentClient.phone || '',
+                email: currentClient.email || '',
+                sourceChannel: 'campaign',
+                reason: `campaign_tag:${tagsToAdd.join(',')}`,
+              });
+            }
           }
         }
       } else if (action.type === 'remove_tag') {
@@ -1098,15 +1115,20 @@ async function executeActionList(pool, {
           if (!canViewCampaignRecord(owner, dripRow)) {
             throw new Error(`Not authorized to enroll into drip campaign "${campaignId}".`);
           }
-          await pool.query(
-            `INSERT INTO campaign_enrollments (id, campaign_id, owner_id, agency_key, client_id, client_name, client_phone, variant, status, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'active','automation')`,
-            [makeId('enr'), campaignId, owner.id, automation.agency_key, currentClient.id || null, currentClient.name || '', currentClient.phone || '', variant]
-          );
-          await pool.query(
-            `UPDATE drip_campaigns SET metrics = jsonb_set(COALESCE(metrics, '{}'::jsonb), '{enrolled}', to_jsonb(COALESCE((metrics->>'enrolled')::int, 0) + 1)), updated_at = NOW() WHERE id = $1`,
-            [campaignId]
-          );
-          stepRecord.summary = `Enrolled in drip campaign "${dripRow.name || campaignId}"`;
+          if (await isSuppressed(pool, { ownerId: owner.id, clientId: currentClient.id || '', phone: currentClient.phone || '', email: currentClient.email || '', clientData: currentClient })) {
+            stepRecord.status = 'skipped';
+            stepRecord.summary = 'Skipped drip enrollment: contact is on shared do-not-contact list.';
+          } else {
+            await pool.query(
+              `INSERT INTO campaign_enrollments (id, campaign_id, owner_id, agency_key, client_id, client_name, client_phone, variant, status, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'active','automation')`,
+              [makeId('enr'), campaignId, owner.id, automation.agency_key, currentClient.id || null, currentClient.name || '', currentClient.phone || '', variant]
+            );
+            await pool.query(
+              `UPDATE drip_campaigns SET metrics = jsonb_set(COALESCE(metrics, '{}'::jsonb), '{enrolled}', to_jsonb(COALESCE((metrics->>'enrolled')::int, 0) + 1)), updated_at = NOW() WHERE id = $1`,
+              [campaignId]
+            );
+            stepRecord.summary = `Enrolled in drip campaign "${dripRow.name || campaignId}"`;
+          }
         }
       }
     } catch (err) {

@@ -9,6 +9,7 @@ import {
   buildOpeningLine,
   buildOutreachSystemPrompt,
 } from './outreachConversation.mjs';
+import { isOptOutMessage, isSuppressed, recordDncSuppression } from './dncSuppression.mjs';
 
 const makeId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 
@@ -983,15 +984,13 @@ export async function admitAndStartOutboundCall(pool, {
   const callLeaseToken = leaseToken || makeId('cl');
   const leaseExpiresAt = new Date(now.getTime() + (deps.leaseMs || 300_000)).toISOString();
 
-  // Re-check opt-out immediately before slot admission (covers DNC/STOP during queue wait).
-  const optOutCheck = await pool.query(
-    `SELECT id, status FROM ai_outreach_queue
-     WHERE owner_id = $1 AND status = 'opted_out'
-       AND ((client_id = $2 AND $2 <> '') OR client_phone = $3 OR client_phone = $4)
-     LIMIT 1`,
-    [effectiveOwnerId, clientId || '', normalizedPhone, String(clientPhone).trim()]
-  );
-  if (optOutCheck.rowCount > 0) {
+  // Re-check unified cross-channel DNC suppression immediately before slot admission (covers voice/SMS/campaign/CRM opt-outs).
+  const suppressed = await isSuppressed(pool, {
+    ownerId: effectiveOwnerId,
+    clientId: clientId || '',
+    phone: normalizedPhone || String(clientPhone).trim(),
+  });
+  if (suppressed) {
     if (queueItemId) {
       await releaseQueueLease(pool, queueItemId, leaseToken, { status: 'opted_out', error: 'Recipient opted out', decrementAttempt: true, now });
     }
@@ -1477,11 +1476,12 @@ export async function processTwilioStatusWebhook(pool, body = {}, deps = {}) {
     // Missed-Call Text-Back: ONLY on first transition into no_answer/voicemail, and NEVER if recipient opted out.
     let missedCallSmsSent = false;
     if (transitioned && (nextStatus === 'no_answer' || nextStatus === 'voicemail')) {
-      const optQ = await pool.query(
-        `SELECT 1 FROM ai_outreach_queue WHERE owner_id = $1 AND status = 'opted_out' AND (client_phone = $2 OR ($3 <> '' AND client_id = $3)) LIMIT 1`,
-        [callRow.owner_id, callRow.client_phone, callRow.client_id || '']
-      );
-      if (!optQ.rowCount) {
+      const blocked = await isSuppressed(pool, {
+        ownerId: callRow.owner_id,
+        clientId: callRow.client_id || '',
+        phone: callRow.client_phone || '',
+      });
+      if (!blocked) {
         const stQ = await pool.query(`SELECT * FROM ai_outreach_settings WHERE owner_id = $1 LIMIT 1`, [callRow.owner_id]);
         if (stQ.rowCount > 0 && stQ.rows[0].auto_sms_enabled && callRow.client_phone) {
           const settings = mapSettings(stQ.rows[0]);
@@ -1589,12 +1589,14 @@ export async function processTwilioSmsWebhook(pool, body = {}, deps = {}) {
       meta: { subTab: 'inbox' },
     });
 
-    if (/^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(text)) {
-      await pool.query(
-        `UPDATE ai_outreach_queue SET status = 'opted_out', lease_token = '', lease_expires_at = NULL, updated_at = NOW()
-         WHERE owner_id = $1 AND (client_phone = $2 OR client_phone = $3)`,
-        [ownerId, from, String(body.From || '').trim()]
-      );
+    if (isOptOutMessage(text)) {
+      await recordDncSuppression(pool, {
+        ownerId,
+        clientId: clientId || '',
+        phone: from || String(body.From || '').trim(),
+        sourceChannel: 'sms_stop',
+        reason: text.slice(0, 120),
+      });
       if (messageSid) {
         await finishOutreachWebhookEvent(pool, { provider: 'twilio_sms', eventKey: messageSid, status: 'processed', ownerId, summary: { optedOut: true } });
       }
@@ -1603,11 +1605,12 @@ export async function processTwilioSmsWebhook(pool, body = {}, deps = {}) {
 
     let autoReplied = false;
     if (settings.autoSmsEnabled) {
-      const optQ = await pool.query(
-        `SELECT 1 FROM ai_outreach_queue WHERE owner_id = $1 AND status = 'opted_out' AND (client_phone = $2 OR client_phone = $3) LIMIT 1`,
-        [ownerId, from, String(body.From || '').trim()]
-      );
-      if (!optQ.rowCount) {
+      const blocked = await isSuppressed(pool, {
+        ownerId,
+        clientId: clientId || '',
+        phone: from || String(body.From || '').trim(),
+      });
+      if (!blocked) {
         const histQ = await pool.query(
           `SELECT direction, body FROM ai_outreach_messages WHERE owner_id = $1 AND client_phone = $2 ORDER BY created_at ASC LIMIT 20`,
           [ownerId, from]
@@ -1725,15 +1728,16 @@ export async function processElevenLabsWebhook(pool, body = {}, deps = {}) {
       finalStatus: nextStatus,
     });
 
-    // Honor spoken opt-out / DNC detected in post-call transcript
+    // Honor spoken opt-out / DNC detected in post-call transcript across ALL channels
     const transcriptAnalysis = analyzeCallTranscript(transcript);
     if (transcriptAnalysis.optOutRequested || summaryData.extractedData?.optOutRequested) {
-      await pool.query(
-        `UPDATE ai_outreach_queue
-         SET status = 'opted_out', lease_token = '', lease_expires_at = NULL, updated_at = NOW()
-         WHERE owner_id = $1 AND ((client_id = $2 AND $2 <> '') OR client_phone = $3)`,
-        [row.owner_id, row.client_id || '', row.client_phone || '']
-      );
+      await recordDncSuppression(pool, {
+        ownerId: row.owner_id,
+        clientId: row.client_id || '',
+        phone: row.client_phone || '',
+        sourceChannel: 'voice_standard',
+        reason: 'spoken_opt_out',
+      });
     }
 
     if (transitioned) {
@@ -1981,10 +1985,21 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
       if (!allowed.includes(status)) {
         return res.status(400).json({ error: 'Invalid queue status.' });
       }
-      await pool.query(
-        `UPDATE ai_outreach_queue SET status = $1, updated_at = NOW() WHERE id = $2 AND owner_id = $3`,
+      const qRes = await pool.query(
+        `UPDATE ai_outreach_queue SET status = $1, updated_at = NOW() WHERE id = $2 AND owner_id = $3 RETURNING client_id, client_phone, client_email`,
         [status, req.params.id, req.user.id]
       );
+      if (status === 'opted_out' && qRes.rowCount > 0) {
+        const row = qRes.rows[0];
+        await recordDncSuppression(pool, {
+          ownerId: req.user.id,
+          clientId: row.client_id || '',
+          phone: row.client_phone || '',
+          email: row.client_email || '',
+          sourceChannel: 'manual',
+          reason: 'queue_marked_opted_out',
+        });
+      }
       return res.json({ ok: true });
     } catch (err) {
       console.error('[ai-outreach/queue PATCH]', err);
@@ -2626,6 +2641,12 @@ export function mountAiOutreach(app, pool, requireDb, requireAuth, deps = {}) {
       const aiGenerated = Boolean(req.body?.aiGenerated);
       if (!clientPhone || !body) {
         return res.status(400).json({ error: 'Phone number and message body are required.' });
+      }
+      if (await isSuppressed(pool, { ownerId: req.user.id, clientId: clientId || '', phone: clientPhone })) {
+        return res.status(409).json({
+          code: 'opted_out',
+          error: 'This contact is on the do-not-contact list and cannot receive outbound texts.',
+        });
       }
       const creditCheck = await consumeCredits(pool, req.user, {
         action: 'ai_sms_send',
