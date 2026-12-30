@@ -21,7 +21,7 @@ export function GmailConnectCard({ onInbox }: { onInbox: () => void }) {
       if (!r.ok) throw new Error(data.error || 'Connection failed. Please try again.');
       if (disconnect) { await refresh(); if (!data.revokedRemotely) setError('Disconnected from iAgent. To remove remaining access, review your Google Account permissions.'); }
       else {
-        if (!data.url) throw new Error('Composio did not return an authorization link. Please retry.');
+        if (!data.url) throw new Error('Could not start Google sign-in. Please retry.');
         const url = new URL(data.url);
         if (url.protocol !== 'https:') throw new Error('Invalid authorization link. Please retry.');
         window.location.assign(url.href);
@@ -47,7 +47,7 @@ export function GmailConnectCard({ onInbox }: { onInbox: () => void }) {
       <section role="dialog" aria-modal="true" aria-labelledby="gmail-title" className="glass-elevated rounded-t-[24px] sm:rounded-[24px] p-5 sm:p-7 w-full max-w-lg max-h-[90dvh] overflow-y-auto safe-pb" onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Close" className="float-right glass-btn w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-full cursor-pointer" disabled={busy} onClick={() => setOpen(false)}><X size={18} /></button>
         <Mail className="text-blue-500 mb-4" size={30} /><h2 id="gmail-title" className="text-2xl font-semibold">Connect your email</h2>
-        <p className="text-sm mt-3 text-[var(--text-secondary)]">Sign in with Google through Composio, our secure connection provider. Use a Gmail address or a custom business address hosted by Google Workspace. Other email hosts are not supported by this connection.</p>
+        <p className="text-sm mt-3 text-[var(--text-secondary)]">Sign in securely with Google. Use a Gmail address or a custom business address hosted by Google Workspace. Other email hosts are not supported by this connection.</p>
         <div className="rounded-2xl bg-blue-500/10 p-4 my-5 text-sm"><ShieldCheck className="mb-2 text-blue-500" /><strong>You choose the Google account</strong><p className="mt-2">Google asks permission to read email, manage labels and messages, create drafts, and send email. Review the consent screen before approving. Access is linked to your iAgent login.</p></div>
         <p className="text-sm">Once connected, open Inbox to read and reply, and return to Live Coach for your daily workflow. You can disconnect here anytime.</p>
         <details className="my-4 text-sm"><summary className="cursor-pointer">Setup help</summary><p className="mt-2">You do not need a separate email connector account. iAgent manages the connection; you sign into Google. If setup is unavailable, ask your workspace administrator to enable Google Mail integration. Never paste passwords or private keys into chat or this page.</p></details>

@@ -876,7 +876,7 @@ export function AiChatView({
             {connectTab === 'subscription' ? (
               <div className="space-y-3">
                 <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
-                  Uses the exact Daystack device-code sign-in flow with your own ChatGPT Plus or Pro
+                  Uses a device-code sign-in flow with your own ChatGPT Plus or Pro
                   subscription. Tokens are encrypted at rest per user and never exposed to the client.
                 </p>
                 <button

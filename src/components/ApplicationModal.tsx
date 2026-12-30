@@ -48,7 +48,7 @@ export function ApplicationModal({
     e.preventDefault();
     setError('');
     if (!cloudAvailable) {
-      setError('Applications are submitted on the live Railway site.');
+      setError('Applications are submitted on the live iAgent site.');
       return;
     }
     setSubmitting(true);
