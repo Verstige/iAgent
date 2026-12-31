@@ -8,6 +8,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Plus,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { CARRIER_APPROVAL_TIMELINES } from '../data/onboardingSteps';
 import type { TeamMember } from '../types';
 import { formatCurrency } from '../utils/storage';
 import { downloadAgentPassportImage } from '../utils/passportImage';
+import { CarrierBadgeCrest, getCarrierBadgeAccent, getCarrierShortLabel } from './CarrierBadgeCrest';
 import { GlassCard } from './GlassUI';
 
 function resizeImageToDataUrl(file: File, maxSize = 280): Promise<string> {
@@ -105,6 +107,7 @@ export function AgentPassportCard({
   const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [revealedCarrier, setRevealedCarrier] = useState<string | null>(null);
+  const [showAllSlots, setShowAllSlots] = useState(false);
   const [downloadingCard, setDownloadingCard] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -241,27 +244,39 @@ export function AgentPassportCard({
             </div>
           </div>
 
-          {/* Collectible Carrier Badge Case — compact side-by-side enamel medallions */}
-          <div className="flex flex-col gap-2" aria-label="Carrier badge case">
+          {/* Sculpted Metallic Carrier Badge Case */}
+          <div className="flex flex-col gap-2.5" aria-label="Carrier badge case">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                   Carrier badges
                 </span>
-                <span className="rounded-full bg-[var(--bg-fill)] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)]">
+                <span className="rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)]">
                   {approvedCount} / {totalCatalogCount}
                 </span>
               </div>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {approvedCount > 0 ? 'Tap a badge to reveal' : 'No carriers approved'}
-              </span>
+              {lockedCarriers.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllSlots((v) => !v)}
+                  className="text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  {showAllSlots ? 'Earned only' : `Show all ${totalCatalogCount}`}
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-[var(--status-ok)]">Complete</span>
+              )}
             </div>
 
-            <div className="rounded-[18px] border border-[var(--divider)] bg-black/[0.03] dark:bg-black/40 p-2.5 sm:p-3 shadow-[inset_0_2px_10px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)]">
-              <div className="grid grid-cols-7 place-items-center gap-x-1 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:justify-start sm:gap-2.5" role="list" aria-label="Approved and available carrier badges">
+            <div className="rounded-[20px] border border-[var(--divider)] bg-[linear-gradient(180deg,rgba(255,255,255,0.03),rgba(0,0,0,0.45))] dark:bg-[linear-gradient(180deg,rgba(255,255,255,0.025),rgba(0,0,0,0.72))] p-3.5 sm:p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_10px_24px_rgba(0,0,0,0.35)]">
+              <div
+                className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-7 gap-x-2 gap-y-3.5 items-start"
+                role="list"
+                aria-label="Approved carrier badges"
+              >
                 {approvedNums.map((carrier) => {
                   const isSelected = revealedCarrier === carrier.key;
-                  const accent = carrier.accent || '#10b981';
+                  const shortName = getCarrierShortLabel(carrier.key, carrier.name);
                   return (
                     <button
                       key={carrier.key}
@@ -269,71 +284,95 @@ export function AgentPassportCard({
                       role="listitem"
                       aria-expanded={isSelected}
                       aria-label={`${carrier.name} approved badge — tap to ${isSelected ? 'hide' : 'reveal'} writing number`}
-                      title={carrier.name}
+                      title={`${carrier.name} — tap to reveal`}
                       onClick={() => setRevealedCarrier(isSelected ? null : carrier.key)}
-                      className={`group relative flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full cursor-pointer transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
-                        isSelected ? 'scale-105' : 'hover:scale-105 active:scale-95'
+                      className={`group flex flex-col items-center gap-1.5 rounded-[14px] py-1.5 px-1 cursor-pointer transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                        isSelected
+                          ? 'bg-white/[0.06] -translate-y-0.5'
+                          : 'hover:bg-white/[0.04] hover:-translate-y-0.5 active:translate-y-0'
                       }`}
-                      style={{
-                        background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.28), ${accent}40 46%, rgba(10,12,15,0.94) 88%)`,
-                        border: `2px solid ${isSelected ? '#ffffff' : accent}`,
-                        boxShadow: isSelected
-                          ? `0 0 0 2px ${accent}, 0 0 18px ${accent}80, inset 0 1px 1px rgba(255,255,255,0.35)`
-                          : `0 2px 10px ${accent}48, inset 0 1px 1px rgba(255,255,255,0.25)`,
-                      }}
                     >
-                      <span
-                        className="text-[10px] sm:text-[11.5px] font-bold tracking-[0.04em] leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
-                      >
-                        {carrier.monogram}
-                      </span>
-                      <span
-                        className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0b0d10]"
-                        aria-hidden="true"
+                      <CarrierBadgeCrest
+                        carrierKey={carrier.key}
+                        name={carrier.name}
+                        size={48}
+                        selected={isSelected}
                       />
+                      <span
+                        className={`text-[10.5px] leading-tight font-medium tracking-tight truncate max-w-full transition-colors ${
+                          isSelected
+                            ? 'text-[var(--text-primary)]'
+                            : 'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {shortName}
+                      </span>
                     </button>
                   );
                 })}
 
-                {lockedCarriers.map((carrier) => (
-                  <button
-                    key={carrier.key}
-                    type="button"
-                    role="listitem"
-                    title={`${carrier.name} — not yet approved`}
-                    aria-label={`${carrier.name} — locked slot, open Carriers to manage`}
-                    onClick={onOpenCarriers || openEdit}
-                    className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-dashed border-white/15 bg-white/[0.02] text-[9px] sm:text-[10px] font-semibold tracking-[0.04em] text-[var(--text-muted)] opacity-45 hover:opacity-80 hover:border-[var(--text-muted)] cursor-pointer transition-opacity"
-                  >
-                    {carrier.monogram}
-                  </button>
-                ))}
+                {showAllSlots
+                  ? lockedCarriers.map((carrier) => (
+                      <button
+                        key={carrier.key}
+                        type="button"
+                        role="listitem"
+                        title={`${carrier.name} — not yet approved`}
+                        aria-label={`${carrier.name} — locked badge, open Carriers to manage`}
+                        onClick={onOpenCarriers || openEdit}
+                        className="group flex flex-col items-center gap-1.5 rounded-[14px] py-1.5 px-1 opacity-55 hover:opacity-90 cursor-pointer transition-opacity"
+                      >
+                        <CarrierBadgeCrest
+                          carrierKey={carrier.key}
+                          name={carrier.name}
+                          size={48}
+                          locked
+                        />
+                        <span className="text-[10.5px] leading-tight font-medium text-[var(--text-muted)] truncate max-w-full">
+                          {getCarrierShortLabel(carrier.key, carrier.name)}
+                        </span>
+                      </button>
+                    ))
+                  : lockedCarriers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={onOpenCarriers || openEdit}
+                        aria-label="Add approved carrier"
+                        title="Add approved carrier"
+                        className="group flex flex-col items-center gap-1.5 rounded-[14px] py-1.5 px-1 cursor-pointer transition-opacity opacity-70 hover:opacity-100"
+                      >
+                        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--divider)] bg-white/[0.03] group-hover:border-[var(--text-muted)] transition-colors">
+                          <Plus className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]" />
+                        </span>
+                        <span className="text-[10.5px] leading-tight font-medium text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]">
+                          Add
+                        </span>
+                      </button>
+                    )}
               </div>
 
-              {/* Owner-only reveal panel — number stays hidden until a badge is tapped */}
+              {/* Executive owner-only reveal drawer — writing number stays hidden until tapped */}
               {activeBadge ? (
                 <div
-                  className="mt-3 rounded-[14px] border border-[var(--divider)] bg-[var(--bg-elevated)] p-3.5 animate-in flex flex-col gap-2.5"
+                  className="mt-4 rounded-[16px] border p-3.5 sm:p-4 animate-in flex flex-col gap-3 bg-[var(--bg-elevated)]"
+                  style={{ borderColor: `${getCarrierBadgeAccent(activeBadge.key, activeBadge.accent)}55` }}
                   role="region"
                   aria-label={`${activeBadge.name} appointment details`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                        style={{
-                          background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.22), ${activeBadge.accent || '#10b981'}40 48%, rgba(10,12,15,0.92) 92%)`,
-                          border: `2px solid ${activeBadge.accent || '#10b981'}`,
-                        }}
-                      >
-                        {activeBadge.monogram}
-                      </span>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <CarrierBadgeCrest
+                        carrierKey={activeBadge.key}
+                        name={activeBadge.name}
+                        size={42}
+                      />
                       <div className="min-w-0">
-                        <p className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
+                        <p className="text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
                           {activeBadge.name}
                         </p>
-                        <p className="text-[11px] text-[var(--text-muted)]">
-                          Approved appointment{activeBadge.contract?.effectiveDate ? ` · Effective ${activeBadge.contract.effectiveDate}` : ''}
+                        <p className="text-[11.5px] text-[var(--text-muted)]">
+                          <span className="text-[var(--status-ok)] font-medium">Appointed</span>
+                          {activeBadge.contract?.effectiveDate ? ` · Effective ${activeBadge.contract.effectiveDate}` : ''}
                         </p>
                       </div>
                     </div>
@@ -341,18 +380,18 @@ export function AgentPassportCard({
                       type="button"
                       onClick={() => setRevealedCarrier(null)}
                       aria-label="Hide carrier details"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--divider)] pt-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] pt-3">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                         Writing / agent number
                       </p>
-                      <p className="text-[15px] font-semibold tabular-nums tracking-tight text-[var(--text-primary)] break-all">
+                      <p className="text-[17px] font-semibold font-mono tabular-nums tracking-tight text-[var(--text-primary)] break-all mt-0.5">
                         {activeBadge.value || 'Not added yet'}
                       </p>
                     </div>
@@ -361,15 +400,15 @@ export function AgentPassportCard({
                         <button
                           type="button"
                           onClick={() => copyText(`carrier-${activeBadge.key}`, `${activeBadge.name} number`, activeBadge.value)}
-                          className="glass-btn rounded-full px-3 h-8 text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                          className="glass-btn rounded-full px-3.5 h-9 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {copiedKey === `carrier-${activeBadge.key}` ? (
                             <>
-                              <Check className="w-3 h-3 text-[var(--status-ok)]" /> Copied
+                              <Check className="w-3.5 h-3.5 text-[var(--status-ok)]" /> Copied
                             </>
                           ) : (
                             <>
-                              <ClipboardCopy className="w-3 h-3" /> Copy
+                              <ClipboardCopy className="w-3.5 h-3.5" /> Copy
                             </>
                           )}
                         </button>
@@ -379,9 +418,9 @@ export function AgentPassportCard({
                           href={activeBadge.contract.eAppUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-full bg-[var(--accent-soft)] px-3 h-8 text-[11.5px] font-medium text-[var(--accent)] inline-flex items-center gap-1 hover:opacity-80 transition-opacity"
+                          className="rounded-full bg-[var(--accent-soft)] px-3.5 h-9 text-[12px] font-medium text-[var(--accent)] inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity"
                         >
-                          Portal <ExternalLink className="w-3 h-3" />
+                          Portal <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       ) : null}
                     </div>
@@ -517,34 +556,25 @@ export function AgentPassportCard({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {approvedNums.map((c) => {
                   const revealed = revealedCarrier === c.key;
-                  const accent = c.accent || '#10b981';
                   return (
                     <button
                       key={c.key}
                       type="button"
                       aria-expanded={revealed}
                       onClick={() => setRevealedCarrier(revealed ? null : c.key)}
-                      className={`flex items-center gap-3 rounded-[14px] border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                      className={`flex items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left transition-colors cursor-pointer ${
                         revealed
                           ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                           : 'border-[var(--divider)] bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
                       }`}
                     >
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold text-white"
-                        style={{
-                          background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.22), ${accent}38 48%, rgba(10,12,15,0.92) 92%)`,
-                          border: `1.5px solid ${accent}`,
-                        }}
-                      >
-                        {c.monogram}
-                      </span>
+                      <CarrierBadgeCrest carrierKey={c.key} name={c.name} size={32} selected={revealed} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[12.5px] font-semibold text-[var(--text-primary)] truncate">
                           {c.name}
                         </span>
-                        <span className="block text-[11px] tabular-nums text-[var(--text-muted)] truncate">
-                          {revealed ? (c.value || 'Not added') : 'Tap badge to reveal'}
+                        <span className="block text-[11px] font-mono tabular-nums text-[var(--text-muted)] truncate">
+                          {revealed ? (c.value || 'Not added') : 'Tap to reveal'}
                         </span>
                       </span>
                     </button>

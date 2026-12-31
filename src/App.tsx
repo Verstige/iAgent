@@ -579,8 +579,14 @@ export default function App() {
           appearance: next.appearance,
           defaultMode: next.defaultMode,
         })
-        .catch(() => {
-          // ignore silent background settings errors
+        .catch((err) => {
+          if (next.appearance !== settings.appearance) {
+            pushToast(
+              'Theme saved on this device',
+              err instanceof Error ? `Cloud sync skipped: ${err.message}` : 'Could not sync appearance to cloud.',
+              'warning'
+            );
+          }
         });
     }
   };

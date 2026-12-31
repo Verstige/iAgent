@@ -1052,6 +1052,11 @@ html.dark .deal-card[data-style='aurora'] {
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 32px 90px -24px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
+html.dark.theme-black .landing-surface-card {
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 32px 90px -24px rgba(0, 0, 0, 0.98), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
 html.theme-white .landing-surface-card {
   background: #ffffff;
   border: 1px solid rgba(15, 23, 42, 0.1);
@@ -1074,6 +1079,10 @@ html.theme-white .landing-chip {
 .landing-squircle:hover {
   border-color: rgba(52, 211, 153, 0.45);
 }
+html.dark.theme-black .landing-squircle {
+  background: linear-gradient(160deg, #09090b 0%, #000000 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
 html.theme-white .landing-squircle {
   background: linear-gradient(160deg, #ffffff 0%, #f4f5f7 100%);
   border: 1px solid rgba(15, 23, 42, 0.1);
@@ -1083,6 +1092,9 @@ html.theme-white .landing-squircle {
   background:
     radial-gradient(ellipse 58% 48% at 62% 46%, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.04) 55%, transparent 78%),
     radial-gradient(ellipse 35% 32% at 38% 78%, rgba(56, 189, 248, 0.09), transparent 72%);
+}
+html.dark.theme-black .landing-hero-glow {
+  background: radial-gradient(ellipse 52% 42% at 62% 46%, rgba(16, 185, 129, 0.11), transparent 72%);
 }
 html.theme-white .landing-hero-glow {
   background:
