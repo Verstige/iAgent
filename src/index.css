@@ -1112,17 +1112,13 @@ html.theme-white .landing-hero-glow {
   animation-delay: var(--tile-delay, 0s);
 }
 
-/* Trusted IMOs & agencies monochrome fading carousel */
+/* Trusted IMOs & agencies monochrome fading carousel (JS rAF driven) */
 .trusted-imo-marquee {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
 }
 .trusted-imo-track {
-  animation: trusted-imo-scroll 38s linear infinite;
   will-change: transform;
-}
-.trusted-imo-marquee:hover .trusted-imo-track {
-  animation-play-state: paused;
 }
 .trusted-imo-logo {
   flex-shrink: 0;
@@ -1142,10 +1138,6 @@ html.theme-white .trusted-imo-logo {
   filter: brightness(0);
   opacity: 0.85;
 }
-@keyframes trusted-imo-scroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
 /* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1156,6 +1148,5 @@ html.theme-white .trusted-imo-logo {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .trusted-imo-track { animation: none; }
   .landing-float-tile { animation: none; transform: rotate(var(--tile-rot, 0deg)); }
 }

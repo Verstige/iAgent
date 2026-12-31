@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
@@ -331,88 +331,8 @@ export function LandingView({
           </div>
         </section>
 
-        {/* Trusted IMOs & agencies */}
-        <section aria-label="Trusted agencies and IMOs" className="-mt-8 md:-mt-16">
-          <p className="mb-7 sm:mb-9 text-center text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
-            Trusted by agents at top agencies &amp; IMOs
-          </p>
-          <div className="trusted-imo-marquee relative overflow-hidden py-3 sm:py-4">
-            <div
-              className="trusted-imo-track flex w-max items-center"
-              aria-label="Family First Life, Symmetry Financial Group, Equis Financial, PHP Agency, Integrity Marketing Group, All-Star, World Financial Group, and Experior Financial Group"
-            >
-              {[0, 1].map((copy) => (
-                <div
-                  key={copy}
-                  aria-hidden={copy === 1}
-                  className="flex shrink-0 items-center gap-12 sm:gap-20 pr-12 sm:pr-20"
-                >
-                  <img
-                    src="/logos/imos/family-first-life-white.png"
-                    alt="Family First Life — An Integrity Company"
-                    className="trusted-imo-logo h-[34px] sm:h-[40px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <span className="trusted-imo-logo inline-flex flex-col items-center gap-1 select-none" aria-label="All-Star">
-                    <img
-                      src="/logos/imos/all-star-white.png"
-                      alt="All-Star"
-                      className="h-[24px] sm:h-[28px] w-auto"
-                      loading="eager"
-                      decoding="async"
-                    />
-                    <span className="text-[8px] sm:text-[9px] font-bold italic tracking-[0.22em] leading-none text-white">
-                      ALL-STAR
-                    </span>
-                  </span>
-                  <img
-                    src="/logos/imos/symmetry.svg"
-                    alt="Symmetry Financial Group"
-                    className="trusted-imo-logo h-[28px] sm:h-[34px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <img
-                    src="/logos/imos/equis-financial-white.png"
-                    alt="Equis Financial — An Integrity Company"
-                    className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <img
-                    src="/logos/imos/php-agency-white.png"
-                    alt="PHP Agency — An Integrity Company"
-                    className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <img
-                    src="/logos/imos/integrity.svg"
-                    alt="Integrity Marketing Group"
-                    className="trusted-imo-logo h-[26px] sm:h-[30px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <img
-                    src="/logos/imos/wfg-white.png"
-                    alt="World Financial Group"
-                    className="trusted-imo-logo h-[36px] sm:h-[42px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <img
-                    src="/logos/imos/experior.svg"
-                    alt="Experior Financial Group"
-                    className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
-                    loading="eager"
-                    decoding="async"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* Trusted IMOs & agencies — JS rAF carousel centered on Family First Life */}
+        <TrustedImoCarousel />
 
         {/* Oversized Editorial Statement + Staggered Capability Squircles */}
         <section id="features" className="flex flex-col gap-14 md:gap-16">
@@ -1129,6 +1049,191 @@ function AuthModal({
         </div>
       </form>
     </div>
+  );
+}
+
+function TrustedImoCarousel() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const middleSetRef = useRef<HTMLDivElement>(null);
+  const fflLogoRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const track = trackRef.current;
+    const middleSet = middleSetRef.current;
+    const fflLogo = fflLogoRef.current;
+    if (!container || !track || !middleSet || !fflLogo) return;
+
+    const SPEED_PX_PER_SEC = 44;
+    let rafId = 0;
+    let lastTime = 0;
+    let setWidth = 0;
+    let offset = 0;
+    let initialized = false;
+
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = mediaQuery.matches;
+
+    const applyTransform = () => {
+      track.style.transform = `translate3d(${offset.toFixed(2)}px, 0, 0)`;
+    };
+
+    const centerOnFamilyFirstLife = () => {
+      const nextSetWidth = middleSet.offsetWidth;
+      if (!nextSetWidth) return;
+      const containerCenter = container.clientWidth / 2;
+      const fflRect = fflLogo.getBoundingClientRect();
+      const setRect = middleSet.getBoundingClientRect();
+      const fflCenterInSet = fflRect.left - setRect.left + fflRect.width / 2;
+      setWidth = nextSetWidth;
+      offset = containerCenter - (setWidth + fflCenterInSet);
+      // Normalize so copy 0 fills the left side and copy 2 fills the right side
+      while (offset > 0) offset -= setWidth;
+      while (offset <= -2 * setWidth) offset += setWidth;
+      initialized = true;
+      applyTransform();
+    };
+
+    centerOnFamilyFirstLife();
+
+    // Re-center once logo assets finish decoding / resizing before motion kicks off
+    const imgs = Array.from(middleSet.querySelectorAll('img'));
+    const onImgLoad = () => {
+      if (!initialized || lastTime === 0) centerOnFamilyFirstLife();
+      else setWidth = middleSet.offsetWidth || setWidth;
+    };
+    imgs.forEach((img) => {
+      if (!img.complete) img.addEventListener('load', onImgLoad, { once: true });
+    });
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (reducedMotion || !initialized) {
+        centerOnFamilyFirstLife();
+      } else {
+        setWidth = middleSet.offsetWidth || setWidth;
+      }
+    });
+    resizeObserver.observe(container);
+    resizeObserver.observe(middleSet);
+
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      lastTime = 0;
+      if (reducedMotion) centerOnFamilyFirstLife();
+    };
+    mediaQuery.addEventListener?.('change', onMotionChange);
+
+    const tick = (now: number) => {
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!reducedMotion && setWidth > 0) {
+        offset -= SPEED_PX_PER_SEC * dt;
+        // Seamless infinite wrap across the 3 identical copies
+        while (offset <= -2 * setWidth) offset += setWidth;
+        while (offset > 0) offset -= setWidth;
+        applyTransform();
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      mediaQuery.removeEventListener?.('change', onMotionChange);
+      imgs.forEach((img) => img.removeEventListener('load', onImgLoad));
+    };
+  }, []);
+
+  return (
+    <section aria-label="Trusted agencies and IMOs" className="-mt-8 md:-mt-16">
+      <p className="mb-7 sm:mb-9 text-center text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
+        Trusted by agents at top agencies &amp; IMOs
+      </p>
+      <div ref={containerRef} className="trusted-imo-marquee relative overflow-hidden py-3 sm:py-4">
+        <div
+          ref={trackRef}
+          className="trusted-imo-track flex w-max items-center"
+          aria-label="Family First Life, Symmetry Financial Group, Equis Financial, PHP Agency, Integrity Marketing Group, All-Star, World Financial Group, and Experior Financial Group"
+        >
+          {[0, 1, 2].map((copy) => (
+            <div
+              key={copy}
+              ref={copy === 1 ? middleSetRef : undefined}
+              aria-hidden={copy !== 1}
+              className="flex shrink-0 items-center gap-12 sm:gap-20 pr-12 sm:pr-20"
+            >
+              <img
+                ref={copy === 1 ? fflLogoRef : undefined}
+                src="/logos/imos/family-first-life-white.png"
+                alt="Family First Life — An Integrity Company"
+                className="trusted-imo-logo h-[34px] sm:h-[40px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+              <span className="trusted-imo-logo inline-flex flex-col items-center gap-1 select-none" aria-label="All-Star">
+                <img
+                  src="/logos/imos/all-star-white.png"
+                  alt="All-Star"
+                  className="h-[24px] sm:h-[28px] w-auto"
+                  loading="eager"
+                  decoding="async"
+                />
+                <span className="text-[8px] sm:text-[9px] font-bold italic tracking-[0.22em] leading-none text-white">
+                  ALL-STAR
+                </span>
+              </span>
+              <img
+                src="/logos/imos/symmetry.svg"
+                alt="Symmetry Financial Group"
+                className="trusted-imo-logo h-[28px] sm:h-[34px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+              <img
+                src="/logos/imos/equis-financial-white.png"
+                alt="Equis Financial — An Integrity Company"
+                className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+              <img
+                src="/logos/imos/php-agency-white.png"
+                alt="PHP Agency — An Integrity Company"
+                className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+              <img
+                src="/logos/imos/integrity.svg"
+                alt="Integrity Marketing Group"
+                className="trusted-imo-logo h-[26px] sm:h-[30px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+              <img
+                src="/logos/imos/wfg-white.png"
+                alt="World Financial Group"
+                className="trusted-imo-logo h-[36px] sm:h-[42px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+              <img
+                src="/logos/imos/experior.svg"
+                alt="Experior Financial Group"
+                className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
+                loading="eager"
+                decoding="async"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
