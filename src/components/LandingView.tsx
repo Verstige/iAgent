@@ -248,17 +248,85 @@ export function LandingView({
           </div>
         </section>
 
-        {/* Trusted carrier partners */}
-        <section aria-label="Trusted carrier partners" className="-mt-12 md:-mt-16">
-          <p className="mb-5 text-center text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">Trusted by agents building with the carriers that power their business</p>
-          <div className="trusted-carrier-marquee relative overflow-hidden rounded-2xl border border-[var(--divider)] bg-[var(--glass-bg-elevated)] py-4 sm:py-5">
-            <div className="trusted-carrier-track flex w-max items-center gap-5 sm:gap-8 px-5" aria-label="Family First Life, Americo, Mutual of Omaha, and Transamerica">
-              {[0, 1].map((copy) => <div key={copy} aria-hidden={copy === 1} className="flex shrink-0 items-center gap-5 sm:gap-8">
-                <span className="trusted-lockup trusted-ffl">Family First <b>Life</b></span>
-                <span className="trusted-lockup trusted-americo">Americo</span>
-                <span className="trusted-lockup trusted-mutual">Mutual of <b>Omaha</b></span>
-                <span className="trusted-lockup trusted-transamerica">TRANSAMERICA</span>
-              </div>)}
+        {/* Trusted IMOs & agencies */}
+        <section aria-label="Trusted agencies and IMOs" className="-mt-12 md:-mt-16">
+          <p className="mb-7 sm:mb-9 text-center text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
+            Trusted by agents at top agencies &amp; IMOs
+          </p>
+          <div className="trusted-imo-marquee relative overflow-hidden py-3 sm:py-4">
+            <div
+              className="trusted-imo-track flex w-max items-center"
+              aria-label="Family First Life, Symmetry Financial Group, Equis Financial, PHP Agency, Integrity Marketing Group, All-Star, World Financial Group, and Experior Financial Group"
+            >
+              {[0, 1].map((copy) => (
+                <div
+                  key={copy}
+                  aria-hidden={copy === 1}
+                  className="flex shrink-0 items-center gap-12 sm:gap-20 pr-12 sm:pr-20"
+                >
+                  <img
+                    src="/logos/imos/family-first-life-white.png"
+                    alt="Family First Life — An Integrity Company"
+                    className="trusted-imo-logo h-[34px] sm:h-[40px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <span className="trusted-imo-logo inline-flex flex-col items-center gap-1 select-none" aria-label="All-Star">
+                    <img
+                      src="/logos/imos/all-star-white.png"
+                      alt="All-Star"
+                      className="h-[24px] sm:h-[28px] w-auto"
+                      loading="eager"
+                      decoding="async"
+                    />
+                    <span className="text-[8px] sm:text-[9px] font-bold italic tracking-[0.22em] leading-none text-white">
+                      ALL-STAR
+                    </span>
+                  </span>
+                  <img
+                    src="/logos/imos/symmetry.svg"
+                    alt="Symmetry Financial Group"
+                    className="trusted-imo-logo h-[28px] sm:h-[34px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <img
+                    src="/logos/imos/equis-financial-white.png"
+                    alt="Equis Financial — An Integrity Company"
+                    className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <img
+                    src="/logos/imos/php-agency-white.png"
+                    alt="PHP Agency — An Integrity Company"
+                    className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <img
+                    src="/logos/imos/integrity.svg"
+                    alt="Integrity Marketing Group"
+                    className="trusted-imo-logo h-[26px] sm:h-[30px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <img
+                    src="/logos/imos/wfg-white.png"
+                    alt="World Financial Group"
+                    className="trusted-imo-logo h-[36px] sm:h-[42px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <img
+                    src="/logos/imos/experior.svg"
+                    alt="Experior Financial Group"
+                    className="trusted-imo-logo h-[38px] sm:h-[44px] w-auto"
+                    loading="eager"
+                    decoding="async"
+                  />
+                </div>
+              ))}
             </div>
           </div>
         </section>

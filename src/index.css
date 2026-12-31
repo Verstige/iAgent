@@ -1023,27 +1023,41 @@ html.dark .deal-card[data-style='aurora'] {
   }
 }
 
-/* Respect user motion preferences */
-.trusted-carrier-marquee::before,
-.trusted-carrier-marquee::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset-block: 0;
-  width: clamp(24px, 7vw, 88px);
-  pointer-events: none;
+/* Trusted IMOs & agencies monochrome fading carousel */
+.trusted-imo-marquee {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
 }
-.trusted-carrier-marquee::before { inset-inline-start: 0; background: linear-gradient(90deg, var(--bg-base), transparent); }
-.trusted-carrier-marquee::after { inset-inline-end: 0; background: linear-gradient(270deg, var(--bg-base), transparent); }
-.trusted-carrier-track { animation: trusted-carrier-scroll 30s linear infinite; }
-.trusted-carrier-marquee:hover .trusted-carrier-track { animation-play-state: paused; }
-.trusted-lockup { display: inline-flex; align-items: baseline; white-space: nowrap; font-size: clamp(14px, 2vw, 18px); font-weight: 700; letter-spacing: -.035em; }
-.trusted-lockup b { font-weight: 800; }
-.trusted-ffl { color: #2563eb; }
-.trusted-americo { color: #078b73; font-family: Georgia, serif; font-style: italic; }
-.trusted-mutual { color: #b6222c; }
-.trusted-transamerica { color: #174b8c; font-size: clamp(12px, 1.7vw, 16px); letter-spacing: .06em; }
-@keyframes trusted-carrier-scroll { to { transform: translateX(-50%); } }
+.trusted-imo-track {
+  animation: trusted-imo-scroll 38s linear infinite;
+  will-change: transform;
+}
+.trusted-imo-marquee:hover .trusted-imo-track {
+  animation-play-state: paused;
+}
+.trusted-imo-logo {
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+  transition: opacity 200ms ease;
+}
+.trusted-imo-logo:hover {
+  opacity: 1;
+}
+/* Nested image inside All-Star lockup avoids double inversion */
+.trusted-imo-logo img {
+  filter: none;
+}
+html.theme-white .trusted-imo-logo {
+  filter: brightness(0);
+  opacity: 0.85;
+}
+@keyframes trusted-imo-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+/* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1053,5 +1067,5 @@ html.dark .deal-card[data-style='aurora'] {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .trusted-carrier-track { animation: none; }
+  .trusted-imo-track { animation: none; }
 }
