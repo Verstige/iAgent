@@ -1064,6 +1064,9 @@ function AuthModal({
 }
 
 function TrustedImoCarousel() {
+  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
+  const [systemReducedMotion, setSystemReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const playing = motionOverride ?? !systemReducedMotion;
   const containerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const middleSetRef = useRef<HTMLDivElement>(null);
@@ -1084,7 +1087,7 @@ function TrustedImoCarousel() {
     let initialized = false;
 
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let reducedMotion = mediaQuery.matches;
+    let reducedMotion = motionOverride === null ? mediaQuery.matches : !motionOverride;
 
     const applyTransform = () => {
       track.style.transform = `translate3d(${offset.toFixed(2)}px, 0, 0)`;
@@ -1129,7 +1132,8 @@ function TrustedImoCarousel() {
     resizeObserver.observe(middleSet);
 
     const onMotionChange = (e: MediaQueryListEvent) => {
-      reducedMotion = e.matches;
+      setSystemReducedMotion(e.matches);
+      reducedMotion = motionOverride === null ? e.matches : !motionOverride;
       lastTime = 0;
       if (reducedMotion) centerOnFamilyFirstLife();
     };
@@ -1158,13 +1162,18 @@ function TrustedImoCarousel() {
       mediaQuery.removeEventListener?.('change', onMotionChange);
       imgs.forEach((img) => img.removeEventListener('load', onImgLoad));
     };
-  }, []);
+  }, [motionOverride]);
 
   return (
     <section aria-label="Trusted agencies and IMOs" className="-mt-8 md:-mt-16">
       <p className="mb-7 sm:mb-9 text-center text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
         Trusted by agents at top agencies &amp; IMOs
       </p>
+      <div className="flex justify-center mb-3">
+        <button type="button" onClick={() => setMotionOverride(!playing)} aria-label={playing ? 'Pause agency carousel' : 'Play agency carousel'} className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full border border-[var(--divider)] px-3 py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-400">
+          {playing ? 'Pause carousel' : 'Play carousel'}
+        </button>
+      </div>
       <div ref={containerRef} className="trusted-imo-marquee relative overflow-hidden py-3 sm:py-4">
         <div
           ref={trackRef}
