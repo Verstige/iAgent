@@ -21,6 +21,7 @@ import {
 } from './onboardingEmails.mjs';
 import { mountDownline } from './downline.mjs';
 import { initSocialStudioSchema, mountSocialStudio } from './socialStudio.mjs';
+import { initSocialMetaSchema, mountSocialMeta, recordSocialAudit } from './socialMeta.mjs';
 import { initAiOutreachSchema, mountAiOutreach, startAiOutreachScheduler } from './aiOutreach.mjs';
 import { hasClientDncFlag, initDncSuppressionSchema, recordDncSuppression } from './dncSuppression.mjs';
 import {
@@ -1324,7 +1325,8 @@ app.patch('/api/admin/users/:id', requireDb, requireAuth, requireAdmin, async (r
 
 app.use('/api/coach', requireDb, requireAuth, liveCoachGate(pool));
 mountCoach(app, pool, requireDb, requireAuth);
-mountSocialStudio(app, pool, requireDb, requireAuth);
+mountSocialStudio(app, pool, requireDb, requireAuth, { audit: (entry) => recordSocialAudit(pool, entry) });
+mountSocialMeta(app, pool, requireDb, requireAuth);
 registerAgencySettingsRoutes(app, { pool, requireDb, requireAuth, requireLeader });
 
 mountOnboardingEmails(app, pool, requireDb, requireAuth);
@@ -1379,6 +1381,7 @@ async function start() {
     await initChatSchema(pool);
     await initCoachSchema(pool);
     await initSocialStudioSchema(pool);
+    await initSocialMetaSchema(pool);
     startAiOutreachScheduler(pool);
     startCampaignsScheduler(pool);
     startNotificationDigestScheduler(pool);
