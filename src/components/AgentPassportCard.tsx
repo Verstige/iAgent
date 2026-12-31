@@ -7,6 +7,7 @@ import {
   ClipboardCopy,
   Download,
   Edit3,
+  ExternalLink,
   Trash2,
   X,
 } from 'lucide-react';
@@ -42,6 +43,29 @@ function resizeImageToDataUrl(file: File, maxSize = 280): Promise<string> {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function carrierMonogram(key: string, name: string): string {
+  const known: Record<string, string> = {
+    americo: 'AM',
+    mutual_of_omaha: 'MO',
+    transamerica: 'TA',
+    corebridge: 'CB',
+    american_amicable: 'AA',
+    national_life: 'NL',
+    aetna: 'AE',
+    fg: 'FG',
+    f_and_g: 'FG',
+    ethos: 'ET',
+    ladder: 'LL',
+    athene: 'AT',
+    chubb: 'CH',
+    instabrain: 'IB',
+  };
+  if (known[key]) return known[key];
+  const words = name.replace(/[^a-zA-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  return name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'CA';
 }
 
 export function AgentPassportCard({
@@ -161,8 +185,16 @@ export function AgentPassportCard({
   const approvedNums = CARRIER_DIRECTORY.filter((c) => Boolean(user.carrierConfig?.[c.key]?.approved)).map((c) => ({
     ...c,
     value: user.writingNumbers?.[c.key] || '',
+    contract: user.carrierConfig?.[c.key],
+    monogram: carrierMonogram(c.key, c.name),
+  }));
+  const lockedCarriers = CARRIER_DIRECTORY.filter((c) => !user.carrierConfig?.[c.key]?.approved).map((c) => ({
+    ...c,
+    monogram: carrierMonogram(c.key, c.name),
   }));
   const approvedCount = approvedNums.length;
+  const totalCatalogCount = CARRIER_DIRECTORY.length;
+  const activeBadge = revealedCarrier ? approvedNums.find((c) => c.key === revealedCarrier) || null : null;
 
   const compLevel = Math.max(80, Math.min(145, user.compLevel || 80));
   const currentRank = getCurrentRank(compLevel);
@@ -206,15 +238,156 @@ export function AgentPassportCard({
                 <span>State <span className="font-medium text-[var(--text-secondary)]">{user.licenseState || '—'}</span></span>
                 <button type="button" onClick={() => copyText('invite', 'invite code', user.inviteCode)} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer transition-colors"><span>Code</span><span className="font-medium text-[var(--text-secondary)]">{user.inviteCode}</span>{copiedKey === 'invite' ? <Check className="w-3 h-3 text-[var(--status-ok)]" /> : <ClipboardCopy className="w-3 h-3 opacity-50" />}</button>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2" aria-label="Approved carrier badges">
-                {approvedNums.map((carrier) => {
-                  const revealed = revealedCarrier === carrier.key;
-                  return <button key={carrier.key} type="button" onClick={() => setRevealedCarrier(revealed ? null : carrier.key)} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-1.5 text-left transition-colors ${revealed ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--divider)] bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'}`} aria-expanded={revealed}>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border-outer)] bg-[var(--bg-card)] text-[10px] font-bold tracking-tight text-[var(--accent)]">{carrier.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2)}</span>
-                    <span className="min-w-0"><span className="block text-[11px] font-semibold text-[var(--text-primary)]">{carrier.name}</span><span className="block text-[10px] text-[var(--text-muted)]">{revealed ? (carrier.value || 'Number not added') : 'Approved · tap to reveal'}</span></span>
-                  </button>;
-                })}
+            </div>
+          </div>
+
+          {/* Collectible Carrier Badge Case — compact side-by-side enamel medallions */}
+          <div className="flex flex-col gap-2" aria-label="Carrier badge case">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                  Carrier badges
+                </span>
+                <span className="rounded-full bg-[var(--bg-fill)] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)]">
+                  {approvedCount} / {totalCatalogCount}
+                </span>
               </div>
+              <span className="text-[11px] text-[var(--text-muted)]">
+                {approvedCount > 0 ? 'Tap a badge to reveal' : 'No carriers approved'}
+              </span>
+            </div>
+
+            <div className="rounded-[18px] border border-[var(--divider)] bg-black/[0.03] dark:bg-black/40 p-2.5 sm:p-3 shadow-[inset_0_2px_10px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)]">
+              <div className="grid grid-cols-7 place-items-center gap-x-1 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:justify-start sm:gap-2.5" role="list" aria-label="Approved and available carrier badges">
+                {approvedNums.map((carrier) => {
+                  const isSelected = revealedCarrier === carrier.key;
+                  const accent = carrier.accent || '#10b981';
+                  return (
+                    <button
+                      key={carrier.key}
+                      type="button"
+                      role="listitem"
+                      aria-expanded={isSelected}
+                      aria-label={`${carrier.name} approved badge — tap to ${isSelected ? 'hide' : 'reveal'} writing number`}
+                      title={carrier.name}
+                      onClick={() => setRevealedCarrier(isSelected ? null : carrier.key)}
+                      className={`group relative flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full cursor-pointer transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                        isSelected ? 'scale-105' : 'hover:scale-105 active:scale-95'
+                      }`}
+                      style={{
+                        background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.28), ${accent}40 46%, rgba(10,12,15,0.94) 88%)`,
+                        border: `2px solid ${isSelected ? '#ffffff' : accent}`,
+                        boxShadow: isSelected
+                          ? `0 0 0 2px ${accent}, 0 0 18px ${accent}80, inset 0 1px 1px rgba(255,255,255,0.35)`
+                          : `0 2px 10px ${accent}48, inset 0 1px 1px rgba(255,255,255,0.25)`,
+                      }}
+                    >
+                      <span
+                        className="text-[10px] sm:text-[11.5px] font-bold tracking-[0.04em] leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                      >
+                        {carrier.monogram}
+                      </span>
+                      <span
+                        className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0b0d10]"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+
+                {lockedCarriers.map((carrier) => (
+                  <button
+                    key={carrier.key}
+                    type="button"
+                    role="listitem"
+                    title={`${carrier.name} — not yet approved`}
+                    aria-label={`${carrier.name} — locked slot, open Carriers to manage`}
+                    onClick={onOpenCarriers || openEdit}
+                    className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-dashed border-white/15 bg-white/[0.02] text-[9px] sm:text-[10px] font-semibold tracking-[0.04em] text-[var(--text-muted)] opacity-45 hover:opacity-80 hover:border-[var(--text-muted)] cursor-pointer transition-opacity"
+                  >
+                    {carrier.monogram}
+                  </button>
+                ))}
+              </div>
+
+              {/* Owner-only reveal panel — number stays hidden until a badge is tapped */}
+              {activeBadge ? (
+                <div
+                  className="mt-3 rounded-[14px] border border-[var(--divider)] bg-[var(--bg-elevated)] p-3.5 animate-in flex flex-col gap-2.5"
+                  role="region"
+                  aria-label={`${activeBadge.name} appointment details`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                        style={{
+                          background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.22), ${activeBadge.accent || '#10b981'}40 48%, rgba(10,12,15,0.92) 92%)`,
+                          border: `2px solid ${activeBadge.accent || '#10b981'}`,
+                        }}
+                      >
+                        {activeBadge.monogram}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
+                          {activeBadge.name}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Approved appointment{activeBadge.contract?.effectiveDate ? ` · Effective ${activeBadge.contract.effectiveDate}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRevealedCarrier(null)}
+                      aria-label="Hide carrier details"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--divider)] pt-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                        Writing / agent number
+                      </p>
+                      <p className="text-[15px] font-semibold tabular-nums tracking-tight text-[var(--text-primary)] break-all">
+                        {activeBadge.value || 'Not added yet'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {activeBadge.value ? (
+                        <button
+                          type="button"
+                          onClick={() => copyText(`carrier-${activeBadge.key}`, `${activeBadge.name} number`, activeBadge.value)}
+                          className="glass-btn rounded-full px-3 h-8 text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedKey === `carrier-${activeBadge.key}` ? (
+                            <>
+                              <Check className="w-3 h-3 text-[var(--status-ok)]" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardCopy className="w-3 h-3" /> Copy
+                            </>
+                          )}
+                        </button>
+                      ) : null}
+                      {activeBadge.contract?.eAppUrl ? (
+                        <a
+                          href={activeBadge.contract.eAppUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-full bg-[var(--accent-soft)] px-3 h-8 text-[11.5px] font-medium text-[var(--accent)] inline-flex items-center gap-1 hover:opacity-80 transition-opacity"
+                        >
+                          Portal <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -341,24 +514,39 @@ export function AgentPassportCard({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {approvedNums.map((c) => {
                   const revealed = revealedCarrier === c.key;
-                  const contract = user.carrierConfig?.[c.key];
+                  const accent = c.accent || '#10b981';
                   return (
-                    <button key={c.key} type="button" aria-expanded={revealed} onClick={() => setRevealedCarrier(revealed ? null : c.key)}
-                      className="group rounded-[20px] border border-[var(--divider)] bg-[var(--bg-surface)] hover:border-[var(--accent)]/50 p-3 text-center transition-all cursor-pointer shadow-sm">
-                      <span className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full border-[3px] border-[var(--accent)]/50 bg-[var(--bg-fill)] text-[15px] font-bold tracking-wide text-[var(--accent)] shadow-inner">
-                        {c.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}
+                    <button
+                      key={c.key}
+                      type="button"
+                      aria-expanded={revealed}
+                      onClick={() => setRevealedCarrier(revealed ? null : c.key)}
+                      className={`flex items-center gap-3 rounded-[14px] border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                        revealed
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--divider)] bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)]'
+                      }`}
+                    >
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold text-white"
+                        style={{
+                          background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.22), ${accent}38 48%, rgba(10,12,15,0.92) 92%)`,
+                          border: `1.5px solid ${accent}`,
+                        }}
+                      >
+                        {c.monogram}
                       </span>
-                      <span className="block text-[12px] font-semibold text-[var(--text-primary)]">{c.name}</span>
-                      <span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">{revealed ? 'Tap to close' : 'Tap to reveal'}</span>
-                      {revealed && <span className="mt-3 block border-t border-[var(--divider)] pt-2 text-left">
-                        <span className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Agent number</span>
-                        <span className="block break-all text-[14px] font-semibold tabular-nums text-[var(--text-primary)]">{c.value || 'Not added'}</span>
-                        {contract?.effectiveDate && <span className="mt-1 block text-[11px] text-[var(--text-secondary)]">Effective {contract.effectiveDate}</span>}
-                        {contract?.eAppUrl && <a href={contract.eAppUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-1 block text-[11px] text-[var(--accent)]">Open carrier portal ↗</a>}
-                      </span>}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12.5px] font-semibold text-[var(--text-primary)] truncate">
+                          {c.name}
+                        </span>
+                        <span className="block text-[11px] tabular-nums text-[var(--text-muted)] truncate">
+                          {revealed ? (c.value || 'Not added') : 'Tap badge to reveal'}
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
