@@ -9,6 +9,11 @@ import {
   Compass,
   Layers,
   Lock,
+  Mail,
+  Megaphone,
+  MessageSquare,
+  ListTodo,
+  BadgeCheck,
   Mic,
   Moon,
   PhoneCall,
@@ -345,7 +350,7 @@ export function LandingView({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6 sm:gap-5 items-start">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-9 sm:gap-x-5 sm:gap-y-10 lg:gap-y-8 items-start">
             {[
               { Icon: PhoneCall, color: 'text-emerald-400', title: 'AI Voice & SMS', sub: 'Native outreach', rot: '-6deg', offset: 'lg:mt-0' },
               { Icon: Pill, color: 'text-sky-400', title: 'Rx & Health', sub: '35+ · 226 meds', rot: '5deg', offset: 'lg:mt-10' },
@@ -353,10 +358,16 @@ export function LandingView({
               { Icon: Users, color: 'text-amber-300', title: 'CRM & Pipeline', sub: '150 free contacts', rot: '6deg', offset: 'lg:mt-12' },
               { Icon: CalendarDays, color: 'text-rose-400', title: 'Booking', sub: 'Calendar sync', rot: '-5deg', offset: 'lg:mt-2' },
               { Icon: BarChart3, color: 'text-emerald-300', title: 'Analytics', sub: 'AP & overrides', rot: '4deg', offset: 'lg:mt-9' },
+              { Icon: Bot, color: 'text-cyan-300', title: 'AI Copilot', sub: 'Help across your desk', rot: '5deg', offset: 'lg:mt-0' },
+              { Icon: Mail, color: 'text-blue-400', title: 'Connected Inbox', sub: 'Your email, in focus', rot: '-5deg', offset: 'lg:mt-10' },
+              { Icon: Megaphone, color: 'text-orange-300', title: 'Campaigns', sub: 'Build follow-up flows', rot: '4deg', offset: 'lg:mt-3' },
+              { Icon: MessageSquare, color: 'text-teal-300', title: 'Agency Chat', sub: 'Keep your team close', rot: '-6deg', offset: 'lg:mt-12' },
+              { Icon: ListTodo, color: 'text-lime-300', title: 'Tasks & Reminders', sub: 'Plan your next move', rot: '5deg', offset: 'lg:mt-2' },
+              { Icon: BadgeCheck, color: 'text-fuchsia-300', title: 'Agent Passport', sub: 'Your carrier badge case', rot: '-4deg', offset: 'lg:mt-9' },
             ].map(({ Icon, color, title, sub, rot, offset }) => (
               <div key={title} className={`flex flex-col items-start gap-3.5 ${offset}`}>
                 <div
-                  className="landing-squircle w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-[22px] flex items-center justify-center transition-transform duration-300 hover:scale-105"
+                  className="landing-squircle w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-[22px] flex items-center justify-center transition-transform duration-300 motion-reduce:transition-none hover:scale-105"
                   style={{ transform: `rotate(${rot})` }}
                 >
                   <Icon className={`w-7 h-7 sm:w-8 sm:h-8 ${color}`} strokeWidth={1.7} />
