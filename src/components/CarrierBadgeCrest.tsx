@@ -194,71 +194,145 @@ function shapePath(shape: CrestShape): string {
 
 function innerEmblem(key: string, shape: CrestShape, color: string, locked: boolean) {
   const stroke = locked ? 'rgba(255,255,255,0.22)' : color;
-  const fill = locked ? 'rgba(255,255,255,0.12)' : color;
-  if (key === 'transamerica') {
-    // Architectural pyramid spire silhouette homage
-    return (
-      <g opacity={locked ? 0.4 : 1}>
-        <path d="M24 12 L32.5 33 H15.5 Z" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
-        <line x1="24" y1="12" x2="24" y2="33" stroke={stroke} strokeWidth="1.2" opacity="0.65" />
-        <line x1="19" y1="26" x2="29" y2="26" stroke={stroke} strokeWidth="1.2" opacity="0.7" />
-      </g>
-    );
-  }
-  if (key === 'americo') {
-    // Rising apex chevron + star crest
-    return (
-      <g opacity={locked ? 0.4 : 1}>
-        <path d="M15 29 L24 14.5 L33 29" fill="none" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M18.5 29 L24 20 L29.5 29" fill="none" stroke={stroke} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" opacity="0.65" />
-        <circle cx="24" cy="31.5" r="1.6" fill={fill} />
-      </g>
-    );
-  }
-  if (key === 'mutual_of_omaha') {
-    // Twin horizon rings — clean protection crest
-    return (
-      <g opacity={locked ? 0.4 : 1}>
-        <path d="M14.5 28 C16.5 21 20 18 24 18 C28 18 31.5 21 33.5 28" fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M18 29 C19.5 24 21.5 22.5 24 22.5 C26.5 22.5 28.5 24 30 29" fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
-        <circle cx="24" cy="14.5" r="1.6" fill={fill} />
-      </g>
-    );
-  }
-  if (key === 'corebridge') {
-    return (
-      <g opacity={locked ? 0.4 : 1}>
-        <path d="M14 29 C16 20 32 20 34 29" fill="none" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" />
-        <line x1="12" y1="29" x2="36" y2="29" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
-        <path d="M19 20.5 L24 14 L29 20.5" fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />
-      </g>
-    );
-  }
-  if (key === 'ladder') {
-    return (
-      <g opacity={locked ? 0.4 : 1}>
-        <line x1="17" y1="30" x2="31" y2="30" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-        <line x1="19" y1="24" x2="29" y2="24" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-        <line x1="21" y1="18" x2="27" y2="18" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-      </g>
-    );
-  }
+  const fill = locked ? 'rgba(255,255,255,0.14)' : color;
+  const op = locked ? 0.42 : 1;
 
-  const glyph = BADGE_STYLES[key]?.glyph || shape.slice(0, 1).toUpperCase();
-  return (
-    <text
-      x="24"
-      y={shape === 'pyramid' ? '30.5' : '27.5'}
-      textAnchor="middle"
-      fontSize={glyph.length > 1 ? '11' : '14'}
-      fontWeight="700"
-      letterSpacing="0.04em"
-      fill={locked ? 'rgba(255,255,255,0.28)' : color}
-      style={{ fontFamily: 'ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif' }}
-    >
-      {glyph}
-    </text>
-  );
+  switch (key) {
+    case 'americo':
+      // Rising apex chevron + star point
+      return (
+        <g opacity={op}>
+          <path d="M15 29 L24 14.5 L33 29" fill="none" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M18.5 29 L24 20 L29.5 29" fill="none" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" opacity="0.65" />
+          <circle cx="24" cy="31.5" r="1.6" fill={fill} />
+        </g>
+      );
+    case 'mutual_of_omaha':
+      // Twin horizon arches + crest dot
+      return (
+        <g opacity={op}>
+          <path d="M14.5 28.5 C16.5 21 20 18 24 18 C28 18 31.5 21 33.5 28.5" fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M18 29.5 C19.5 24 21.5 22.5 24 22.5 C26.5 22.5 28.5 24 30 29.5" fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+          <circle cx="24" cy="14.5" r="1.6" fill={fill} />
+        </g>
+      );
+    case 'transamerica':
+      // Architectural pyramid spire
+      return (
+        <g opacity={op}>
+          <path d="M24 12 L32.5 33 H15.5 Z" fill="none" stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+          <line x1="24" y1="12" x2="24" y2="33" stroke={stroke} strokeWidth="1.2" opacity="0.65" />
+          <line x1="19" y1="26" x2="29" y2="26" stroke={stroke} strokeWidth="1.2" opacity="0.7" />
+        </g>
+      );
+    case 'corebridge':
+      // Twin bridge arch + peak
+      return (
+        <g opacity={op}>
+          <path d="M14 29 C16 20 32 20 34 29" fill="none" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" />
+          <line x1="12" y1="29" x2="36" y2="29" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
+          <path d="M19 20.5 L24 14 L29 20.5" fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />
+        </g>
+      );
+    case 'american_amicable':
+      // 8-point compass star
+      return (
+        <g opacity={op}>
+          <path d="M24 13 L26.6 21.4 L35 24 L26.6 26.6 L24 35 L21.4 26.6 L13 24 L21.4 21.4 Z" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="24" cy="24" r="2" fill={fill} />
+        </g>
+      );
+    case 'national_life':
+      // Twin alpine peaks / evergreen crest
+      return (
+        <g opacity={op}>
+          <path d="M14.5 30 L21.5 17 L26 24 L29.5 19 L33.5 30 Z" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+          <line x1="13" y1="30" x2="35" y2="30" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+        </g>
+      );
+    case 'aetna':
+      // Sculpted concentric ribbon arc
+      return (
+        <g opacity={op}>
+          <circle cx="24" cy="24" r="8.5" fill="none" stroke={stroke} strokeWidth="1.8" />
+          <path d="M16.5 27.5 C20 22 28 22 31.5 27.5" fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
+          <circle cx="24" cy="19.5" r="1.7" fill={fill} />
+        </g>
+      );
+    case 'f_and_g':
+    case 'fg':
+      // Faceted gem diamond
+      return (
+        <g opacity={op}>
+          <path d="M24 13 L33 24 L24 35 L15 24 Z" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+          <line x1="15" y1="24" x2="33" y2="24" stroke={stroke} strokeWidth="1.2" opacity="0.65" />
+          <line x1="24" y1="13" x2="24" y2="35" stroke={stroke} strokeWidth="1.2" opacity="0.65" />
+        </g>
+      );
+    case 'ethos':
+      // Clean botanical leaf / spine vein
+      return (
+        <g opacity={op}>
+          <path d="M24 15 C29 19 31.5 24 30 29 C28.5 32.5 24 34 24 34 C24 34 19.5 32.5 18 29 C16.5 24 19 19 24 15 Z" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+          <line x1="24" y1="19" x2="24" y2="33.5" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" opacity="0.75" />
+        </g>
+      );
+    case 'ladder':
+      // Ascending triple bars
+      return (
+        <g opacity={op}>
+          <line x1="17" y1="30" x2="31" y2="30" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" />
+          <line x1="19" y1="24" x2="29" y2="24" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" />
+          <line x1="21" y1="18" x2="27" y2="18" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" />
+        </g>
+      );
+    case 'athene':
+      // Classical architectural column / pediment
+      return (
+        <g opacity={op}>
+          <path d="M15 17.5 L24 13 L33 17.5" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="19.5" y1="19.5" x2="19.5" y2="29" stroke={stroke} strokeWidth="1.7" strokeLinecap="round" />
+          <line x1="24" y1="19.5" x2="24" y2="29" stroke={stroke} strokeWidth="1.7" strokeLinecap="round" opacity="0.8" />
+          <line x1="28.5" y1="19.5" x2="28.5" y2="29" stroke={stroke} strokeWidth="1.7" strokeLinecap="round" />
+          <line x1="15.5" y1="30.5" x2="32.5" y2="30.5" stroke={stroke} strokeWidth="1.7" strokeLinecap="round" />
+        </g>
+      );
+    case 'chubb':
+      // Faceted kite cross-cut
+      return (
+        <g opacity={op}>
+          <path d="M24 12 L32 21 L24 33 L16 21 Z" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="24" cy="21" r="2.2" fill={fill} />
+        </g>
+      );
+    case 'instabrain':
+      // Geometric prism facet web (connected triad)
+      return (
+        <g opacity={op}>
+          <path d="M24 14 L33 28 H15 Z" fill="none" stroke={stroke} strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="24" cy="14" r="2" fill={fill} />
+          <circle cx="15" cy="28" r="2" fill={fill} />
+          <circle cx="33" cy="28" r="2" fill={fill} />
+          <circle cx="24" cy="23.5" r="1.5" fill={fill} opacity="0.8" />
+        </g>
+      );
+    default: {
+      // Fallback: clean inner concentric faceted shape — zero letters!
+      return (
+        <g opacity={op}>
+          <path
+            d={shapePath(shape)}
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.4"
+            transform="translate(24 24) scale(0.46) translate(-24 -24)"
+            strokeLinejoin="round"
+          />
+          <circle cx="24" cy="24" r="2.1" fill={fill} />
+        </g>
+      );
+    }
+  }
 }
 
 export function CarrierBadgeCrest({
