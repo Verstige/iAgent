@@ -1023,6 +1023,83 @@ html.dark .deal-card[data-style='aurora'] {
   }
 }
 
+/* Landing page — t3.codes-inspired high-contrast craft */
+.landing-display-hero {
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+}
+.landing-display-statement {
+  letter-spacing: -0.052em;
+  line-height: 0.9;
+}
+.landing-cta-emerald {
+  background: #10b981;
+  color: #022c22;
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 10px 34px -8px rgba(16, 185, 129, 0.55);
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.landing-cta-emerald:hover {
+  background: #34d399;
+  transform: translateY(-1px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 14px 40px -8px rgba(52, 211, 153, 0.65);
+}
+.landing-cta-emerald:active {
+  transform: translateY(0);
+}
+.landing-surface-card {
+  background: rgba(14, 15, 18, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 32px 90px -24px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+html.theme-white .landing-surface-card {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.16);
+}
+.landing-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+html.theme-white .landing-chip {
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+.landing-squircle {
+  background: linear-gradient(160deg, #17181c 0%, #0d0e11 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+}
+.landing-squircle:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+html.theme-white .landing-squircle {
+  background: linear-gradient(160deg, #ffffff 0%, #f4f5f7 100%);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 18px 40px -20px rgba(15, 23, 42, 0.18);
+}
+.landing-hero-glow {
+  background:
+    radial-gradient(ellipse 58% 48% at 62% 46%, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.04) 55%, transparent 78%),
+    radial-gradient(ellipse 35% 32% at 38% 78%, rgba(56, 189, 248, 0.09), transparent 72%);
+}
+html.theme-white .landing-hero-glow {
+  background:
+    radial-gradient(ellipse 58% 48% at 62% 46%, rgba(16, 185, 129, 0.16), rgba(16, 185, 129, 0.03) 55%, transparent 78%);
+}
+.landing-final-glow {
+  background: radial-gradient(ellipse 52% 65% at 50% 100%, rgba(16, 185, 129, 0.18), transparent 72%);
+}
+@keyframes landing-float-slow {
+  0%, 100% { transform: translateY(0px) rotate(var(--tile-rot, 0deg)); }
+  50% { transform: translateY(-7px) rotate(var(--tile-rot, 0deg)); }
+}
+.landing-float-tile {
+  animation: landing-float-slow 6.5s ease-in-out infinite;
+  animation-delay: var(--tile-delay, 0s);
+}
+
 /* Trusted IMOs & agencies monochrome fading carousel */
 .trusted-imo-marquee {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
@@ -1068,4 +1145,5 @@ html.theme-white .trusted-imo-logo {
     scroll-behavior: auto !important;
   }
   .trusted-imo-track { animation: none; }
+  .landing-float-tile { animation: none; transform: rotate(var(--tile-rot, 0deg)); }
 }

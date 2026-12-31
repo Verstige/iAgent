@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUp,
   BarChart3,
   Bot,
+  CalendarDays,
+  CheckCircle2,
   Compass,
   Layers,
   Lock,
+  Mic,
   Moon,
+  PhoneCall,
   Pill,
+  Sparkles,
   Sun,
   Users,
   X,
@@ -67,26 +73,29 @@ export function LandingView({
   }, [cloudAvailable]);
 
   return (
-    <div className="min-h-dvh relative flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
-      <div className="ambient-canvas" aria-hidden="true" />
+    <div className="min-h-dvh relative flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)] overflow-x-clip">
+      <div className="ambient-canvas opacity-70" aria-hidden="true" />
 
-      {/* Quiet Fixed Frosted Navbar */}
-      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-[var(--divider)] bg-[var(--glass-bg-elevated)] backdrop-blur-xl safe-pt">
-        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-3 px-4 py-2.5 md:py-3 md:px-8">
+      {/* Minimal Fixed Navbar */}
+      <header className="fixed top-0 left-0 right-0 z-30 w-full border-b border-[var(--divider)] bg-[var(--bg-base)]/80 backdrop-blur-xl safe-pt">
+        <div className="mx-auto flex w-full max-w-[1260px] items-center justify-between gap-3 px-5 py-3 md:px-10">
           <div className="flex items-center gap-2.5">
             <img
               src="/brand/iagent-mark-v4.svg"
               alt="iAgent"
               className="h-8 w-8 sm:h-9 sm:w-9 rounded-[10px] object-contain"
             />
-            <span className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+            <span className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               iAgent
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-7 text-[13.5px] font-medium text-[var(--text-secondary)]">
+          <nav className="hidden md:flex items-center gap-8 text-[13.5px] font-medium text-[var(--text-secondary)]">
             <a href="#features" className="hover:text-[var(--text-primary)] transition-colors">
               Features
+            </a>
+            <a href="#copilot" className="hover:text-[var(--text-primary)] transition-colors">
+              Copilot
             </a>
             <a href="#compare" className="hover:text-[var(--text-primary)] transition-colors">
               Compare
@@ -103,7 +112,7 @@ export function LandingView({
             <button
               type="button"
               onClick={onToggleAppearance}
-              className="w-11 h-11 md:w-9 md:h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="w-10 h-10 md:w-9 md:h-9 rounded-full bg-[var(--bg-fill)] hover:bg-[var(--bg-fill-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
               aria-label={`Theme: ${themeLabel}. Switch to ${nextThemeLabel}`}
               title={`Theme: ${themeLabel} → ${nextThemeLabel}`}
             >
@@ -118,14 +127,14 @@ export function LandingView({
             <button
               type="button"
               onClick={() => setAuthModal('login')}
-              className="glass-btn rounded-full px-4 h-11 md:h-9 text-[13px] font-medium cursor-pointer"
+              className="glass-btn rounded-full px-4 h-10 md:h-9 text-[13px] font-medium cursor-pointer"
             >
               Log in
             </button>
             <button
               type="button"
               onClick={() => setAuthModal('signup')}
-              className="primary-glass-btn rounded-full px-4 h-9 text-[13px] font-medium cursor-pointer hidden sm:inline-flex items-center"
+              className="landing-cta-emerald rounded-full px-4.5 h-9 text-[13px] cursor-pointer hidden sm:inline-flex items-center"
             >
               Get started
             </button>
@@ -133,123 +142,197 @@ export function LandingView({
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-[1160px] w-full mx-auto px-4 md:px-8 pt-[calc(8.5rem+env(safe-area-inset-top,0px))] md:pt-36 pb-[calc(5rem+env(safe-area-inset-bottom))] flex flex-col gap-24 md:gap-28">
-        {/* Hero */}
-        <section className="flex flex-col items-center text-center gap-6">
-          <p className="text-[13px] font-medium text-[var(--text-muted)]">
-            Built for modern life insurance agencies
-          </p>
+      <main className="relative z-10 flex-1 w-full max-w-[1260px] mx-auto px-5 md:px-10 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] md:pt-32 lg:pt-36 pb-[calc(5rem+env(safe-area-inset-bottom))] flex flex-col gap-24 md:gap-36">
+        {/* Asymmetric High-Contrast Hero */}
+        <section className="relative grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          <div className="landing-hero-glow pointer-events-none absolute -inset-x-16 -top-24 -bottom-16 -z-10" aria-hidden="true" />
 
-          <h1 className="max-w-3xl text-[36px] sm:text-[54px] md:text-[64px] font-bold tracking-[-0.035em] leading-[1.06] text-[var(--text-primary)]">
-            The operating system for life agencies.
-          </h1>
+          {/* Left: Oversized Display Copy & Actions */}
+          <div className="lg:col-span-6 flex flex-col items-start text-left gap-6 md:gap-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--divider)] bg-[var(--bg-fill)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Built for modern life insurance agencies
+            </div>
 
-          <p className="max-w-2xl text-[16px] md:text-[18px] text-[var(--text-secondary)] leading-relaxed">
-            Automate outbound AI voice calls and SMS, screen 35+ health conditions and 226
-            medications live, follow a guided call script, and keep every transcript, callback, and
-            policy inside one calm workspace.
-          </p>
+            <h1 className="landing-display-hero text-[46px] sm:text-[64px] lg:text-[74px] xl:text-[84px] font-semibold text-[var(--text-primary)]">
+              The best way to{' '}
+              <span className="block">run your</span>
+              <span className="block">
+                life agency<span className="text-emerald-400">.</span>
+              </span>
+            </h1>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowApplyModal(true)}
-              className="primary-glass-btn rounded-full px-6 h-11 text-[14.5px] font-medium inline-flex items-center gap-2 cursor-pointer"
-            >
-              Apply to join
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onEnterDemo}
-              className="glass-btn rounded-full px-6 h-11 text-[14.5px] font-medium cursor-pointer"
-            >
-              Try interactive demo
-            </button>
+            <p className="max-w-[490px] text-[16px] sm:text-[18px] leading-[1.55] text-[var(--text-secondary)]">
+              Automate <strong className="font-semibold text-[var(--text-primary)]">AI voice calls and SMS</strong>, screen{' '}
+              <strong className="font-semibold text-[var(--text-primary)]">35+ health conditions</strong> and 226 Rx meds live, and keep every callback, script, and policy in one calm workspace.
+            </p>
+
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 w-full sm:w-auto pt-1">
+              <button
+                type="button"
+                onClick={() => setShowApplyModal(true)}
+                className="landing-cta-emerald rounded-full px-7 h-12 text-[15px] inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                Apply to join
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onEnterDemo}
+                className="glass-btn rounded-full px-6 h-12 text-[14.5px] font-medium inline-flex items-center justify-center cursor-pointer"
+              >
+                Try interactive demo
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[13px] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                Free tier available
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                No card required
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                10-step live script
+              </span>
+            </div>
           </div>
 
-          {/* Serene App Preview Window */}
-          <div className="mt-8 w-full max-w-5xl text-left">
-            <div className="glass-strong rounded-[24px] overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[var(--divider)] px-5 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-black/15 dark:bg-white/20" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-black/15 dark:bg-white/20" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-black/15 dark:bg-white/20" />
-                  <span className="ml-2 text-[12px] font-medium text-[var(--text-muted)]">
-                    iAgent workspace
-                  </span>
+          {/* Right: Layered Desktop + Overlapping iPhone + Floating Squircle Tiles */}
+          <div className="lg:col-span-6 relative min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] flex items-center justify-center lg:justify-end">
+            {/* Floating Squircle Capability Tiles (Desktop/Tablet) */}
+            <div
+              className="landing-squircle landing-float-tile hidden sm:flex absolute top-0 left-6 lg:left-2 w-20 h-20 lg:w-24 lg:h-24 rounded-[24px] items-center justify-center z-20"
+              style={{ ['--tile-rot' as string]: '-9deg', ['--tile-delay' as string]: '0s' }}
+              aria-hidden="true"
+            >
+              <PhoneCall className="w-8 h-8 lg:w-9 lg:h-9 text-emerald-400" strokeWidth={1.75} />
+            </div>
+            <div
+              className="landing-squircle landing-float-tile hidden sm:flex absolute bottom-4 -left-4 lg:-left-9 w-16 h-16 lg:w-[74px] lg:h-[74px] rounded-[20px] items-center justify-center z-20"
+              style={{ ['--tile-rot' as string]: '8deg', ['--tile-delay' as string]: '-2.1s' }}
+              aria-hidden="true"
+            >
+              <Pill className="w-7 h-7 lg:w-8 lg:h-8 text-sky-400" strokeWidth={1.75} />
+            </div>
+            <div
+              className="landing-squircle landing-float-tile hidden sm:flex absolute bottom-2 right-12 lg:right-20 w-16 h-16 lg:w-[74px] lg:h-[74px] rounded-[20px] items-center justify-center z-30"
+              style={{ ['--tile-rot' as string]: '-6deg', ['--tile-delay' as string]: '-3.8s' }}
+              aria-hidden="true"
+            >
+              <Sparkles className="w-7 h-7 text-amber-300" strokeWidth={1.75} />
+            </div>
+
+            {/* Tilted Desktop Workspace Window */}
+            <div className="landing-surface-card relative w-full max-w-[460px] lg:max-w-[500px] rounded-[22px] overflow-hidden sm:mr-14 lg:mr-20 sm:-rotate-[1.5deg] z-10">
+              <div className="flex items-center justify-between border-b border-[var(--divider)] px-4 py-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                  <span className="ml-2 text-[12px] font-medium text-[var(--text-muted)]">iAgent · Workspace</span>
                 </div>
-                <span className="pill-ok rounded-full px-2.5 py-0.5 text-[12px] font-medium">
-                  Cloud synced
-                </span>
+                <span className="pill-ok rounded-full px-2 py-0.5 text-[11px] font-medium">Synced</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--divider)]">
-                <div className="p-6 space-y-2.5">
-                  <p className="text-[12px] font-medium text-[var(--text-muted)]">AI call center</p>
-                  <p className="text-[16px] font-semibold text-[var(--text-primary)]">
-                    Active call · Answered
+              <div className="p-4 sm:p-5 space-y-4">
+                <div className="rounded-[16px] border border-[var(--divider)] bg-white/[0.025] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-medium text-[var(--text-muted)]">5-carrier Rx match</span>
+                    <span className="pill-ok rounded-full px-2 py-0.5 text-[11px] font-medium">Day-one eligible</span>
+                  </div>
+                  <p className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">Transamerica Select</p>
+                  <p className="text-[12.5px] text-[var(--text-secondary)]">
+                    35+ conditions &amp; 226 Rx meds screened with instant backup pivot.
                   </p>
-                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                    Real-time recording, sentiment summary, and full transcript synced straight to
-                    CRM follow-up.
-                  </p>
-                  <div className="flex items-end gap-1 pt-2 h-8">
-                    {[30, 55, 40, 80, 65, 95, 50, 75, 45, 60].map((h, i) => (
+                </div>
+
+                <div className="rounded-[16px] border border-[var(--divider)] bg-white/[0.025] p-4 space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-[11.5px] font-medium text-[var(--text-muted)]">Sample monthly production</p>
+                      <p className="text-[30px] font-semibold tracking-[-0.03em] tabular-nums text-[var(--text-primary)] leading-tight mt-0.5">
+                        $148,200
+                      </p>
+                    </div>
+                    <span className="text-[11.5px] font-medium text-emerald-400">Preview</span>
+                  </div>
+                  <div className="flex items-end gap-1.5 h-12">
+                    {[32, 48, 42, 66, 58, 78, 72, 96].map((h, i) => (
                       <div
                         key={i}
-                        className="flex-1 rounded-full bg-[var(--text-muted)]/35"
-                        style={{ height: `${Math.round(h * 0.28)}px` }}
+                        className={`flex-1 rounded-t-[4px] ${i >= 6 ? 'bg-emerald-400' : 'bg-emerald-500/35'}`}
+                        style={{ height: `${h}%` }}
                       />
                     ))}
                   </div>
                 </div>
 
-                <div className="p-6 space-y-2.5">
-                  <p className="text-[12px] font-medium text-[var(--text-muted)]">5-carrier Rx engine</p>
-                  <p className="text-[16px] font-semibold text-[var(--text-primary)]">
-                    Transamerica Select
-                  </p>
-                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                    Immediate level · 35 conditions and 226 Rx meds screened with instant backup
-                    pivot.
-                  </p>
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    <span className="pill-ok rounded-full px-2.5 py-0.5 text-[12px] font-medium">
-                      Day-one eligible
-                    </span>
-                    <span className="pill-neutral rounded-full px-2.5 py-0.5 text-[12px] font-medium">
-                      Living benefits
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-6 space-y-2.5">
-                  <p className="text-[12px] font-medium text-[var(--text-muted)]">Monthly production</p>
-                  <p className="text-[28px] font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
-                    $148,200
-                  </p>
-                  <p className="text-[13px] text-[var(--text-secondary)]">
-                    Team roll-up AP · 12 AI-booked callbacks synced directly to Tasks.
-                  </p>
-                  <div className="flex items-end gap-1.5 h-8 pt-1">
-                    {[35, 50, 42, 68, 78, 96].map((h, i) => (
-                      <div
+                <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] px-1">
+                  <span>Active AI voice call · Answered</span>
+                  <div className="flex items-end gap-0.5 h-4">
+                    {[35, 70, 45, 95, 60, 80, 40].map((h, i) => (
+                      <span
                         key={i}
-                        className="flex-1 rounded-t-[4px] bg-[var(--accent)]/75"
-                        style={{ height: `${h}%` }}
+                        className="w-1 rounded-full bg-emerald-400/80"
+                        style={{ height: `${Math.max(4, Math.round(h * 0.16))}px` }}
                       />
                     ))}
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* Overlapping Mobile Device Frame (Desktop/Tablet) */}
+            <div className="hidden sm:flex flex-col absolute right-0 top-10 lg:top-8 w-[228px] lg:w-[248px] rounded-[36px] border-[3px] border-white/15 bg-[#09090b] p-3 shadow-[0_36px_90px_rgba(0,0,0,0.92)] rotate-[3.5deg] z-20">
+              {/* Dynamic Island */}
+              <div className="flex items-center justify-between px-3 pt-0.5 pb-2.5 text-[10px] font-semibold text-white/80">
+                <span>9:41</span>
+                <span className="h-4 w-16 rounded-full bg-black border border-white/10" />
+                <span>5G</span>
+              </div>
+              <div className="space-y-2 px-1 pb-2">
+                <p className="text-[14px] font-semibold tracking-tight text-white px-1">Today’s Queue</p>
+                {[
+                  { name: 'Sarah Jenkins', sub: 'Term quote · FL', tag: 'Booked', ok: true },
+                  { name: 'Marcus Reed', sub: 'AI callback · MD', tag: 'Follow up', ok: false },
+                  { name: 'Elena Torres', sub: 'Final expense · TX', tag: 'Issued', ok: true },
+                  { name: 'David Kim', sub: 'Rx review · CA', tag: 'Ready', ok: true },
+                ].map((row) => (
+                  <div
+                    key={row.name}
+                    className="rounded-[12px] border border-white/[0.08] bg-white/[0.04] px-2.5 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11.5px] font-semibold text-white truncate">{row.name}</p>
+                      <p className="text-[10px] text-white/50 truncate">{row.sub}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                        row.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {row.tag}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {/* Mini phone dock */}
+              <div className="mt-1 flex items-center justify-around rounded-full border border-white/10 bg-white/[0.05] py-2 text-white/60">
+                <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
+                <Pill className="w-3.5 h-3.5" />
+                <CalendarDays className="w-3.5 h-3.5" />
+                <BarChart3 className="w-3.5 h-3.5" />
+              </div>
+            </div>
           </div>
         </section>
 
         {/* Trusted IMOs & agencies */}
-        <section aria-label="Trusted agencies and IMOs" className="-mt-12 md:-mt-16">
+        <section aria-label="Trusted agencies and IMOs" className="-mt-8 md:-mt-16">
           <p className="mb-7 sm:mb-9 text-center text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
             Trusted by agents at top agencies &amp; IMOs
           </p>
@@ -331,8 +414,47 @@ export function LandingView({
           </div>
         </section>
 
-        {/* Metrics Strip */}
-        <ListGroup className="grid grid-cols-2 lg:grid-cols-4 divide-x-0 lg:divide-x divide-[var(--divider)]">
+        {/* Oversized Editorial Statement + Staggered Capability Squircles */}
+        <section id="features" className="flex flex-col gap-14 md:gap-16">
+          <div className="flex flex-col gap-2">
+            <h2 className="landing-display-statement text-[48px] sm:text-[78px] lg:text-[106px] font-semibold text-[var(--text-primary)]">
+              One OS.
+            </h2>
+            <p className="landing-display-statement text-[44px] sm:text-[72px] lg:text-[98px] font-semibold text-[var(--text-primary)]/95 sm:pl-[12%]">
+              Zero guesswork<span className="text-emerald-400">.</span>
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6 sm:gap-5 items-start">
+            {[
+              { Icon: PhoneCall, color: 'text-emerald-400', title: 'AI Voice & SMS', sub: 'Native outreach', rot: '-6deg', offset: 'lg:mt-0' },
+              { Icon: Pill, color: 'text-sky-400', title: 'Rx & Health', sub: '35+ · 226 meds', rot: '5deg', offset: 'lg:mt-10' },
+              { Icon: Compass, color: 'text-violet-400', title: 'Live Script', sub: '10-step flow', rot: '-4deg', offset: 'lg:mt-3' },
+              { Icon: Users, color: 'text-amber-300', title: 'CRM & Pipeline', sub: '150 free contacts', rot: '6deg', offset: 'lg:mt-12' },
+              { Icon: CalendarDays, color: 'text-rose-400', title: 'Booking', sub: 'Calendar sync', rot: '-5deg', offset: 'lg:mt-2' },
+              { Icon: BarChart3, color: 'text-emerald-300', title: 'Analytics', sub: 'AP & overrides', rot: '4deg', offset: 'lg:mt-9' },
+            ].map(({ Icon, color, title, sub, rot, offset }) => (
+              <div key={title} className={`flex flex-col items-start gap-3.5 ${offset}`}>
+                <div
+                  className="landing-squircle w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-[22px] flex items-center justify-center transition-transform duration-300 hover:scale-105"
+                  style={{ transform: `rotate(${rot})` }}
+                >
+                  <Icon className={`w-7 h-7 sm:w-8 sm:h-8 ${color}`} strokeWidth={1.7} />
+                </div>
+                <div>
+                  <h3 className="text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)]">{title}</h3>
+                  <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">{sub}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Interactive AI Copilot Command Showcase */}
+        <CopilotCommandShowcase />
+
+        {/* Oversized Metrics Strip */}
+        <section aria-label="Platform capabilities" className="grid grid-cols-2 lg:grid-cols-4 border-y border-[var(--divider)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--divider)]">
           {[
             { value: '35+', label: 'Health conditions', sub: 'Real-time knockouts' },
             { value: '226', label: 'Medications mapped', sub: 'Instant Rx lookup' },
@@ -341,87 +463,60 @@ export function LandingView({
           ].map((stat, idx) => (
             <div
               key={stat.label}
-              className={`px-6 py-6 border-t-0 ${
-                idx >= 2 ? 'border-t border-[var(--divider)] lg:border-t-0' : ''
-              } ${idx % 2 === 1 ? 'border-l border-[var(--divider)] lg:border-l-0' : ''}`}
+              className={`px-5 sm:px-7 py-8 sm:py-10 ${idx % 2 === 1 ? 'border-l border-[var(--divider)] lg:border-l-0' : ''}`}
             >
-              <div className="text-[30px] font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
+              <div className="text-[42px] sm:text-[54px] font-semibold tracking-[-0.04em] leading-none tabular-nums text-[var(--text-primary)]">
                 {stat.value}
               </div>
-              <div className="mt-1 text-[14px] font-medium text-[var(--text-primary)]">{stat.label}</div>
-              <div className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">{stat.sub}</div>
+              <div className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">{stat.label}</div>
+              <div className="mt-0.5 text-[13px] text-[var(--text-muted)]">{stat.sub}</div>
             </div>
           ))}
-        </ListGroup>
+        </section>
 
         {/* Sneak Peek Slideshow */}
         <BackOfficeSlideshow />
 
-        {/* Features Grid */}
-        <section id="features" className="flex flex-col gap-10">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="type-large-title">Everything your agency needs in one place</h2>
-            <p className="text-[15px] text-[var(--text-secondary)] mt-2.5 leading-relaxed">
-              Designed for live phone calls, kitchen-table presentations, and growing teams.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
-            {[
-              {
-                Icon: Compass,
-                title: 'Guided call walkthrough',
-                desc: 'Switch between agent copilot and client view while carrier rankings, pitches, and the pivot ladder update live.',
-              },
-              {
-                Icon: Pill,
-                title: '35 conditions & 226 Rx meds',
-                desc: 'Instant screening across Mutual of Omaha, Americo, Corebridge, Transamerica, and Instabrain.',
-              },
-              {
-                Icon: Users,
-                title: 'Built-in CRM & contract sheet',
-                desc: 'Pipeline view, policy & AP tracking, reminders, activity timelines, and one-click copy fields for e-apps.',
-              },
-              {
-                Icon: BarChart3,
-                title: 'Business & team analytics',
-                desc: 'Track personal AP, downline AP, carrier mix, funnel conversion, and estimated overrides.',
-              },
-              {
-                Icon: Bot,
-                title: 'iAgent AI & CoachAI',
-                desc: 'Ask about clients, overdue tasks, AP, medications, objections, or chargebacks with instant answers and Growth coaching.',
-              },
-              {
-                Icon: Lock,
-                title: 'Cloud accounts & security',
-                desc: 'Isolated workspaces with encrypted sign-in, protected sessions, and strict per-agent data privacy.',
-              },
-            ].map(({ Icon, title, desc }) => (
-              <div key={title} className="flex flex-col gap-3">
-                <div className="w-10 h-10 rounded-[12px] bg-[var(--bg-fill)] text-[var(--text-primary)] flex items-center justify-center">
-                  <Icon className="w-5 h-5" strokeWidth={1.75} />
-                </div>
-                <h3 className="text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">
-                  {title}
-                </h3>
-                <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">{desc}</p>
+        {/* Security & Workspace Confidence */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {[
+            {
+              Icon: Bot,
+              title: 'iAgent AI & CoachAI',
+              desc: 'Ask about clients, overdue tasks, AP, medications, objections, or chargebacks with instant answers and Growth coaching.',
+            },
+            {
+              Icon: Users,
+              title: 'Built-in CRM & contract sheet',
+              desc: 'Pipeline view, policy & AP tracking, reminders, activity timelines, and one-click copy fields for e-apps.',
+            },
+            {
+              Icon: Lock,
+              title: 'Cloud accounts & security',
+              desc: 'Isolated workspaces with encrypted sign-in, protected sessions, and strict per-agent data privacy.',
+            },
+          ].map(({ Icon, title, desc }) => (
+            <div key={title} className="landing-surface-card rounded-[24px] p-7 flex flex-col gap-3.5">
+              <div className="w-11 h-11 rounded-[14px] bg-white/[0.06] border border-[var(--divider)] text-emerald-400 flex items-center justify-center">
+                <Icon className="w-5 h-5" strokeWidth={1.75} />
               </div>
-            ))}
-          </div>
+              <h3 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">{title}</h3>
+              <p className="text-[14.5px] text-[var(--text-secondary)] leading-relaxed">{desc}</p>
+            </div>
+          ))}
         </section>
 
         {/* Team Invite Highlight */}
         <section id="teams">
-          <GlassCard variant="strong" className="p-8 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-3">
-              <p className="text-[13px] font-medium text-[var(--text-muted)]">
+          <div className="landing-surface-card rounded-[28px] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-emerald-400">
                 Agency hierarchy
               </p>
-              <h2 className="type-title-1">
+              <h2 className="text-[32px] sm:text-[44px] font-semibold tracking-[-0.035em] leading-[1.06] text-[var(--text-primary)]">
                 Invite your team. Every sale rolls up automatically.
               </h2>
-              <p className="text-[14.5px] text-[var(--text-secondary)] leading-relaxed">
+              <p className="text-[15.5px] text-[var(--text-secondary)] leading-relaxed max-w-xl">
                 Every agency owner gets a personal invite code. New agents work inside their own
                 private CRM while every policy feeds your analytics, leaderboard, and overrides.
               </p>
@@ -430,13 +525,13 @@ export function LandingView({
               <button
                 type="button"
                 onClick={() => setAuthModal('signup')}
-                className="primary-glass-btn rounded-full px-6 h-11 text-[14px] font-medium inline-flex items-center gap-2 cursor-pointer"
+                className="landing-cta-emerald rounded-full px-7 h-12 text-[14.5px] inline-flex items-center gap-2 cursor-pointer"
               >
                 Start agency account
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-          </GlassCard>
+          </div>
         </section>
 
         {/* Comparison Chart & Savings Calculator */}
@@ -444,9 +539,11 @@ export function LandingView({
 
         {/* Pricing Section */}
         <section id="pricing" className="space-y-8">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="type-large-title">Simple, transparent pricing</h2>
-            <p className="mt-2 text-[15px] text-[var(--text-secondary)]">
+          <div className="text-center max-w-3xl mx-auto">
+            <h2 className="landing-display-hero text-[38px] sm:text-[54px] lg:text-[64px] font-semibold text-[var(--text-primary)]">
+              Simple, transparent pricing<span className="text-emerald-400">.</span>
+            </h2>
+            <p className="mt-3 text-[16px] sm:text-[17px] text-[var(--text-secondary)]">
               Start with a free workspace, then add paid tools when you need them. Cancel paid plans anytime.
             </p>
           </div>
@@ -573,7 +670,9 @@ export function LandingView({
 
         {/* FAQ Section */}
         <section id="faq" className="max-w-3xl mx-auto w-full space-y-6">
-          <h2 className="text-center type-title-1">Frequently asked questions</h2>
+          <h2 className="text-center landing-display-hero text-[34px] sm:text-[48px] font-semibold text-[var(--text-primary)]">
+            Frequently asked questions
+          </h2>
           <ListGroup>
             {[
               {
@@ -609,25 +708,30 @@ export function LandingView({
         </section>
 
         {/* Final CTA */}
-        <section className="text-center py-12 px-6 space-y-4">
-          <h2 className="type-large-title max-w-2xl mx-auto">
-            Ready to close more policies with less busywork?
+        <section className="relative text-center py-20 sm:py-28 px-6 space-y-6 rounded-[32px] overflow-hidden border border-[var(--divider)]">
+          <div className="landing-final-glow pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
+          <h2 className="landing-display-hero text-[40px] sm:text-[64px] lg:text-[76px] font-semibold max-w-4xl mx-auto text-[var(--text-primary)]">
+            Ready to close more{' '}
+            <span className="block">
+              with less busywork<span className="text-emerald-400">?</span>
+            </span>
           </h2>
-          <p className="max-w-lg mx-auto text-[15px] text-[var(--text-secondary)]">
+          <p className="max-w-lg mx-auto text-[16px] sm:text-[18px] text-[var(--text-secondary)]">
             Run your entire life insurance sales floor inside iAgent.
           </p>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <div className="flex flex-wrap justify-center gap-3 pt-3">
             <button
               type="button"
               onClick={() => setAuthModal('signup')}
-              className="primary-glass-btn rounded-full px-7 h-11 text-[14px] font-medium cursor-pointer"
+              className="landing-cta-emerald rounded-full px-8 h-12 text-[15px] inline-flex items-center gap-2 cursor-pointer"
             >
               Create account
+              <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onEnterDemo}
-              className="glass-btn rounded-full px-6 h-11 text-[14px] font-medium cursor-pointer"
+              className="glass-btn rounded-full px-7 h-12 text-[15px] font-medium cursor-pointer"
             >
               Try interactive demo
             </button>
@@ -1025,6 +1129,131 @@ function AuthModal({
         </div>
       </form>
     </div>
+  );
+}
+
+const COPILOT_PROMPTS = [
+  {
+    id: 'rx',
+    label: 'Rx screening',
+    segments: [
+      { text: 'Screen ' },
+      { chip: 'Metformin', accent: 'text-sky-400' },
+      { text: ' & ' },
+      { chip: 'Hypertension', accent: 'text-amber-300' },
+      { text: ' for ' },
+      { chip: 'Sarah J.', accent: 'text-emerald-400' },
+      { text: ' and find best day-one placement' },
+    ],
+    mode: 'Rx Engine · 5 carriers',
+    result: 'Transamerica Select ranks #1 (Immediate Level) with backup pivot ready in the call script.',
+  },
+  {
+    id: 'followup',
+    label: 'Follow-ups',
+    segments: [
+      { text: 'Summarize ' },
+      { chip: '3 AI calls', accent: 'text-emerald-400' },
+      { text: ' from today and schedule ' },
+      { chip: 'Callbacks', accent: 'text-violet-400' },
+      { text: ' on ' },
+      { chip: 'Google Calendar', accent: 'text-sky-400' },
+    ],
+    mode: 'Copilot · Confirm before write',
+    result: 'Drafted 3 follow-up tasks and calendar slots linked straight to each lead record.',
+  },
+  {
+    id: 'analytics',
+    label: 'Pipeline AP',
+    segments: [
+      { text: 'Compare ' },
+      { chip: 'Monthly AP', accent: 'text-emerald-400' },
+      { text: ' across my ' },
+      { chip: 'Issued Policies', accent: 'text-amber-300' },
+      { text: ' and show top carrier' },
+    ],
+    mode: 'Analytics · Live workspace',
+    result: 'Instant carrier breakdown, issued-and-paid totals, and pending follow-up alerts.',
+  },
+];
+
+function CopilotCommandShowcase() {
+  const [activeId, setActiveId] = useState(COPILOT_PROMPTS[0].id);
+  const active = COPILOT_PROMPTS.find((p) => p.id === activeId) || COPILOT_PROMPTS[0];
+
+  return (
+    <section id="copilot" className="flex flex-col gap-10 md:gap-12">
+      <div className="space-y-2">
+        <h2 className="landing-display-statement text-[38px] sm:text-[62px] lg:text-[78px] font-semibold text-[var(--text-primary)] leading-[0.98]">
+          Use your AI copilot
+          <span className="block sm:pl-[8%]">
+            across your whole desk<span className="text-emerald-400">.</span>
+          </span>
+        </h2>
+      </div>
+
+      <div className="max-w-4xl mx-auto w-full space-y-4">
+        <div className="flex flex-wrap justify-center sm:justify-start gap-2">
+          {COPILOT_PROMPTS.map((prompt) => (
+            <button
+              key={prompt.id}
+              type="button"
+              onClick={() => setActiveId(prompt.id)}
+              className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition cursor-pointer ${
+                prompt.id === activeId
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
+                  : 'bg-[var(--bg-fill)] text-[var(--text-secondary)] border border-transparent hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {prompt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="landing-surface-card rounded-[26px] p-6 sm:p-9 space-y-7">
+          <p className="text-[22px] sm:text-[30px] lg:text-[34px] font-medium tracking-[-0.025em] leading-[1.35] text-[var(--text-primary)]">
+            {active.segments.map((seg, i) =>
+              'chip' in seg ? (
+                <span
+                  key={i}
+                  className="landing-chip inline-flex items-center rounded-[10px] px-2.5 py-0.5 mx-0.5 align-baseline text-[0.84em] font-medium whitespace-nowrap"
+                >
+                  <span className={`mr-1.5 h-1.5 w-1.5 rounded-full bg-current ${seg.accent}`} />
+                  {seg.chip}
+                </span>
+              ) : (
+                <span key={i}>{seg.text}</span>
+              )
+            )}
+          </p>
+
+          <div className="flex items-center justify-between gap-4 pt-4 border-t border-[var(--divider)]">
+            <div className="flex items-center gap-2.5 text-[13.5px] min-w-0">
+              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap">{active.mode}</span>
+              <span className="hidden md:inline text-[var(--text-muted)] truncate">— {active.result}</span>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="w-9 h-9 rounded-full bg-[var(--bg-fill)] flex items-center justify-center text-[var(--text-muted)]" aria-hidden="true">
+                <Mic className="w-4 h-4" />
+              </span>
+              <button
+                type="button"
+                aria-label="Next copilot example"
+                onClick={() => {
+                  const idx = COPILOT_PROMPTS.findIndex((p) => p.id === activeId);
+                  setActiveId(COPILOT_PROMPTS[(idx + 1) % COPILOT_PROMPTS.length].id);
+                }}
+                className="landing-cta-emerald w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+              >
+                <ArrowUp className="w-4 h-4" strokeWidth={2.5} />
+              </button>
+            </div>
+          </div>
+          <p className="md:hidden text-[13px] text-[var(--text-muted)]">{active.result}</p>
+        </div>
+      </div>
+    </section>
   );
 }
 
